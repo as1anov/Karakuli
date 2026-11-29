@@ -135,12 +135,8 @@ button { font: inherit; color: inherit; }
 }
 /* wider screens: more room above Shop, and a longer scroll so the pattern is not gone at once */
 @media (min-width: 821px) {
-  .contact { min-height: 100vh; min-height: 100svh; box-sizing: border-box; display: flex; flex-direction: column; }   /* contact is a whole screen too, so the shop scrolls clean out of view instead of stopping half cut */
-  .contact h2 { margin-top: auto; }
-  .contact .ways { margin-bottom: 0; }
-  .contact .foot { margin-top: auto; padding-top: 40px; }
   .scrolly { height: 680vh; }
-  .shop { min-height: 100vh; min-height: 100svh; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; padding-top: 96px; padding-bottom: 48px; }   /* the shop is one whole screen: the three products always sit fully in view, under the menu */
+  .shop { padding-top: clamp(96px, 14vh, 140px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .cue i { animation: none; }
@@ -276,14 +272,8 @@ if (document.body.classList.contains('no-gl')) {
   // (down: the gathered one beside the story; up: the first one), so a visitor always sees it complete
   {
     let timer = 0, touching = false, lastY = scrollY, dir = 1;
-    const wide = matchMedia('(min-width: 821px)'), shop = document.getElementById('shop');
     const settle = () => {
       if (touching) return;
-      if (wide.matches) {   // the shop is a whole screen: a scroll that rests with it half in view is drawn on, so the products are never cut off
-        const r = shop.getBoundingClientRect(), top = r.top, h = r.height, go = d => scrollBy({ top: d, behavior: calmScroll ? 'auto' : 'smooth' });
-        if (top > 2 && top < innerHeight * 0.6 && dir > 0) return go(top);
-        if (top <= 2 && top > -h + 2) return go(dir > 0 ? (-top > h * 0.12 ? h + top : top) : (-top < h * 0.88 ? top : h + top));
-      }
       const p = progress(), span = scrolly.offsetHeight - $('stage').offsetHeight;
       if (p <= 0.012 || p >= P.morph[1] - 0.005) return;                       // already whole
       const to = dir > 0 ? P.rest : 0;
