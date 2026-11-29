@@ -31,5 +31,5 @@ export function contactLinks() {
   if (CONTACT.whatsapp) l.push(`<li><a href="https://wa.me/${CONTACT.whatsapp.replace(/\D/g, '')}" target="_blank" rel="noopener">WhatsApp</a></li>`);
   if (CONTACT.instagram) l.push(`<li><a href="https://instagram.com/${CONTACT.instagram.replace(/^@/, '')}" target="_blank" rel="noopener">Instagram</a></li>`);
   if (CONTACT.email) l.push(`<li><a href="mailto:${CONTACT.email}">${CONTACT.email}</a></li>`);
-  return l.length ? l.join('') : '<li class="soon">Write to us — contacts are on their way.</li>';
+  return l.length ? l.join('') : '<li class="soon">Write to me — my contacts are on their way.</li>';
 }
