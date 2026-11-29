@@ -6175,11 +6175,11 @@ service cloud.firestore {
             if (h.done) { const g = c.createLinearGradient(X - r, Y - r, X + r, Y + r); g.addColorStop(0, '#f4fbff'); g.addColorStop(1, '#b4d2ea'); c.fillStyle = g; ci(X, Y, r); c.fill(); return; }
             c.fillStyle = 'rgba(10,40,90,0.2)'; ci(X, Y, r * 1.12); c.fill();   // a faint shade on the ice round the rim
             c.fillStyle = '#eef7ff'; ci(X, Y, r * 1.05); c.fill();   // the pale rim
-            [['#bfe2f5', 1.0], ['#8cc6e6', 0.94], ['#5fa5d2', 0.88], ['#3f86bb', 0.82]].forEach(([col, k]) => { c.fillStyle = col; ci(X, Y, r * k); c.fill(); });   // rings of the ice wall, each deeper and smaller
-            c.strokeStyle = 'rgba(255,255,255,0.3)'; c.lineWidth = Math.max(0.6, r * 0.025); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU + 0.2; c.beginPath(); c.moveTo(X + Math.cos(a) * r * 0.84, Y + Math.sin(a) * r * 0.84); c.lineTo(X + Math.cos(a) * r * 0.98, Y + Math.sin(a) * r * 0.98); c.stroke(); }   // streaks running down the wall
-            const g = c.createRadialGradient(X, Y, 0, X, Y, r * 0.78); g.addColorStop(0, '#2a8fbd'); g.addColorStop(0.7, '#0f5585'); g.addColorStop(1, '#073457'); c.fillStyle = g; ci(X, Y, r * 0.78); c.fill();   // the water
-            c.save(); ci(X, Y, r * 0.78); c.clip();
-            const sh = c.createRadialGradient(X, Y, r * 0.45, X, Y, r * 0.78); sh.addColorStop(0, 'rgba(0,10,25,0)'); sh.addColorStop(1, 'rgba(0,10,25,0.45)'); c.fillStyle = sh; c.fillRect(X - r, Y - r, r * 2, r * 2);   // the wall shades the water at its edge
+            [['#bfe2f5', 1.0], ['#7fbde2', 0.95], ['#4f98c9', 0.91]].forEach(([col, k]) => { c.fillStyle = col; ci(X, Y, r * k); c.fill(); });   // rings of the ice wall, each deeper and smaller
+            c.strokeStyle = 'rgba(255,255,255,0.3)'; c.lineWidth = Math.max(0.6, r * 0.025); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU + 0.2; c.beginPath(); c.moveTo(X + Math.cos(a) * r * 0.88, Y + Math.sin(a) * r * 0.88); c.lineTo(X + Math.cos(a) * r * 0.99, Y + Math.sin(a) * r * 0.99); c.stroke(); }   // streaks running down the wall
+            const g = c.createRadialGradient(X, Y, 0, X, Y, r * 0.88); g.addColorStop(0, '#2a8fbd'); g.addColorStop(0.7, '#0f5585'); g.addColorStop(1, '#073457'); c.fillStyle = g; ci(X, Y, r * 0.88); c.fill();   // the water
+            c.save(); ci(X, Y, r * 0.88); c.clip();
+            const sh = c.createRadialGradient(X, Y, r * 0.55, X, Y, r * 0.88); sh.addColorStop(0, 'rgba(0,10,25,0)'); sh.addColorStop(1, 'rgba(0,10,25,0.45)'); c.fillStyle = sh; c.fillRect(X - r, Y - r, r * 2, r * 2);   // the wall shades the water at its edge
             const rp = (T * 0.3 + h.t) % 1; c.strokeStyle = `rgba(200,235,255,${0.3 * (1 - rp)})`; c.lineWidth = Math.max(0.8, r * 0.03); ci(X, Y, r * (0.08 + 0.45 * rp)); c.stroke();
             c.fillStyle = 'rgba(255,255,255,0.18)'; c.beginPath(); c.ellipse(X - r * 0.2, Y - r * 0.22, r * 0.2, r * 0.07, -0.7, 0, TAU); c.fill();
             c.restore();
