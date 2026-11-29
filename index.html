@@ -5950,7 +5950,7 @@ service cloud.firestore {
             document.head.appendChild(st);
             const cv = el.querySelector('#im-cv'); IM.cv = cv; IM.c = cv.getContext('2d');
             const fit = () => { const dpr = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr); IM.dpr = dpr; IM.W = innerWidth; IM.H = innerHeight;
-                IM.frost = imFrostMake(IM.W, IM.H, dpr); IM.s = Math.max(Math.min(IM.W, IM.H) / 7.5 / IM.lw, Math.min(IM.W / (IM.x1 - IM.x0), IM.H / (IM.y1 - IM.y0))); };   // a line is about 1/7 of the short side; a small drawing is shown whole
+                IM.frost = imFrostMake(IM.W, IM.H, dpr); IM.s = Math.max(Math.min(IM.W, IM.H) / 7.5 / IM.lw * (Math.min(IM.W, IM.H) >= 600 ? 0.7 : 1), Math.min(IM.W / (IM.x1 - IM.x0), IM.H / (IM.y1 - IM.y0))); };   // a line is about 1/7 of the short side (30 % smaller on a tablet); a small drawing is shown whole
             fit(); IM.fit = fit; addEventListener('resize', fit);
             el.querySelector('#im-x').addEventListener('click', e => { e.stopPropagation(); exitIceMaze(); });
             // controls: tilt (the phone's orientation), or a finger dragged from where it went down, or the arrow keys
