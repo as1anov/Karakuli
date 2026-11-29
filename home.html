@@ -135,7 +135,7 @@ button { font: inherit; color: inherit; }
 }
 /* wider screens: more room above Shop, and a longer scroll so the pattern is not gone at once */
 @media (min-width: 821px) {
-  .scrolly { height: 620vh; }
+  .scrolly { height: 680vh; }
   .shop { padding-top: clamp(96px, 14vh, 140px); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -225,8 +225,9 @@ const scrolly = document.querySelector('.scrolly'), stage = $('stage'), canvas =
 // Only the menu's long smooth scroll still respects that setting.
 const calmScroll = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // morph: the pieces of drawing 10 flow, without stopping, into drawing 11 beside the story · fall: drawing 11 lets go
-const P = { hero: [0.02, 0.11], morph: [0.03, 0.64], text: [0.46, 0.72], fall: [0.68, 0.94] };
-if (matchMedia('(min-width: 821px)').matches) P.fall = [0.6, 0.93];   // wide screens: a longer scroll, so the pieces fall slowly and are still in view while Shop comes up
+// the pattern comes together by 0.52 and stays whole until the fall begins (the hold): that is where the page 'magnetises' the scroll
+const P = { hero: [0.02, 0.11], morph: [0.03, 0.52], text: [0.44, 0.74], fall: [0.70, 0.94], rest: 0.6 };
+if (matchMedia('(min-width: 821px)').matches) P.fall = [0.68, 0.95];   // wide screens: a longer scroll, so the pieces fall slowly and are still in view while Shop comes up
 const clamp01 = v => Math.max(0, Math.min(1, v)), seg = (v, a, b) => clamp01((v - a) / (b - a));
 const smooth = t => t * t * (3 - 2 * t);
 const ease = t => { const c = t * t * (3 - 2 * t); return c * 0.7 + t * 0.3; };   // a gentler middle than soft(): no sudden rush half way
@@ -238,7 +239,7 @@ const progress = () => { const r = scrolly.getBoundingClientRect(), span = scrol
 document.querySelector('[data-jump="about"]').addEventListener('click', e => {
   e.preventDefault();
   const span = scrolly.offsetHeight - $('stage').offsetHeight;
-  scrollTo({ top: scrolly.offsetTop + span * (P.text[0] + 0.08), behavior: calmScroll ? 'auto' : 'smooth' });
+  scrollTo({ top: scrolly.offsetTop + span * P.rest, behavior: calmScroll ? 'auto' : 'smooth' });
 });
 
 // the text on the stage follows the scroll (it is there even when 3D fails)
@@ -267,6 +268,23 @@ else {
 }
 if (document.body.classList.contains('no-gl')) {
   const tick = () => textAt(progress()); addEventListener('scroll', tick, { passive: true }); tick();
+  // magnet: when the scroll comes to rest while the pattern is still gathering, it is drawn on to the whole pattern
+  // (down: the gathered one beside the story; up: the first one), so a visitor always sees it complete
+  {
+    let timer = 0, touching = false, lastY = scrollY, dir = 1;
+    const settle = () => {
+      if (touching) return;
+      const p = progress(), span = scrolly.offsetHeight - $('stage').offsetHeight;
+      if (p <= 0.012 || p >= P.morph[1] - 0.005) return;                       // already whole
+      const to = dir > 0 ? P.rest : 0;
+      scrollTo({ top: scrolly.offsetTop + span * to, behavior: calmScroll ? 'auto' : 'smooth' });
+    };
+    addEventListener('scroll', () => { if (scrollY !== lastY) dir = scrollY > lastY ? 1 : -1; lastY = scrollY; clearTimeout(timer); timer = setTimeout(settle, 170); }, { passive: true });
+    addEventListener('touchstart', () => { touching = true; clearTimeout(timer); }, { passive: true });
+    const lift = () => { touching = false; clearTimeout(timer); timer = setTimeout(settle, 260); };   // after the finger leaves, let the fling run out first
+    addEventListener('touchend', lift, { passive: true }); addEventListener('touchcancel', lift, { passive: true });
+    addEventListener('wheel', () => clearTimeout(timer), { passive: true });
+  }
 }
 
 // ------------------------------------------------------------------ steel, light, and a drawing cut into parts
