@@ -5581,11 +5581,18 @@ service cloud.firestore {
             // spread evenly over the whole maze: every new hole is the best of many candidates - the one farthest from all the others (and from the start)
             const total = n + nTele, pts = [[IM.sx, IM.sy]], cellXY = i => [IM.x0 + (i % IM.gw + 0.5) * IM.cell, IM.y0 + (((i / IM.gw) | 0) + 0.5) * IM.cell];
             const ok = ([x, y]) => Math.hypot(x - IM.sx, y - IM.sy) > lw * 2.6 && !IM.dias.some(d => Math.hypot(d[0] - x, d[1] - y) < lw * 3.8);
-            for (let k = 0; k < total; k++) {
-                let best = null, bd = -1;
-                for (let c = 0; c < 140; c++) { const q = cellXY(IM.mids[(Math.random() * IM.mids.length) | 0]); if (!ok(q)) continue; let md = Infinity; for (const o of pts) md = Math.min(md, Math.hypot(o[0] - q[0], o[1] - q[1])); if (md > bd) { bd = md; best = q; } }
-                if (!best || bd < lw * 1.8) break; pts.push(best);
+            // a staggered (checkerboard) grid laid over the maze; every node takes the nearest free ice cell, so holes never bunch up or line up
+            const cells = IM.mids.map(cellXY).filter(ok), ia = IM.mids.length * IM.cell * IM.cell, pitch = Math.sqrt(ia / total) * 1.05, rowH = pitch * 0.866;
+            let gx0 = Infinity, gy0 = Infinity, gx1 = -Infinity, gy1 = -Infinity; cells.forEach(([x, y]) => { gx0 = Math.min(gx0, x); gy0 = Math.min(gy0, y); gx1 = Math.max(gx1, x); gy1 = Math.max(gy1, y); });
+            const chosen = [], off = Math.random() * pitch, offY = Math.random() * rowH;
+            for (let r = 0, y = gy0 - offY; y <= gy1 + rowH; y += rowH, r++) for (let x = gx0 - off + (r % 2 ? pitch / 2 : 0); x <= gx1 + pitch; x += pitch) {
+                let bq = null, bdn = pitch * 0.62; for (const q of cells) { const d = Math.hypot(q[0] - x, q[1] - y); if (d < bdn) { bdn = d; bq = q; } }
+                if (bq && !chosen.some(o => Math.hypot(o[0] - bq[0], o[1] - bq[1]) < pitch * 0.6)) chosen.push(bq);
             }
+            // too many nodes: keep the ones that spread best; too few: top up with the cell farthest from all the others
+            const farthest = (list) => { let best = null, bd = -1; for (const q of list) { let md = Infinity, al = 0; for (const o of pts) { const d = Math.hypot(o[0] - q[0], o[1] - q[1]); md = Math.min(md, d); if (d < pitch * 2.6 && (Math.abs(o[0] - q[0]) < lw * 0.8 || Math.abs(o[1] - q[1]) < lw * 0.8)) al++; } md -= al * pitch * 0.35; if (md > bd) { bd = md; best = q; } } return [best, bd]; };   // a cell lined up with holes already there (same row or column) loses points
+            let pool = chosen.slice(); while (pts.length - 1 < total && pool.length) { const [q, d] = farthest(pool); if (!q) break; pts.push(q); pool = pool.filter(o => o !== q); }
+            while (pts.length - 1 < total) { const [q, d] = farthest(cells.filter(() => Math.random() < 0.15)); if (!q || d < -pitch) break; pts.push(q); }
             pts.shift(); pts.sort(() => Math.random() - 0.5);
             pts.forEach(([x, y], i) => IM.holes.push({ x, y, gold: false, tele: i < nTele, done: false, t: Math.random() * 6, seed: (Math.random() * 1e6) | 0 }));
             const real = IM.holes.filter(h => !h.tele); if (real.length) real[(Math.random() * real.length) | 0].gold = true;
