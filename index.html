@@ -4597,9 +4597,11 @@ service cloud.firestore {
 
         // For the hanger only the plate is played: its hooks (everything below the anchor line) are left out
         function bwCutY() {
-            if (templateKind() !== 'product' || !PRODUCTS[activeProductKey] || !PRODUCTS[activeProductKey].hooks) return Infinity;
-            const MM = LINE_WEIGHT / 12, G = productGeom(activeProductKey, paperWidthMm, paperHeightMm);
-            return -paperHeightMm * MM / 2 + G.anchor * MM + LINE_WEIGHT / 2;
+            if (templateKind() !== 'product' || !PRODUCTS[activeProductKey]) return Infinity;
+            const PK = PRODUCTS[activeProductKey], MM = LINE_WEIGHT / 12, G = productGeom(activeProductKey, paperWidthMm, paperHeightMm);
+            if (PK.hooks) return -paperHeightMm * MM / 2 + G.anchor * MM + LINE_WEIGHT / 2;                       // the hooks' long lines are left out
+            if (G.patternEnd != null) return -paperHeightMm * MM / 2 + G.patternEnd * MM;                          // shelf, holder: below the pattern end is the bent part of the sheet, not pattern
+            return Infinity;
         }
         // ---------- layout: a field that fills the screen under the toolbar; a pattern too wide (or too tall) for it is cropped ----------
         function bwLayout() {
@@ -5552,7 +5554,7 @@ service cloud.firestore {
             // ---- the drawing's bounds
             let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
             const grow = (a, b, c, d) => { x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, c); y1 = Math.max(y1, d); };
-            // a hanger: only its plate is played - the long lines of the hooks (below the anchor line) are left out, as in Break Maze
+            // a hanger: only its plate is played - the long lines of the hooks (below the anchor line) are left out, as in Break Maze; a shelf or a holder: only the pattern, down to its end
             const cutY = bwCutY(); IM.cutY = cutY;
             const segsIn = segments.filter(s => Math.min(s.p1.y, s.p2.y) * STEP <= cutY);
             segsIn.forEach(s => grow(Math.min(s.p1.x, s.p2.x) * STEP - lw, Math.min(s.p1.y, s.p2.y) * STEP - lw, Math.max(s.p1.x, s.p2.x) * STEP + lw, Math.min(cutY, Math.max(s.p1.y, s.p2.y) * STEP + lw)));
