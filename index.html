@@ -5946,12 +5946,16 @@ service cloud.firestore {
                 #im-hud div{display:flex;flex-direction:column;min-width:0}#im-hud .im-mid{align-items:center}#im-hud .im-r{align-items:flex-end}
                 .im-l{font-size:11px;letter-spacing:.16em;color:rgba(20,35,63,.62)}#im-hud b{font-size:24px;font-weight:700;line-height:1.1}
                 #im-msg{position:absolute;left:0;right:0;bottom:16%;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;text-shadow:0 0 12px rgba(255,255,255,.95),0 0 4px rgba(255,255,255,.9);transition:opacity .25s}
+                @media (orientation:landscape) and (max-height:520px){#im-msg{bottom:7%;gap:2px}#im-m2{font-size:14px}#im-hud b{font-size:20px}.im-l{font-size:10px}}
                 #im-m1{font-size:28px;font-weight:700;color:#c8283f;text-align:center}#im-m2{font-size:16px;color:#fff;text-shadow:0 1px 5px rgba(10,30,80,.95),0 0 2px rgba(10,30,80,.9);text-align:center;padding:0 24px}`;
             document.head.appendChild(st);
             const cv = el.querySelector('#im-cv'); IM.cv = cv; IM.c = cv.getContext('2d');
             const fit = () => { const dpr = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr); IM.dpr = dpr; IM.W = innerWidth; IM.H = innerHeight;
                 IM.frost = imFrostMake(IM.W, IM.H, dpr); IM.s = Math.max(Math.min(IM.W, IM.H) / 7.5 / IM.lw * (Math.min(IM.W, IM.H) >= 600 ? 0.7 : 1), Math.min(IM.W / (IM.x1 - IM.x0), IM.H / (IM.y1 - IM.y0))); };   // a line is about 1/7 of the short side (30 % smaller on a tablet); a small drawing is shown whole
-            fit(); IM.fit = fit; addEventListener('resize', fit);
+            const fitSnow = () => { const m1 = el.querySelector('#im-m1'); if (m1 && m1.firstElementChild && m1.firstElementChild.tagName === 'CANVAS') { m1.textContent = ''; m1.appendChild(imSnowText('Tap to START')); } };
+            const refit = () => { fit(); fitSnow(); };
+            IM.rot = () => { refit(); clearTimeout(IM.rotT); IM.rotT = setTimeout(refit, 350); };   // iOS reports the new size a moment after the turn
+            fit(); IM.fit = refit; addEventListener('resize', refit); addEventListener('orientationchange', IM.rot);
             el.querySelector('#im-x').addEventListener('click', e => { e.stopPropagation(); exitIceMaze(); });
             // controls: tilt (the phone's orientation), or a finger dragged from where it went down, or the arrow keys
             IM.tx = IM.ty = 0; IM.drag = null; IM.keys = {};
@@ -6250,7 +6254,7 @@ service cloud.firestore {
         }
         function exitIceMaze() {
             if (!IM.on) return; IM.on = false; cancelAnimationFrame(IM.raf); BWS.stop();
-            removeEventListener('resize', IM.fit); removeEventListener('pointermove', IM.onMove); removeEventListener('pointerup', IM.onUp); removeEventListener('pointercancel', IM.onUp);
+            removeEventListener('resize', IM.fit); removeEventListener('orientationchange', IM.rot); clearTimeout(IM.rotT); removeEventListener('pointermove', IM.onMove); removeEventListener('pointerup', IM.onUp); removeEventListener('pointercancel', IM.onUp);
             removeEventListener('keydown', IM.onKey, true); removeEventListener('keyup', IM.onKey, true); removeEventListener('deviceorientation', IM.onOri);
             const r = document.getElementById('im-root'); if (r) r.remove(); const st = document.getElementById('im-style'); if (st) st.remove();
             IM.pic = null; IM.D = null; IM.ice = null; IM.A = null;
