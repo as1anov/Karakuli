@@ -135,6 +135,19 @@ button { font: inherit; color: inherit; }
   .contact .ways { margin-bottom: 250px; }
   .contact-gl canvas { -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 62%, rgba(0,0,0,.4) 82%, transparent 96%); mask-image: linear-gradient(180deg, #000 0%, #000 62%, rgba(0,0,0,.4) 82%, transparent 96%); }   /* on a phone the pieces sit low: the fade starts at their band */
 }
+/* wider screens (iPad, desktop): a gallery — the whole piece in its own colour, the name over the picture, the text under Shop */
+@media (min-width: 821px) {
+  .shop-head { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 12px; }
+  .shop-head p { max-width: 34em; }
+  .card { position: relative; background: #d9dadc; }
+  .card .ph { background: #d9dadc; }
+  .card .ph { display: block; position: relative; aspect-ratio: 4 / 3; }
+  .card picture { position: absolute; inset: 0; }
+  .card img { object-fit: contain; object-position: 50% 32%; transform: scale(.9); -webkit-mask-image: radial-gradient(closest-side, #000 90%, transparent); mask-image: radial-gradient(closest-side, #000 90%, transparent); }   /* the whole piece with air round it, lifted clear of its name */
+  .card:hover img { transform: scale(.94); }
+  .card .meta { position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 18px 18px; }
+  .card .go { background: rgba(255,255,255,.7); border-color: transparent; }
+}
 @media (prefers-reduced-motion: reduce) {
   .cue i { animation: none; }
   .card, .card img { transition: none; animation: none; }
@@ -204,7 +217,7 @@ import { PRODUCTS, img, contactLinks } from '/shop.js';
 const $ = id => document.getElementById(id);
 $('cards').innerHTML = PRODUCTS.map(p => `
   <a class="card" href="/shop/${p.key}" aria-label="${p.name}: see it in 3D, choose options and pre-order">
-    <span class="ph"><img src="${img(p.key, 0)}" alt="${p.name} with a Karakuli pattern" loading="lazy" width="1600" height="1200"></span>
+    <span class="ph"><picture><source media="(min-width: 821px)" srcset="${img(p.key, 1)}"><img src="${img(p.key, 0)}" alt="${p.name} with a Karakuli pattern" loading="lazy" width="1600" height="1200"></picture></span>
     <span class="meta"><h3>${p.name}</h3><span class="go" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></span>
   </a>`).join('');
 
@@ -225,6 +238,7 @@ const scrolly = document.querySelector('.scrolly'), stage = $('stage'), canvas =
 const calmScroll = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // morph: the pieces of drawing 10 flow, without stopping, into drawing 11 beside the story · fall: drawing 11 lets go
 const P = { hero: [0.02, 0.11], morph: [0.03, 0.64], text: [0.46, 0.72], fall: [0.68, 0.94] };
+if (matchMedia('(min-width: 821px)').matches) P.fall = [0.74, 1];   // wide screens: the pieces are still falling while Shop comes up, so no empty black gap
 const clamp01 = v => Math.max(0, Math.min(1, v)), seg = (v, a, b) => clamp01((v - a) / (b - a));
 const smooth = t => t * t * (3 - 2 * t);
 const ease = t => { const c = t * t * (3 - 2 * t); return c * 0.7 + t * 0.3; };   // a gentler middle than soft(): no sudden rush half way
