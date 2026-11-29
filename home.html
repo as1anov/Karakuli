@@ -410,7 +410,7 @@ function startScene() {
   });
 
   // ---- layout: how big the pattern and the gathered cluster are on this screen
-  let L = { s: 1, x: 0, y: 0 }, heroScale = 1, heroY = 0;
+  let L = { s: 1, x: 0, y: 0 }, heroScale = 1, heroY = 0, bowK = 0.6, tumble = 0.7;   // how far paths bow out and how much pieces turn on the way: calmer on a phone
   let sw = 0, sh = 0;
   function layout() {
     const wpx = stage.clientWidth, hpx = stage.clientHeight; sw = wpx; sh = hpx;
@@ -418,6 +418,7 @@ function startScene() {
     const dist = 30; camera.position.set(0, 0, dist); camera.lookAt(0, 0, 0); camera.updateProjectionMatrix();
     const vh = 2 * dist * Math.tan(camera.fov * Math.PI / 360), vw = vh * camera.aspect;
     const narrow = wpx < 820 || hpx > wpx;      // the same rule as the stylesheet: stacked on any upright screen
+    bowK = narrow ? 0.32 : 0.6; tumble = narrow ? 0.4 : 0.7;
     heroScale = 1.1 * Math.min(vw * (narrow ? (wpx >= 600 ? 0.86 : 0.94) : 0.8) / A.W, vh * (narrow ? 0.34 : 0.46) / A.H);   // the pattern sits in the upper part, the headline has the lower part
     heroY = vh * (narrow ? 0.1 : 0.13);
     const cw = B.W + B.w, ch = B.H + B.w;
@@ -432,7 +433,7 @@ function startScene() {
   let pv = 0, pvel = 0, last = performance.now();
   // a point on a bowed path: vA is the start on entry and the point at t on return
   function arc(to, bow, t) {
-    vC.copy(vA).lerp(to, 0.5).add(bow);
+    vC.copy(vA).lerp(to, 0.5).addScaledVector(bow, bowK);
     const u = 1 - t;
     vA.multiplyScalar(u * u).addScaledVector(vC, 2 * u * t).addScaledVector(to, t * t);
   }
@@ -463,10 +464,10 @@ function startScene() {
       if (pt.used) { m.visible = false; return; }                                  // its twin in drawing 11 draws it from the start
       const t = ease(clamp01((morph - pt.d1) / 0.74)), loft = Math.sin(Math.PI * Math.min(1, t * 1.15));
       vA.copy(pt.home).multiplyScalar(hs); vA.y += heroY;
-      goal.set(L.x + pt.home.x * 0.5, pt.home.y * 0.9, -26);
+      goal.set(L.x + pt.home.x * L.s * 0.7, L.y + pt.home.y * L.s * 0.7, -2);   // they follow the others into the new pattern and melt away there
       arc(goal, pt.bow, t); drift(pt, time, loft);
-      qA.copy(pt.qHome).slerp(pt.qScat, soft(clamp01(t * 1.4)));
-      const sc = hs * (1 - soft(clamp01((t - 0.3) / 0.6)));
+      qA.copy(pt.qHome).slerp(pt.qScat, soft(clamp01(t * 1.4)) * tumble);
+      const sc = (hs + (L.s - hs) * t) * (1 - soft(clamp01((t - 0.12) / 0.55)));
       m.position.copy(vA); m.quaternion.copy(qA); m.scale.setScalar(Math.max(0.0001, sc)); m.visible = sc > 0.002;
     });
     // each piece of drawing 11 leaves its place in drawing 10, tumbles gently along its arc and settles into the new one
@@ -476,7 +477,7 @@ function startScene() {
       vA.copy(src.home).multiplyScalar(hs); vA.y += heroY;
       goal.set(L.x + pt.home.x * L.s, L.y + pt.home.y * L.s, 0);
       arc(goal, src.bow, t); drift(pt, time, loft);
-      qA.copy(src.qHome).slerp(pt.qHome, t).slerp(src.qScat, loft * 0.6);
+      qA.copy(src.qHome).slerp(pt.qHome, t).slerp(src.qScat, loft * 0.6 * tumble);
       const sc = hs + (L.s - hs) * t, stretch = pt.kind === 'bar' ? (src.len * hs * (1 - t) + pt.len * L.s * t) / (pt.len * sc) : 1;
       if (s3 > 0) {
         const k3 = clamp01((s3 - pt.d3 * 0.6) / 0.55), kf = k3 * k3;            // they let go and fall
