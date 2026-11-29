@@ -5847,9 +5847,6 @@ service cloud.firestore {
                 t.globalCompositeOperation = 'source-in'; t.fillStyle = col; t.fillRect(0, 0, W, H); t.globalCompositeOperation = 'source-over';
                 p.drawImage(T, 0, 0);
             };
-            const bt = lw * 0.05;   // a hair-thin fence
-            grown(bt * 1.4, 'rgba(24,52,110,0.9)');   // a thin deep blue outline so the maze stands out from the snow, no shadow
-            grown(bt, 'rgba(244,248,252,0.95)'); grown(bt * 0.45, 'rgba(206,70,78,0.85)');
             // the ice: frosted pale blue with a soft sheen across it
             const tile = mk(256, 256), tc = tile.getContext('2d'), ti = tc.createImageData(256, 256);
             for (let i = 0; i < 65536; i++) { const v = (bwHash(i * 7 + 3, 5) % 100) / 100 - 0.5; ti.data[i * 4] = 78 * (1 + v * 0.09); ti.data[i * 4 + 1] = 142 * (1 + v * 0.09); ti.data[i * 4 + 2] = Math.min(255, 208 * (1 + v * 0.09)); ti.data[i * 4 + 3] = 255; }
@@ -5868,16 +5865,16 @@ service cloud.firestore {
             // hockey markings painted into the ice: red centre line and circle, blue lines, face-off dots
             { const wx = u => (u - X0) * k, wy = u => (u - Y0) * k, cxm = (X0 + IM.x1) / 2, cym = (Y0 + IM.y1) / 2, red = 'rgba(205,60,72,0.5)', blue = 'rgba(55,105,205,0.45)';
               const vline = (x, col, wd) => { t.strokeStyle = col; t.lineWidth = Math.max(1, wd * lw * k); t.beginPath(); t.moveTo(wx(x), 0); t.lineTo(wx(x), H); t.stroke(); };
-              vline(X0 + (IM.x1 - X0) * 0.27, blue, 0.3); vline(X0 + (IM.x1 - X0) * 0.73, blue, 0.3); vline(cxm, red, 0.3);
-              t.setLineDash([lw * k * 0.5, lw * k * 0.35]); vline(cxm, 'rgba(255,255,255,0.55)', 0.12); t.setLineDash([]);
+              vline(X0 + (IM.x1 - X0) * 0.27, blue, 0.3); vline(X0 + (IM.x1 - X0) * 0.73, blue, 0.3); 
+              
               t.strokeStyle = blue; t.lineWidth = Math.max(1, lw * k * 0.16); t.beginPath(); t.arc(wx(cxm), wy(cym), lw * 3.4 * k, 0, 6.283); t.stroke();
               t.fillStyle = blue; t.beginPath(); t.arc(wx(cxm), wy(cym), lw * 0.4 * k, 0, 6.283); t.fill();
-              [[0.15, 0.3], [0.15, 0.7], [0.85, 0.3], [0.85, 0.7]].forEach(([fx, fy]) => { const x = X0 + (IM.x1 - X0) * fx, y = Y0 + (IM.y1 - Y0) * fy; t.strokeStyle = red; t.lineWidth = Math.max(1, lw * k * 0.12); t.beginPath(); t.arc(wx(x), wy(y), lw * 2.2 * k, 0, 6.283); t.stroke(); t.fillStyle = red; t.beginPath(); t.arc(wx(x), wy(y), lw * 0.3 * k, 0, 6.283); t.fill(); }); }
+            }
             t.globalCompositeOperation = 'source-over';
             p.drawImage(T, 0, 0);
-            // a thin shadow of the boards on the ice, along its edge
-            t.clearRect(0, 0, W, H); t.fillStyle = 'rgba(20,40,70,0.28)'; t.fillRect(0, 0, W, H); t.globalCompositeOperation = 'destination-out';
-            t.filter = `blur(${Math.max(1, lw * k * 0.05)}px)`; t.drawImage(M, 0, 0); t.filter = 'none';
+            // no edge, no thickness: just a soft shadow inside the ice along its border
+            t.clearRect(0, 0, W, H); t.fillStyle = 'rgba(15,40,95,0.42)'; t.fillRect(0, 0, W, H); t.globalCompositeOperation = 'destination-out';
+            t.filter = `blur(${Math.max(1.5, lw * k * 0.3)}px)`; t.drawImage(M, 0, 0); t.filter = 'none';
             t.globalCompositeOperation = 'destination-in'; t.drawImage(M, 0, 0); t.globalCompositeOperation = 'source-over';
             p.drawImage(T, 0, 0);
             IM.pic = P; IM.picK = k; IM.pc = p; IM.lsx = null;
