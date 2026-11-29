@@ -5847,6 +5847,9 @@ service cloud.firestore {
                 t.globalCompositeOperation = 'source-in'; t.fillStyle = col; t.fillRect(0, 0, W, H); t.globalCompositeOperation = 'source-over';
                 p.drawImage(T, 0, 0);
             };
+            const bt = lw * 0.05;   // a hair-thin fence
+            grown(bt * 1.4, 'rgba(24,52,110,0.9)');   // a thin deep blue outline so the maze stands out from the snow, no shadow
+            grown(bt, 'rgba(244,248,252,0.95)'); grown(bt * 0.45, 'rgba(206,70,78,0.85)');
             // the ice: frosted pale blue with a soft sheen across it
             const tile = mk(256, 256), tc = tile.getContext('2d'), ti = tc.createImageData(256, 256);
             for (let i = 0; i < 65536; i++) { const v = (bwHash(i * 7 + 3, 5) % 100) / 100 - 0.5; ti.data[i * 4] = 78 * (1 + v * 0.09); ti.data[i * 4 + 1] = 142 * (1 + v * 0.09); ti.data[i * 4 + 2] = Math.min(255, 208 * (1 + v * 0.09)); ti.data[i * 4 + 3] = 255; }
@@ -5872,9 +5875,9 @@ service cloud.firestore {
             }
             t.globalCompositeOperation = 'source-over';
             p.drawImage(T, 0, 0);
-            // no edge, no thickness: just a soft shadow inside the ice along its border
-            t.clearRect(0, 0, W, H); t.fillStyle = 'rgba(15,40,95,0.42)'; t.fillRect(0, 0, W, H); t.globalCompositeOperation = 'destination-out';
-            t.filter = `blur(${Math.max(1.5, lw * k * 0.3)}px)`; t.drawImage(M, 0, 0); t.filter = 'none';
+            // a thin shadow of the boards on the ice, along its edge
+            t.clearRect(0, 0, W, H); t.fillStyle = 'rgba(20,40,70,0.28)'; t.fillRect(0, 0, W, H); t.globalCompositeOperation = 'destination-out';
+            t.filter = `blur(${Math.max(1, lw * k * 0.05)}px)`; t.drawImage(M, 0, 0); t.filter = 'none';
             t.globalCompositeOperation = 'destination-in'; t.drawImage(M, 0, 0); t.globalCompositeOperation = 'source-over';
             p.drawImage(T, 0, 0);
             IM.pic = P; IM.picK = k; IM.pc = p; IM.lsx = null;
@@ -6172,20 +6175,16 @@ service cloud.firestore {
             const pal = h.gold ? ['#6b5a2a', '#2a1f08', '#0c0803'] : h.tele ? ['#4a4fa8', '#1d2266', '#080a24'] : ['#1f7fa8', '#0c3f66', '#031526'];
             let g;
             if (h.done) { g = c.createRadialGradient(X - r * 0.3, Y - r * 0.3, 0, X, Y, r); g.addColorStop(0, '#f4fbff'); g.addColorStop(1, '#b4d2ea'); c.fillStyle = g; circ(X, Y, r); c.fill(); return; }
-            // looking down from the south: the far (upper) wall of the hole shows its ice thickness, the near (lower) edge hides its wall
+            // a flat round hole: no wall of ice shown, only the water with a soft shadow inside along the rim
             circ(X, Y, r); c.save(); c.clip();
-            g = c.createLinearGradient(X, Y - r, X, Y - r * 0.55); g.addColorStop(0, '#f4fbff'); g.addColorStop(1, '#7ea9cc'); c.fillStyle = g; c.fillRect(X - r, Y - r, r * 2, r * 2);   // the wall
-            const wx = X - r * 0.06, wy = Y + r * 0.14, wr = r * 0.86;   // the water: touches the near edge, a band of wall above
-            circ(wx, wy, wr); c.save(); c.clip();
-            g = c.createRadialGradient(wx, wy, 0, wx, wy, wr); g.addColorStop(0, pal[0]); g.addColorStop(0.6, pal[1]); g.addColorStop(1, pal[2]); c.fillStyle = g; c.fillRect(X - r, Y - r, r * 2, r * 2);
-            c.fillStyle = 'rgba(0,8,20,0.5)'; c.beginPath(); c.arc(wx, wy, wr, 0, TAU); c.arc(wx, wy + r * 0.22, wr, 0, TAU, true); c.fill();   // the far wall shades the water
-            const rp = (T * 0.3 + h.t) % 1; c.strokeStyle = `rgba(190,230,255,${0.22 * (1 - rp)})`; c.lineWidth = Math.max(1, r * 0.04); c.beginPath(); c.ellipse(wx, wy + r * 0.1, r * (0.1 + 0.4 * rp), r * (0.08 + 0.32 * rp), 0, 0, TAU); c.stroke();
-            c.fillStyle = 'rgba(255,255,255,0.16)'; c.beginPath(); c.ellipse(wx + r * 0.2, wy + r * 0.35, r * 0.22, r * 0.08, -0.5, 0, TAU); c.fill();
-            if (h.gold) for (let i = 0; i < 3; i++) { const a = i * 2.1 + h.t * 3, gl = 0.5 + 0.5 * Math.sin(T * 3 + i * 2), cx = wx + Math.cos(a) * r * 0.3, cy = wy + Math.sin(a) * r * 0.25, cg = c.createRadialGradient(cx, cy, 0, cx, cy, r * 0.18); cg.addColorStop(0, `rgba(255,226,140,${0.9 * gl})`); cg.addColorStop(1, 'rgba(255,190,60,0)'); c.fillStyle = cg; circ(cx, cy, r * 0.18); c.fill(); }
+            g = c.createRadialGradient(X, Y, 0, X, Y, r); g.addColorStop(0, pal[0]); g.addColorStop(0.65, pal[1]); g.addColorStop(1, pal[2]); c.fillStyle = g; c.fillRect(X - r, Y - r, r * 2, r * 2);
+            g = c.createRadialGradient(X, Y, r * 0.45, X, Y, r); g.addColorStop(0, 'rgba(0,8,20,0)'); g.addColorStop(1, 'rgba(0,8,20,0.6)'); c.fillStyle = g; c.fillRect(X - r, Y - r, r * 2, r * 2);   // the inner shadow
+            g = c.createLinearGradient(X, Y - r, X, Y); g.addColorStop(0, 'rgba(0,8,20,0.35)'); g.addColorStop(1, 'rgba(0,8,20,0)'); c.fillStyle = g; c.fillRect(X - r, Y - r, r * 2, r);   // a little deeper under the far rim
+            const rp = (T * 0.3 + h.t) % 1; c.strokeStyle = `rgba(190,230,255,${0.22 * (1 - rp)})`; c.lineWidth = Math.max(1, r * 0.04); c.beginPath(); c.ellipse(X, Y + r * 0.1, r * (0.1 + 0.5 * rp), r * (0.08 + 0.4 * rp), 0, 0, TAU); c.stroke();
+            c.fillStyle = 'rgba(255,255,255,0.14)'; c.beginPath(); c.ellipse(X + r * 0.22, Y + r * 0.38, r * 0.22, r * 0.08, -0.5, 0, TAU); c.fill();
+            if (h.gold) for (let i = 0; i < 3; i++) { const a = i * 2.1 + h.t * 3, gl = 0.5 + 0.5 * Math.sin(T * 3 + i * 2), cx = X + Math.cos(a) * r * 0.3, cy = Y + Math.sin(a) * r * 0.25, cg = c.createRadialGradient(cx, cy, 0, cx, cy, r * 0.18); cg.addColorStop(0, `rgba(255,226,140,${0.9 * gl})`); cg.addColorStop(1, 'rgba(255,190,60,0)'); c.fillStyle = cg; circ(cx, cy, r * 0.18); c.fill(); }
             c.restore();
-            c.strokeStyle = 'rgba(30,70,120,0.45)'; c.lineWidth = Math.max(1, r * 0.04); circ(wx, wy, wr); c.stroke();   // the waterline
-            c.restore();
-            c.strokeStyle = h.gold ? '#ffd36b' : 'rgba(40,90,150,0.55)'; c.lineWidth = Math.max(1, r * (h.gold ? 0.07 : 0.05)); circ(X, Y, r); c.stroke();   // the edge
+            c.strokeStyle = h.gold ? '#ffd36b' : 'rgba(40,90,150,0.5)'; c.lineWidth = Math.max(1, r * (h.gold ? 0.07 : 0.04)); circ(X, Y, r); c.stroke();   // the edge
         }
         // the puck falls in: a deep "bloop", a splash, bubbles rising; the golden hole adds a chime of bells
         function imPlop(gold) {   // a deep "bloop" and then bubbles rising and popping
