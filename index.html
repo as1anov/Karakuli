@@ -6170,20 +6170,30 @@ service cloud.firestore {
         }
         // an ice-fishing hole: a ring of packed snow and broken ice round dark, deep water; light plays on the water, rings spread, small floes drift.
         // The golden one has gold glinting under the water. Done: the water has frozen over.
-        function imHole(c, X, Y, r, h, T) {   // a plain round hole cut through the ice; the water lies well below the surface
-            const TAU = 6.2832, circ = (x, y, rr) => { c.beginPath(); c.arc(x, y, rr, 0, TAU); };
-            const pal = ['#2a8fbd', '#0f5585', '#052a4a'];   // every hole holds the same water
-            let g;
-            if (h.done) { g = c.createRadialGradient(X - r * 0.3, Y - r * 0.3, 0, X, Y, r); g.addColorStop(0, '#f4fbff'); g.addColorStop(1, '#b4d2ea'); c.fillStyle = g; circ(X, Y, r); c.fill(); return; }
-            // a flat round hole: no wall of ice shown, only the water with a soft shadow inside along the rim
-            circ(X, Y, r); c.save(); c.clip();
-            g = c.createRadialGradient(X, Y, 0, X, Y, r); g.addColorStop(0, pal[0]); g.addColorStop(0.65, pal[1]); g.addColorStop(1, pal[2]); c.fillStyle = g; c.fillRect(X - r, Y - r, r * 2, r * 2);
-            g = c.createRadialGradient(X, Y, r * 0.45, X, Y, r); g.addColorStop(0, 'rgba(0,8,20,0)'); g.addColorStop(1, 'rgba(0,8,20,0.6)'); c.fillStyle = g; c.fillRect(X - r, Y - r, r * 2, r * 2);   // the inner shadow
-            g = c.createLinearGradient(X, Y - r, X, Y); g.addColorStop(0, 'rgba(0,8,20,0.35)'); g.addColorStop(1, 'rgba(0,8,20,0)'); c.fillStyle = g; c.fillRect(X - r, Y - r, r * 2, r);   // a little deeper under the far rim
-            const rp = (T * 0.3 + h.t) % 1; c.strokeStyle = `rgba(190,230,255,${0.22 * (1 - rp)})`; c.lineWidth = Math.max(1, r * 0.04); c.beginPath(); c.ellipse(X, Y + r * 0.1, r * (0.1 + 0.5 * rp), r * (0.08 + 0.4 * rp), 0, 0, TAU); c.stroke();
-            c.fillStyle = 'rgba(255,255,255,0.14)'; c.beginPath(); c.ellipse(X + r * 0.22, Y + r * 0.38, r * 0.22, r * 0.08, -0.5, 0, TAU); c.fill();
+        function imHole(c, X, Y, r, h, T) {   // a fishing hole drilled through the ice: a wet dark ring, crushed ice thrown round it, black water with slush at the edge
+            const TAU = 6.2832, rnd = k => (bwHash(h.seed, k) % 1000) / 1000;
+            if (h.done) { const g = c.createRadialGradient(X - r * 0.3, Y - r * 0.3, 0, X, Y, r); g.addColorStop(0, '#f4fbff'); g.addColorStop(1, '#b4d2ea'); c.fillStyle = g; c.beginPath(); c.arc(X, Y, r, 0, TAU); c.fill(); return; }
+            const rim = (cx, cy, rr, j) => { c.beginPath(); for (let i = 0; i <= 28; i++) { const a = i / 28 * TAU, q = rr * (1 + (rnd(300 + (i % 28)) - 0.5) * j); i ? c.lineTo(cx + Math.cos(a) * q, cy + Math.sin(a) * q) : c.moveTo(cx + Math.cos(a) * q, cy + Math.sin(a) * q); } c.closePath(); };   // a drilled edge is never a perfect circle
+            // the still parts (wet ring and crushed ice) are drawn once per size and stamped
+            const key = Math.round(r * 4); if (!h.spr || h.sprK !== key) {
+                const S = Math.ceil(r * 4.2), cv = document.createElement('canvas'), dp = Math.min(2, devicePixelRatio || 1); cv.width = cv.height = Math.ceil(S * dp); const o = cv.getContext('2d'); o.scale(dp, dp); const cx = S / 2;
+                let g = o.createRadialGradient(cx, cx, r * 0.9, cx, cx, r * 1.7); g.addColorStop(0, 'rgba(18,55,100,0.38)'); g.addColorStop(1, 'rgba(18,55,100,0)'); o.fillStyle = g; o.beginPath(); o.arc(cx, cx, r * 1.7, 0, TAU); o.fill();   // ice wetted by the water thrown up
+                for (let i = 0; i < 46; i++) { const a = rnd(10 + i) * TAU, d = r * (1.02 + Math.pow(rnd(60 + i), 1.8) * 0.75), z = r * (0.05 + rnd(110 + i) * 0.11) * (1.2 - (d / r - 1)), x = cx + Math.cos(a) * d, y = cx + Math.sin(a) * d, sh = rnd(160 + i);   // crushed ice: small angular chips, thickest at the rim
+                    o.fillStyle = 'rgba(10,40,80,0.22)'; o.beginPath(); for (let k = 0; k < 5; k++) { const b = k / 5 * TAU + sh * 3, q = z * (0.6 + rnd(200 + i * 5 + k) * 0.6); k ? o.lineTo(x + Math.cos(b) * q + z * 0.25, y + Math.sin(b) * q + z * 0.35) : o.moveTo(x + Math.cos(b) * q + z * 0.25, y + Math.sin(b) * q + z * 0.35); } o.fill();
+                    const gg = o.createLinearGradient(x - z, y - z, x + z, y + z); gg.addColorStop(0, '#ffffff'); gg.addColorStop(1, sh < 0.3 ? '#bcd7ee' : '#dbe9f6'); o.fillStyle = gg; o.beginPath(); for (let k = 0; k < 5; k++) { const b = k / 5 * TAU + sh * 3, q = z * (0.6 + rnd(200 + i * 5 + k) * 0.6); k ? o.lineTo(x + Math.cos(b) * q, y + Math.sin(b) * q) : o.moveTo(x + Math.cos(b) * q, y + Math.sin(b) * q); } o.fill(); }
+                h.spr = cv; h.sprK = key; h.sprS = S;
+            }
+            c.drawImage(h.spr, X - h.sprS / 2, Y - h.sprS / 2, h.sprS, h.sprS);
+            // the water: nearly black and deep, a faint cold sky in it
+            c.save(); rim(X, Y, r, 0.07); c.clip();
+            let g = c.createRadialGradient(X, Y + r * 0.15, 0, X, Y, r); g.addColorStop(0, '#123f5a'); g.addColorStop(0.6, '#08263a'); g.addColorStop(1, '#020c16'); c.fillStyle = g; c.fillRect(X - r, Y - r, r * 2, r * 2);
+            g = c.createLinearGradient(X - r, Y + r, X + r * 0.4, Y - r * 0.2); g.addColorStop(0, 'rgba(150,200,240,0.16)'); g.addColorStop(0.5, 'rgba(150,200,240,0.04)'); g.addColorStop(1, 'rgba(150,200,240,0)'); c.fillStyle = g; c.fillRect(X - r, Y - r, r * 2, r * 2);   // sky reflected
+            g = c.createRadialGradient(X, Y, r * 0.5, X, Y, r); g.addColorStop(0, 'rgba(0,6,14,0)'); g.addColorStop(1, 'rgba(0,6,14,0.65)'); c.fillStyle = g; c.fillRect(X - r, Y - r, r * 2, r * 2);   // shadow under the rim
+            for (let i = 0; i < 7; i++) { const a = rnd(400 + i) * TAU + Math.sin(T * 0.4 + i) * 0.05, d = r * (0.72 + rnd(420 + i) * 0.2), z = r * (0.06 + rnd(440 + i) * 0.08), x = X + Math.cos(a) * d, y = Y + Math.sin(a) * d;   // slush floating at the edge, bobbing a little
+                c.fillStyle = 'rgba(190,220,240,0.55)'; c.beginPath(); c.ellipse(x, y, z, z * 0.7, a, 0, TAU); c.fill(); }
+            const rp = (T * 0.25 + h.t) % 1; c.strokeStyle = `rgba(170,215,245,${0.18 * (1 - rp)})`; c.lineWidth = Math.max(0.8, r * 0.03); c.beginPath(); c.ellipse(X, Y, r * (0.08 + 0.45 * rp), r * (0.07 + 0.38 * rp), 0, 0, TAU); c.stroke();   // a slow ring on the water
             c.restore();
-            c.strokeStyle = 'rgba(40,90,150,0.5)'; c.lineWidth = Math.max(1, r * 0.04); circ(X, Y, r); c.stroke();   // the edge
+            c.strokeStyle = 'rgba(235,246,255,0.75)'; c.lineWidth = Math.max(0.8, r * 0.035); rim(X, Y, r, 0.07); c.stroke();   // the clean cut edge catching light
         }
         // the puck falls in: a deep "bloop", a splash, bubbles rising; the golden hole adds a chime of bells
         function imPlop(gold) {   // a deep "bloop" and then bubbles rising and popping
