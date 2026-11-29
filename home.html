@@ -44,9 +44,11 @@ button { font: inherit; color: inherit; }
 /* ---------- navigation: always a solid ink bar, so the page scrolls under it and the words stay readable ---------- */
 .nav { position: fixed; inset: 0 0 auto 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; padding: 20px var(--pad); color: var(--paper); background: var(--ink); }
 .brand { font-weight: 700; letter-spacing: 0.06em; text-decoration: none; font-size: 15px; }
-.nav ul { display: flex; gap: clamp(16px, 3vw, 40px); list-style: none; margin: 0; padding: 0; }
+.nav ul { display: flex; align-items: center; gap: clamp(16px, 3vw, 40px); list-style: none; margin: 0; padding: 0; }
 .nav a.link { text-decoration: none; font-size: 13px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; padding: 6px 0; background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size .4s var(--ease-out); }
 .nav a.link:hover { background-size: 100% 1px; }
+.nav button.link { font: inherit; font-size: 13px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; padding: 6px 10px; border: 1px solid var(--ink-line); border-radius: 999px; background: none; color: inherit; cursor: pointer; }
+.nav button.link:hover { border-color: currentColor; }
 
 /* ---------- the pattern story: a pinned stage ---------- */
 .scrolly { position: relative; height: 470vh; background: var(--ink); color: var(--paper); }
@@ -116,6 +118,10 @@ button { font: inherit; color: inherit; }
 @media (max-width: 420px) {
   .nav ul { gap: 12px; }
   .nav a.link { font-size: 12px; letter-spacing: 0.02em; }
+  .nav ul { gap: 9px; }
+  .nav button.link { font-size: 11px; padding: 4px 7px; letter-spacing: 0; }
+  .nav a.link { font-size: 11px; }
+  .brand { font-size: 13px; letter-spacing: 0.03em; }
 }
 /* an upright screen (phones, and iPads held upright): the gathered pattern stands above, the story under it */
 @media (max-width: 820px), (orientation: portrait) {
@@ -135,10 +141,10 @@ button { font: inherit; color: inherit; }
   .contact .ways { margin-bottom: 250px; }
   .contact-gl canvas { -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 62%, rgba(0,0,0,.4) 82%, transparent 96%); mask-image: linear-gradient(180deg, #000 0%, #000 62%, rgba(0,0,0,.4) 82%, transparent 96%); }   /* on a phone the pieces sit low: the fade starts at their band */
 }
-/* wider screens (iPad, desktop): the text sits under Shop */
+/* wider screens: more room above Shop, and a longer scroll so the pattern is not gone at once */
 @media (min-width: 821px) {
-  .shop-head { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 12px; }
-  .shop-head p { max-width: 34em; }
+  .scrolly { height: 620vh; }
+  .shop { padding-top: clamp(48px, 9vh, 96px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .cue i { animation: none; }
@@ -151,10 +157,11 @@ button { font: inherit; color: inherit; }
 <header class="nav" id="nav">
   <a class="brand" href="/">KARAKULI</a>
   <nav aria-label="Main"><ul>
-    <li><a class="link" href="#about" data-jump="about">About</a></li>
-    <li><a class="link" href="/editor">Create</a></li>
-    <li><a class="link" href="#shop">Shop</a></li>
-    <li><a class="link" href="#contact">Contact</a></li>
+    <li><a class="link" href="#about" data-jump="about" data-az="Haqqında">About</a></li>
+    <li><a class="link" href="/editor" data-az="Yarat">Create</a></li>
+    <li><a class="link" href="#shop" data-az="Mağaza">Shop</a></li>
+    <li><a class="link" href="#contact" data-az="Əlaqə">Contact</a></li>
+    <li><button class="link lang" id="lang" type="button" aria-label="Language">AZ</button></li>
   </ul></nav>
 </header>
 
@@ -165,16 +172,16 @@ button { font: inherit; color: inherit; }
       <div class="fallback"><img src="assets/pattern.svg" alt="A Karakuli pattern: straight lines at 90 and 45 degrees, two circles and small diamonds"></div>
 
       <div class="hero" id="hero">
-        <h1>Tradition,<br>read anew.</h1>
-        <p>Hangers, shelves and magazine holders in steel. From ink on paper to metal: from the fleeting to the lasting.</p>
+        <h1 data-az="Ənənə,<br>yeni baxışla.">Tradition,<br>read anew.</h1>
+        <p data-az="Poladdan asqılar, rəflər və jurnal tutacaqları. Kağız üzərindəki mürəkkəbdən metala: ötəridən qalıcıya.">Hangers, shelves and magazine holders in steel. From ink on paper to metal: from the fleeting to the lasting.</p>
       </div>
-      <div class="cue" id="cue"><i></i>Scroll</div>
+      <div class="cue" id="cue"><i></i><span data-az="Aşağı">Scroll</span></div>
 
       <div class="chapters" id="about">
         <section class="chapter" id="story">
-          <h2>The geometry of choice.</h2>
-          <p>Geometry carved into the stone of old Azerbaijani walls. Carpets with a rhythm that has neither beginning nor end. Shebeke, where a precise lattice transforms light into a pattern. This is where Karakuli comes from.</p>
-          <p>It began with free-flowing lines drawn by hand. Page by page, they gradually found their order while retaining their liveliness. Let your eyes wander through it like a maze. Some will notice a diamond, others a circle, while some will follow a line and discover something no one else has.</p>
+          <h2 data-az="Seçimin həndəsəsi.">The geometry of choice.</h2>
+          <p data-az="Qədim Azərbaycan divarlarının daşına həkk olunmuş həndəsə. Nə başlanğıcı, nə sonu olan ritmli xalçalar. Şəbəkə: dəqiq qəfəsin işığı naxışa çevirdiyi yer. Karakuli məhz buradan gəlir.">Geometry carved into the stone of old Azerbaijani walls. Carpets with a rhythm that has neither beginning nor end. Shebeke, where a precise lattice transforms light into a pattern. This is where Karakuli comes from.</p>
+          <p data-az="Hər şey əllə çəkilmiş sərbəst xətlərdən başladı. Səhifə-səhifə onlar canlılığını itirmədən yavaş-yavaş öz nizamını tapdı. Gözünüz onun içində labirint kimi gəzsin. Kimi romb görəcək, kimi dairə, kimi isə bir xətti izləyib başqasının tapmadığını kəşf edəcək.">It began with free-flowing lines drawn by hand. Page by page, they gradually found their order while retaining their liveliness. Let your eyes wander through it like a maze. Some will notice a diamond, others a circle, while some will follow a line and discover something no one else has.</p>
         </section>
       </div>
 
@@ -184,20 +191,20 @@ button { font: inherit; color: inherit; }
 
   <section class="shop" id="shop" aria-labelledby="shop-h">
     <div class="shop-head">
-      <h2 id="shop-h">Shop</h2>
-      <p>The pattern is laser-cut from sheet steel, so the lines stay as sharp as in the drawing. The metal is strong and lasting, like the stone of old walls.</p>
+      <h2 id="shop-h" data-az="Mağaza">Shop</h2>
+      <p data-az="Naxış təbəqə poladdan lazerlə kəsilir, buna görə xətlər çertyojdakı kimi kəskin qalır. Metal köhnə divarların daşı kimi möhkəm və uzunömürlüdür.">The pattern is laser-cut from sheet steel, so the lines stay as sharp as in the drawing. The metal is strong and lasting, like the stone of old walls.</p>
     </div>
     <div class="cards" id="cards"></div>
   </section>
 
   <section class="contact" id="contact" aria-labelledby="contact-h">
     <div class="contact-gl" id="contact-gl" aria-hidden="true"><canvas></canvas></div>
-    <h2 id="contact-h">A pattern can be drawn, or you can live in it.</h2>
-    <p class="sub">I invite you to find your own path in it.</p>
+    <h2 id="contact-h" data-az="Naxışı çəkmək də olar, içində yaşamaq da.">A pattern can be drawn, or you can live in it.</h2>
+    <p class="sub" data-az="Sizi öz yolunuzu onda tapmağa dəvət edirəm.">I invite you to find your own path in it.</p>
     <ul class="ways" id="ways"></ul>
     <div class="foot">
-      <span>KARAKULI — tradition, read anew.</span>
-      <a href="#top">Back to top</a>
+      <span data-az="KARAKULI — ənənə, yeni baxışla.">KARAKULI — tradition, read anew.</span>
+      <a href="#top" data-az="Yuxarı">Back to top</a>
     </div>
   </section>
 </main>
@@ -207,14 +214,27 @@ import { PRODUCTS, img, contactLinks } from '/shop.js';
 
 // ------------------------------------------------------------------ shop cards: each opens its own product page
 const $ = id => document.getElementById(id);
+const AZNAME = { shelf: 'Rəf', hanger: 'Asqı', magazine: 'Jurnal tutacağı' };
 $('cards').innerHTML = PRODUCTS.map(p => `
   <a class="card" href="/shop/${p.key}" aria-label="${p.name}: see it in 3D, choose options and pre-order">
     <span class="ph"><img src="${img(p.key, 0)}" alt="${p.name} with a Karakuli pattern" loading="lazy" width="1600" height="1200"></span>
-    <span class="meta"><h3>${p.name}</h3><span class="go" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></span>
+    <span class="meta"><h3 data-az="${AZNAME[p.key]}">${p.name}</h3><span class="go" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></span>
   </a>`).join('');
 
 // ------------------------------------------------------------------ contact
 $('ways').innerHTML = contactLinks();
+
+// ------------------------------------------------------------------ language: English / Azərbaycanca (remembered)
+const langBtn = $('lang');
+const setLang = az => {
+  document.documentElement.lang = az ? 'az' : 'en';
+  document.querySelectorAll('[data-az]').forEach(e => { if (e.dataset.en === undefined) e.dataset.en = e.innerHTML; e.innerHTML = az ? e.dataset.az : e.dataset.en; });
+  langBtn.textContent = az ? 'EN' : 'AZ';
+  try { localStorage.setItem('lang', az ? 'az' : 'en'); } catch (e) {}
+};
+langBtn.addEventListener('click', () => setLang(document.documentElement.lang !== 'az'));
+let saved = null; try { saved = localStorage.getItem('lang'); } catch (e) {}
+if (saved === 'az') setLang(true);
 
 // the shop is in sight: fetch the 3D viewer ahead, so a product page opens straight into its model
 const warm = () => {
@@ -230,7 +250,7 @@ const scrolly = document.querySelector('.scrolly'), stage = $('stage'), canvas =
 const calmScroll = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // morph: the pieces of drawing 10 flow, without stopping, into drawing 11 beside the story · fall: drawing 11 lets go
 const P = { hero: [0.02, 0.11], morph: [0.03, 0.64], text: [0.46, 0.72], fall: [0.68, 0.94] };
-if (matchMedia('(min-width: 821px)').matches) P.fall = [0.74, 1];   // wide screens: the pieces are still falling while Shop comes up, so no empty black gap
+if (matchMedia('(min-width: 821px)').matches) P.fall = [0.6, 0.93];   // wide screens: a longer scroll, so the pieces fall slowly and are still in view while Shop comes up
 const clamp01 = v => Math.max(0, Math.min(1, v)), seg = (v, a, b) => clamp01((v - a) / (b - a));
 const smooth = t => t * t * (3 - 2 * t);
 const ease = t => { const c = t * t * (3 - 2 * t); return c * 0.7 + t * 0.3; };   // a gentler middle than soft(): no sudden rush half way
