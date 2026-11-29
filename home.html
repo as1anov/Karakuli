@@ -230,7 +230,7 @@ const P = { hero: [0.02, 0.11], morph: [0.03, 0.52], text: [0.44, 0.74], fall: [
 if (matchMedia('(min-width: 821px)').matches) P.fall = [0.68, 0.95];   // wide screens: a longer scroll, so the pieces fall slowly and are still in view while Shop comes up
 const clamp01 = v => Math.max(0, Math.min(1, v)), seg = (v, a, b) => clamp01((v - a) / (b - a));
 const smooth = t => t * t * (3 - 2 * t);
-const ease = t => { const c = t * t * (3 - 2 * t); return c * 0.7 + t * 0.3; };   // a gentler middle than soft(): no sudden rush half way
+const ease = t => { const c = t * t * (3 - 2 * t); return c * 0.85 + t * 0.15; };   // a gentler middle than soft(), and a soft start: no jerk when a piece sets off
 const soft = t => t * t * t * (t * (t * 6 - 15) + 10);   // starts and ends with no jolt
 // measured against the pinned stage, not the window: on iPad and iPhone the window grows and shrinks as Safari's bars move
 const progress = () => { const r = scrolly.getBoundingClientRect(), span = scrolly.offsetHeight - $('stage').offsetHeight; return clamp01(-r.top / Math.max(1, span)); };
@@ -411,15 +411,17 @@ function startScene() {
   const { rnd, rr } = seeded(7);
   const randQuat = amp => new T.Quaternion().setFromEuler(new T.Euler(rr(-amp, amp), rr(-amp, amp), rr(-amp, amp)));
   A.parts.forEach(pt => {
-    pt.bow = new T.Vector3(rr(-2.6, 2.6), rr(-2.2, 2.2), rr(-3.6, 1.8));     // how far its path bows out on the way
-    pt.qScat = randQuat(1.5).multiply(pt.qHome);
+    pt.bow = new T.Vector3(rr(-1.8, 1.8), rr(-1.5, 1.5), rr(-2.5, 1.3));     // how far its path bows out on the way
+    pt.qScat = randQuat(0.8).multiply(pt.qHome);   // a gentle lean on the way, never a wild spin
     pt.d1 = rnd() * 0.26; pt.ph = rnd() * Math.PI * 2;
   });
   // every piece of drawing 11 is one of the loose pieces of drawing 10, of the same kind and of a like length: it takes that piece's place
   // in the air (stretched to its length) and turns into its own as the magnet pulls it home
   ['bar', 'ring', 'dia'].forEach(kind => {
     const src = A.parts.filter(p => p.kind === kind).sort((a, b) => a.len - b.len), dst = B.parts.filter(p => p.kind === kind).sort((a, b) => a.len - b.len);
-    dst.forEach((p, j) => { const s = src[dst.length < 2 ? Math.floor(src.length / 2) : Math.round(j * (src.length - 1) / (dst.length - 1))]; p.src = s; s.used = true; });
+    dst.forEach((p, j) => { const s = src[dst.length < 2 ? Math.floor(src.length / 2) : Math.round(j * (src.length - 1) / (dst.length - 1))]; p.src = s; s.used = true;
+      // a bar looks the same turned half a circle in its own plane: settle on whichever of the two is nearer to where the piece starts, so it never turns the long way round
+      p.qEnd = p.qHome; if (kind === 'bar') { const flip = p.qHome.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), Math.PI)); if (Math.abs(flip.dot(s.qHome)) > Math.abs(p.qHome.dot(s.qHome))) p.qEnd = flip; } });
   });
   const ringB = B.parts.find(p => p.kind === 'ring') || B.parts[0];
   const maxR = Math.max(...B.parts.map(p => p.home.distanceTo(ringB.home)));
@@ -497,7 +499,7 @@ function startScene() {
       vA.copy(src.home).multiplyScalar(hs); vA.y += heroY;
       goal.set(L.x + pt.home.x * L.s, L.y + pt.home.y * L.s, 0);
       arc(goal, src.bow, t); drift(pt, time, loft);
-      qA.copy(src.qHome).slerp(pt.qHome, t).slerp(src.qScat, loft * 0.6 * tumble);
+      qA.copy(src.qHome).slerp(pt.qEnd, soft(t)).slerp(src.qScat, loft * 0.5 * tumble);   // the turn itself starts and ends at rest
       const sc = hs + (L.s - hs) * t, stretch = pt.kind === 'bar' ? (src.len * hs * (1 - t) + pt.len * L.s * t) / (pt.len * sc) : 1;
       if (s3 > 0) {
         const k3 = clamp01((s3 - pt.d3 * 0.6) / 0.55), kf = k3 * k3;            // they let go and fall
