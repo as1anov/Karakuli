@@ -4485,7 +4485,29 @@ service cloud.firestore {
                 try { if (navigator.wakeLock && (!this.wl || this.wl.released) && !document.hidden) navigator.wakeLock.request('screen').then(l => { this.wl = l; }).catch(() => {}); } catch (e) {}
             },
             // nothing may keep playing once the game is closed or the page is hidden: no lock-screen player, no music
+            // the sound of a puck sliding: a steady soft "shhhh" of rubber on ice whose pitch and loudness follow the speed, a low thrum under it, and tiny scratch ticks
+            slideUpdate(level) {
+                if (!BW.sound || !this.ctx || this.ctx.state !== 'running') { if (this.sl && level <= 0.001) this.slideStop(); return; }
+                const c = this.ctx, t = c.currentTime;
+                if (!this.sl) {
+                    if (level <= 0.001) return;
+                    const n = c.sampleRate * 2, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); let l = 0;
+                    for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; l = l * 0.55 + w * 0.45; d[i] = l * 1.6; }   // noise with the harshest top taken off
+                    const src = c.createBufferSource(); src.buffer = b; src.loop = true;
+                    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.8; const gA = c.createGain(); gA.gain.value = 0;
+                    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260; const gB = c.createGain(); gB.gain.value = 0;
+                    src.connect(bp).connect(gA).connect(c.destination); src.connect(lp).connect(gB).connect(c.destination); src.start();
+                    this.sl = { src, bp, gA, gB, tick: 0 };
+                }
+                const S = this.sl, v = Math.min(1, Math.max(0, level)), wob = 0.85 + Math.random() * 0.3;   // a little unevenness, as the ice is never perfectly smooth
+                S.bp.frequency.setTargetAtTime(1500 + 2800 * v, t, 0.05); S.gA.gain.setTargetAtTime(v < 0.02 ? 0 : 0.012 + 0.07 * Math.pow(v, 1.2) * wob, t, 0.05); S.gB.gain.setTargetAtTime(v < 0.02 ? 0 : 0.01 + 0.06 * v, t, 0.07);
+                S.tick -= 1 / 60; if (v > 0.15 && S.tick <= 0) { S.tick = 0.1 + Math.random() * 0.3; this.noise(0.018, 0.012 + 0.02 * v, 3000 + Math.random() * 3000, 0, 'bandpass'); }   // a grain of ice caught under the puck
+                if (v < 0.02 && !S.idle) S.idle = t; else if (v >= 0.02) S.idle = 0;
+                if (S.idle && t - S.idle > 1.5) this.slideStop();
+            },
+            slideStop() { const S = this.sl; this.sl = null; if (!S) return; try { S.gA.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03); S.gB.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03); setTimeout(() => { try { S.src.stop(); S.src.disconnect(); } catch (e) { } }, 300); } catch (e) { } },
             stop() {
+                this.slideStop();
                 this.musicStop();
                 if (this.el) { try { this.el.pause(); } catch (e) {} }
                 try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch (e) {}
@@ -6058,7 +6080,7 @@ service cloud.firestore {
                         if (IM.holes.filter(q => !q.tele).every(q => q.done)) {
                             IM.state = 'won'; const tm = IM.time; const bonus = Math.max(0, Math.round(3000 - tm * 25)); IM.score += bonus;
                             if (!IM.best || tm < IM.best) { IM.best = tm; try { localStorage.setItem('kk-im-best', String(tm)); } catch (e) {} }
-                            imMsg('🎆 Happy New Year! ' + tm.toFixed(1) + ' s', `Cheer ${IM.score} · best ${IM.best.toFixed(1)} s · tap for another round`); BWS.win(); imHorn(true); BWS.musicStop();
+                            imMsg('🎆 Happy New Year! ' + tm.toFixed(1) + ' s', `Cheer ${IM.score} · best ${IM.best.toFixed(1)} s · tap for another round`); BWS.win(); imHorn(true); BWS.musicStop(); BWS.slideStop();
                             for (let bst = 0; bst < 4; bst++) { const bx = IM.camX + (Math.random() - 0.5) * IM.W / IM.s * 0.7, by = IM.camY + (Math.random() - 0.5) * IM.H / IM.s * 0.6, hh = Math.random() * 360;   // New Year fireworks
                                 for (let k = 0; k < 34; k++) { const an = k / 34 * 6.283, v = lw * (3 + Math.random() * 3); IM.fx.push({ x: bx, y: by, vx: Math.cos(an) * v, vy: Math.sin(an) * v, t: -bst * 0.25, p: 1, h: (hh + k * 3) % 360, life: 1.4 }); } }
                         }
@@ -6092,7 +6114,7 @@ service cloud.firestore {
             }
             IM.lsx = IM.px; IM.lsy = IM.py;
             IM.scr = (IM.scr || 0) - dt;   // the hiss of the blade on the ice
-            if (sp > lw * 2.5 && IM.scr <= 0) { IM.scr = 0.11; BWS.noise(0.12, 0.008 + 0.016 * Math.min(1, sp / (lw * 9)), 5200, 0, 'bandpass'); }
+            BWS.slideUpdate(IM.state === 'play' && sp > lw * 1.2 ? Math.min(1, sp / (lw * 9)) : 0);   // the puck's slide
         }
         // the goal horn and the roar of the stands
         function imHorn(long) {
