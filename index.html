@@ -4485,27 +4485,34 @@ service cloud.firestore {
                 try { if (navigator.wakeLock && (!this.wl || this.wl.released) && !document.hidden) navigator.wakeLock.request('screen').then(l => { this.wl = l; }).catch(() => {}); } catch (e) {}
             },
             // nothing may keep playing once the game is closed or the page is hidden: no lock-screen player, no music
-            // the sound of a puck sliding: a steady soft "shhhh" of rubber on ice whose pitch and loudness follow the speed, a low thrum under it, and tiny scratch ticks
+            // the sound of a puck sliding on ice: a heavy, gritty scrape (rubber on ice, mid-low "shhhrrr") whose roughness and weight follow the speed,
+            // a deep rolling thrum, and a crackle of ice grains - not a bright hiss
             slideUpdate(level) {
                 if (!BW.sound || !this.ctx || this.ctx.state !== 'running') { if (this.sl && level <= 0.001) this.slideStop(); return; }
                 const c = this.ctx, t = c.currentTime;
                 if (!this.sl) {
                     if (level <= 0.001) return;
-                    const n = c.sampleRate * 2, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); let l = 0;
-                    for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; l = l * 0.55 + w * 0.45; d[i] = l * 1.6; }   // noise with the harshest top taken off
-                    const src = c.createBufferSource(); src.buffer = b; src.loop = true;
-                    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.8; const gA = c.createGain(); gA.gain.value = 0;
-                    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260; const gB = c.createGain(); gB.gain.value = 0;
-                    src.connect(bp).connect(gA).connect(c.destination); src.connect(lp).connect(gB).connect(c.destination); src.start();
-                    this.sl = { src, bp, gA, gB, tick: 0 };
+                    const sr = c.sampleRate, n = sr * 2, nb = c.createBuffer(1, n, sr), nd = nb.getChannelData(0); let l = 0, l2 = 0;
+                    for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; l = l * 0.82 + w * 0.18; l2 = l2 * 0.5 + l * 0.5; nd[i] = l2 * 3.2; }   // brown-ish noise: weight in the low-mids, little top
+                    const cn = Math.floor(sr * 1.7), cb = c.createBuffer(1, cn, sr), cd = cb.getChannelData(0);
+                    for (let i = 0; i < cn; i++) { if (Math.random() < 0.0035) { const a0 = (Math.random() * 0.8 + 0.2) * (Math.random() < 0.5 ? -1 : 1), len = Math.floor(sr * (0.0008 + Math.random() * 0.002)); for (let k = 0; k < len && i + k < cn; k++) cd[i + k] += a0 * Math.pow(1 - k / len, 2); } }   // sparse little clicks: grains of ice
+                    const src = c.createBufferSource(); src.buffer = nb; src.loop = true;
+                    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.1; const gA = c.createGain(); gA.gain.value = 0;
+                    const lfo = c.createOscillator(), lg = c.createGain(); lfo.type = 'sine'; lfo.frequency.value = 38; lg.gain.value = 0; lfo.connect(lg).connect(gA.gain); lfo.start();   // the scrape trembles as the puck rattles over the surface
+                    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 170; const gB = c.createGain(); gB.gain.value = 0;
+                    const cs = c.createBufferSource(); cs.buffer = cb; cs.loop = true; const cf = c.createBiquadFilter(); cf.type = 'bandpass'; cf.frequency.value = 2600; cf.Q.value = 0.6; const gC = c.createGain(); gC.gain.value = 0;
+                    src.connect(bp).connect(gA).connect(c.destination); src.connect(lp).connect(gB).connect(c.destination); cs.connect(cf).connect(gC).connect(c.destination); src.start(); cs.start();
+                    this.sl = { src, cs, lfo, bp, gA, gB, gC, lg, tick: 0 };
                 }
-                const S = this.sl, v = Math.min(1, Math.max(0, level)), wob = 0.85 + Math.random() * 0.3;   // a little unevenness, as the ice is never perfectly smooth
-                S.bp.frequency.setTargetAtTime(1500 + 2800 * v, t, 0.05); S.gA.gain.setTargetAtTime(v < 0.02 ? 0 : 0.012 + 0.07 * Math.pow(v, 1.2) * wob, t, 0.05); S.gB.gain.setTargetAtTime(v < 0.02 ? 0 : 0.01 + 0.06 * v, t, 0.07);
-                S.tick -= 1 / 60; if (v > 0.15 && S.tick <= 0) { S.tick = 0.1 + Math.random() * 0.3; this.noise(0.018, 0.012 + 0.02 * v, 3000 + Math.random() * 3000, 0, 'bandpass'); }   // a grain of ice caught under the puck
-                if (v < 0.02 && !S.idle) S.idle = t; else if (v >= 0.02) S.idle = 0;
+                const S = this.sl, v = Math.min(1, Math.max(0, level)), on = v >= 0.02, wob = 0.9 + Math.random() * 0.2;
+                S.bp.frequency.setTargetAtTime(380 + 900 * v, t, 0.06); S.lfo.frequency.setTargetAtTime(24 + 40 * v, t, 0.1);
+                const ga = on ? (0.02 + 0.07 * Math.pow(v, 1.1)) * wob : 0; S.gA.gain.setTargetAtTime(ga, t, 0.05); S.lg.gain.setTargetAtTime(ga * 0.3, t, 0.05);
+                S.gB.gain.setTargetAtTime(on ? 0.03 + 0.08 * v : 0, t, 0.08); S.gC.gain.setTargetAtTime(on ? 0.008 + 0.035 * v : 0, t, 0.05);
+                S.tick -= 1 / 60; if (v > 0.15 && S.tick <= 0) { S.tick = 0.18 + Math.random() * 0.4; this.noise(0.03, 0.02 + 0.03 * v, 1200 + Math.random() * 1200, 0, 'bandpass'); }   // a bump over a ridge in the ice
+                if (!on && !S.idle) S.idle = t; else if (on) S.idle = 0;
                 if (S.idle && t - S.idle > 1.5) this.slideStop();
             },
-            slideStop() { const S = this.sl; this.sl = null; if (!S) return; try { S.gA.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03); S.gB.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03); setTimeout(() => { try { S.src.stop(); S.src.disconnect(); } catch (e) { } }, 300); } catch (e) { } },
+            slideStop() { const S = this.sl; this.sl = null; if (!S) return; try { [S.gA, S.gB, S.gC].forEach(g => g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03)); setTimeout(() => { try { S.src.stop(); S.cs.stop(); S.lfo.stop(); } catch (e) { } }, 300); } catch (e) { } },
             stop() {
                 this.slideStop();
                 this.musicStop();
