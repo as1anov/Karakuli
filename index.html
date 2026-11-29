@@ -6173,10 +6173,11 @@ service cloud.firestore {
         function imHole(c, X, Y, r, h, T) {   // a hole seen at a slant: a pale rim, stepped grey walls going down, and water at the bottom
             const TAU = 6.2832, rx = r * 1.1, ry = r * 0.64, el = (x, y, a, b) => { c.beginPath(); c.ellipse(x, y, a, b, 0, 0, TAU); };
             if (h.done) { const g = c.createLinearGradient(X, Y - ry, X, Y + ry); g.addColorStop(0, '#f4fbff'); g.addColorStop(1, '#b4d2ea'); c.fillStyle = g; el(X, Y, rx, ry); c.fill(); return; }
-            c.fillStyle = 'rgba(10,40,90,0.18)'; el(X, Y + ry * 0.12, rx * 1.06, ry * 1.08); c.fill();   // a faint shade on the ice under the rim
-            c.fillStyle = '#f2f2f2'; el(X, Y, rx * 1.05, ry * 1.07); c.fill();   // the pale rim
-            c.fillStyle = '#8c8c8c'; el(X, Y, rx, ry); c.fill();   // the far wall, lit
-            [['#6a6a6a', 0.92, 0.10], ['#4a4a4a', 0.83, 0.20], ['#2f2f2f', 0.74, 0.30]].forEach(([col, k, dy]) => { c.fillStyle = col; el(X, Y + ry * dy, rx * k, ry * k); c.fill(); });   // the steps of the wall, each lower and smaller
+            c.fillStyle = 'rgba(10,40,90,0.2)'; el(X, Y + ry * 0.14, rx * 1.07, ry * 1.1); c.fill();   // a faint shade on the ice under the rim
+            c.fillStyle = '#eef7ff'; el(X, Y, rx * 1.05, ry * 1.07); c.fill();   // the pale rim
+            c.fillStyle = '#bfe2f5'; el(X, Y, rx, ry); c.fill();   // the far wall of clear ice, lit
+            [['#8cc6e6', 0.93, 0.10], ['#5fa5d2', 0.85, 0.20], ['#3f86bb', 0.77, 0.30]].forEach(([col, k, dy]) => { c.fillStyle = col; el(X, Y + ry * dy, rx * k, ry * k); c.fill(); });   // blue steps of the cut, each lower and smaller
+            c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = Math.max(0.6, r * 0.025); for (let i = -3; i <= 3; i++) { c.beginPath(); c.moveTo(X + i * rx * 0.2, Y - ry * 0.9 + Math.abs(i) * ry * 0.07); c.lineTo(X + i * rx * 0.17, Y - ry * 0.35); c.stroke(); }   // streaks running down the cut ice
             // the water at the bottom
             const wx = X, wy = Y + ry * 0.4, wa = rx * 0.64, wb = ry * 0.54, g = c.createRadialGradient(wx, wy, 0, wx, wy, wa); g.addColorStop(0, '#2a8fbd'); g.addColorStop(0.7, '#0f5585'); g.addColorStop(1, '#073457'); c.fillStyle = g; el(wx, wy, wa, wb); c.fill();
             c.save(); el(wx, wy, wa, wb); c.clip();
