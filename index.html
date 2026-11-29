@@ -5897,8 +5897,8 @@ service cloud.firestore {
                   mask-image:linear-gradient(to right,#000,rgba(0,0,0,.5) 3%,transparent 8%,transparent 92%,rgba(0,0,0,.5) 97%,#000),linear-gradient(to bottom,#000,rgba(0,0,0,.5) 2%,transparent 5%,transparent 95%,rgba(0,0,0,.5) 98%,#000)}
                 #im-x{position:absolute;left:max(14px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));width:40px;height:40px;border:0;background:none;color:#14233f;padding:3px;cursor:pointer}
                 #im-x svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
-                #im-hud{position:absolute;left:max(64px,calc(env(safe-area-inset-left) + 64px));right:max(16px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;justify-content:space-between;pointer-events:none;text-shadow:0 1px 5px rgba(255,255,255,.9)}
-                #im-hud div{display:flex;flex-direction:column}#im-hud .im-mid{align-items:center}#im-hud .im-r{align-items:flex-end}
+                #im-hud{position:absolute;left:max(64px,calc(env(safe-area-inset-left) + 64px));right:max(16px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:grid;grid-template-columns:1fr 1fr 1fr;pointer-events:none;font-variant-numeric:tabular-nums;text-shadow:0 1px 5px rgba(255,255,255,.9)}
+                #im-hud div{display:flex;flex-direction:column;min-width:0}#im-hud .im-mid{align-items:center}#im-hud .im-r{align-items:flex-end}
                 .im-l{font-size:11px;letter-spacing:.16em;color:rgba(20,35,63,.62)}#im-hud b{font-size:24px;font-weight:700;line-height:1.1}
                 #im-msg{position:absolute;left:0;right:0;bottom:16%;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;text-shadow:0 0 12px rgba(255,255,255,.95),0 0 4px rgba(255,255,255,.9);transition:opacity .25s}
                 #im-m1{font-size:28px;font-weight:700;color:#c8283f;text-align:center}#im-m2{font-size:16px;color:#fff;text-shadow:0 1px 5px rgba(10,30,80,.95),0 0 2px rgba(10,30,80,.9);text-align:center;padding:0 24px}`;
