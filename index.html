@@ -5944,10 +5944,10 @@ service cloud.firestore {
                 #im-x svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
                 #im-hud{position:absolute;left:max(64px,calc(env(safe-area-inset-left) + 64px));right:max(16px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:grid;grid-template-columns:1fr 1fr 1fr;pointer-events:none;font-variant-numeric:tabular-nums;text-shadow:0 1px 5px rgba(255,255,255,.9)}
                 #im-hud div{display:flex;flex-direction:column;min-width:0}#im-hud .im-mid{align-items:center}#im-hud .im-r{align-items:flex-end}
-                .im-l{font-size:11px;letter-spacing:.16em;color:rgba(20,35,63,.62)}#im-hud b{font-size:24px;font-weight:700;line-height:1.1}
+                .im-l{font-size:14px;font-weight:600;letter-spacing:.14em;color:rgba(20,35,63,.72)}#im-hud b{font-size:34px;font-weight:800;line-height:1.1}
                 #im-msg{position:absolute;left:0;right:0;bottom:16%;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;text-shadow:0 0 12px rgba(255,255,255,.95),0 0 4px rgba(255,255,255,.9);transition:opacity .25s}
-                @media (orientation:landscape) and (max-height:520px){#im-msg{bottom:7%;gap:2px}#im-m2{font-size:14px}#im-hud b{font-size:20px}.im-l{font-size:10px}}
-                #im-m1{font-size:28px;font-weight:700;color:#c8283f;text-align:center}#im-m2{font-size:16px;color:#fff;text-shadow:0 1px 5px rgba(10,30,80,.95),0 0 2px rgba(10,30,80,.9);text-align:center;padding:0 24px}`;
+                @media (orientation:landscape) and (max-height:520px){#im-msg{bottom:6%;gap:2px}#im-m1{font-size:32px}#im-m2{font-size:18px}#im-hud b{font-size:28px}.im-l{font-size:12px}}
+                #im-m1{font-size:40px;font-weight:800;line-height:1.1;color:#c8283f;text-align:center;padding:0 16px}#im-m2{font-size:21px;font-weight:600;line-height:1.3;color:#fff;text-shadow:0 1px 5px rgba(10,30,80,.95),0 0 2px rgba(10,30,80,.9);text-align:center;padding:0 20px;max-width:560px}`;
             document.head.appendChild(st);
             const cv = el.querySelector('#im-cv'); IM.cv = cv; IM.c = cv.getContext('2d');
             const fit = () => { const dpr = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr); IM.dpr = dpr; IM.W = innerWidth; IM.H = innerHeight;
@@ -6018,7 +6018,7 @@ service cloud.firestore {
         }
         // text made of snow: a body of packed snow, a heap of grains on top, and a sparkle
         function imSnowText(txt) {
-            const dpr = Math.min(2, devicePixelRatio || 1) * 1.5, cw = Math.min(innerWidth - 32, 380), fs = 100, tmp = document.createElement('canvas'), tc = tmp.getContext('2d');
+            const dpr = Math.min(2, devicePixelRatio || 1) * 1.5, cw = Math.min(innerWidth - 24, 520), fs = 100, tmp = document.createElement('canvas'), tc = tmp.getContext('2d');
             tc.font = `900 ${fs}px "Google Sans Flex","Google Sans",system-ui,-apple-system,sans-serif`; const tw = tc.measureText(txt).width, k = cw * 0.92 / tw, h = Math.ceil(fs * k * 1.5);
             const cv = document.createElement('canvas'); cv.width = Math.round(cw * dpr); cv.height = Math.round(h * dpr); cv.style.width = cw + 'px'; cv.style.height = h + 'px';
             const c = cv.getContext('2d'); c.scale(dpr, dpr); c.font = tc.font; c.textAlign = 'center'; c.textBaseline = 'middle'; c.save(); c.translate(cw / 2, h / 2); c.scale(k, k);
@@ -6149,6 +6149,34 @@ service cloud.firestore {
             [233, 311].forEach(fr => { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr; o.connect(f); o.start(t); o.stop(t + d + 0.05); });
             S.noise(long ? 1.6 : 0.8, 0.045, 1100, 0.05, 'bandpass'); S.noise(long ? 1.3 : 0.6, 0.03, 2200, 0.15, 'bandpass');
         }
+        // snowfall: soft sprites drawn once, then stamped. Far flakes are tiny dots, middle ones are soft puffs, the near ones are six-armed crystals that turn as they fall.
+        function imSnowSprites() {
+            if (IM.snowSp) return IM.snowSp;
+            const mk = n => { const c = document.createElement('canvas'); c.width = c.height = n; return c; };
+            const puff = mk(48), a = puff.getContext('2d'), g = a.createRadialGradient(24, 24, 0, 24, 24, 24);
+            g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,0.85)'); g.addColorStop(1, 'rgba(255,255,255,0)'); a.fillStyle = g; a.fillRect(0, 0, 48, 48);
+            const cry = mk(96), b = cry.getContext('2d'); b.translate(48, 48); b.lineCap = 'round'; b.shadowColor = 'rgba(120,170,230,0.9)'; b.shadowBlur = 5; b.strokeStyle = 'rgba(255,255,255,0.97)';
+            for (let i = 0; i < 6; i++) { b.save(); b.rotate(i * Math.PI / 3); b.lineWidth = 3.2; b.beginPath(); b.moveTo(0, 0); b.lineTo(0, -34); b.stroke();
+                b.lineWidth = 2.2; for (const [y, l] of [[-14, 10], [-25, 7]]) { b.beginPath(); b.moveTo(0, y); b.lineTo(-l, y - l * 0.8); b.moveTo(0, y); b.lineTo(l, y - l * 0.8); b.stroke(); } b.restore(); }
+            b.shadowBlur = 0; b.fillStyle = '#fff'; b.beginPath(); b.arc(0, 0, 4.2, 0, 6.2832); b.fill();
+            return (IM.snowSp = { puff, cry });
+        }
+        function imSnowfall(c, W, H, T, s) {
+            const sp = imSnowSprites(), wind = Math.sin(T * 0.19) * 22 + Math.sin(T * 0.53 + 1) * 9, cx = (IM.camX || 0) * s, cy = (IM.camY || 0) * s, k = Math.min(1.6, Math.max(0.8, Math.sqrt(W * H) / 560));
+            const layers = [[Math.round(46 * k), 2.2, 5, 18, 32, 0.12, 0.55, 0], [Math.round(26 * k), 5, 9, 34, 54, 0.3, 0.72, 0], [Math.round(10 * k), 13, 22, 62, 96, 0.62, 0.9, 1]];
+            layers.forEach(([n, s0, s1, v0, v1, par, al, crystal], li) => {
+                const mx = W + 80, my = H + 80;
+                for (let i = 0; i < n; i++) {
+                    const h1 = bwHash(i, 31 + li * 7), h2 = bwHash(i, 32 + li * 7), h3 = bwHash(i, 33 + li * 7), u = (h3 % 1000) / 1000, sz = s0 + (s1 - s0) * u, v = v0 + (v1 - v0) * ((h2 >>> 8) % 1000) / 1000;
+                    const sway = Math.sin(T * (0.6 + u * 0.7) + i * 1.7) * (10 + sz * 1.2) + wind * (0.4 + par);
+                    const X = ((((h1 % 1000) / 1000) * mx + sway - cx * par) % mx + mx) % mx - 40, Y = ((((h2 % 1000) / 1000) * my + T * v - cy * par) % my + my) % my - 40;
+                    c.globalAlpha = al * (0.6 + 0.4 * u);
+                    if (crystal) { c.save(); c.translate(X, Y); c.rotate(T * (0.3 + u * 0.6) * (i % 2 ? 1 : -1) + i); c.drawImage(sp.cry, -sz, -sz, sz * 2, sz * 2); c.restore(); }
+                    else c.drawImage(sp.puff, X - sz, Y - sz, sz * 2, sz * 2);
+                }
+            });
+            c.globalAlpha = 1;
+        }
         function imDraw(dt) {
             const c = IM.c, W = IM.W, H = IM.H, s = IM.s, lw = IM.lw, dpr = IM.dpr;
             // the camera follows the puck, smoothly, and stays over the drawing
@@ -6207,15 +6235,14 @@ service cloud.firestore {
                 if (f.e) { if (f.t > f.life) return false; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += lw * 10 * dt; c.save(); c.globalAlpha = Math.max(0, Math.min(1, (f.life - f.t) / 0.4)); c.font = `${Math.round(lw * s * f.sz)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.translate(ox + f.x * s, oy + f.y * s); c.rotate(f.rot * Math.max(0, f.t)); c.fillText(f.e, 0, 0); c.restore(); return true; }
                 if (f.p) { const L = f.life || 0.7; if (f.t > L) return false; f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= 0.92; f.vy *= 0.92; c.fillStyle = f.h != null ? `hsla(${f.h},95%,58%,${Math.max(0, 1 - f.t / L)})` : f.gold ? `rgba(255,214,107,${1 - f.t / L})` : f.tele ? `rgba(196,176,255,${1 - f.t / L})` : `rgba(255,255,255,${1 - f.t / L})`; c.beginPath(); c.arc(ox + f.x * s, oy + f.y * s, Math.max(1.2, lw * s * (f.h != null ? 0.05 : 0.035)), 0, 6.283); c.fill(); return true; }
                 if (f.t > 1.1) return false;
-                c.save(); c.globalAlpha = Math.min(1, (1.1 - f.t) / 0.4); c.fillStyle = f.gold ? '#ffd36b' : '#eaf4ff'; c.font = `700 ${Math.round((f.gold ? 24 : 26) * (1 + 0.25 * Math.max(0, 1 - f.t * 6)))}px "Google Sans Flex","Google Sans",system-ui,sans-serif`; c.textAlign = 'center';
+                c.save(); c.globalAlpha = Math.min(1, (1.1 - f.t) / 0.4); c.fillStyle = f.gold ? '#ffd36b' : '#eaf4ff'; c.font = `700 ${Math.round((f.gold ? 34 : 36) * (1 + 0.25 * Math.max(0, 1 - f.t * 6)))}px "Google Sans Flex","Google Sans",system-ui,sans-serif`; c.textAlign = 'center';
                 c.shadowColor = 'rgba(0,0,0,0.6)'; c.shadowBlur = 6; c.fillText(f.s, ox + f.x * s, oy + f.y * s - lw * s * 0.4 - f.t * 70); c.restore(); return true;
             });
             // a soft blue dusk at the edges so the lights glow
             { const vg = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75); vg.addColorStop(0, 'rgba(40,60,140,0)'); vg.addColorStop(1, 'rgba(40,55,130,0.2)'); c.fillStyle = vg; c.fillRect(-30, -30, W + 60, H + 60); }
             if (IM.frost) c.drawImage(IM.frost, 0, 0, W, H);   // the screen's edges frosted over
-            // snow falling over everything
-            c.fillStyle = 'rgba(255,255,255,0.8)';
-            for (let i = 0; i < 45; i++) { const h1 = bwHash(i, 31), h2 = bwHash(i, 32), sz = 1 + (h1 % 3) * 0.6, sp = 16 + (h2 % 24), X = (((h1 % 1000) / 1000 * W + Math.sin(T0 * 0.8 + i) * 14) % W + W) % W, Y = (((h2 % 1000) / 1000 * H + T0 * sp) % H); c.beginPath(); c.arc(X, Y, sz, 0, 6.283); c.fill(); }
+            // snow falling over everything: three depths (small and slow far away, big crystals close up), each drifting on the wind and sliding a little against the camera
+            imSnowfall(c, W, H, T0, s);
         }
         // an ice-fishing hole: a ring of packed snow and broken ice round dark, deep water; light plays on the water, rings spread, small floes drift.
         // The golden one has gold glinting under the water. Done: the water has frozen over.
