@@ -420,8 +420,14 @@ function startScene() {
   // ---- where every part goes. A seeded random keeps the choreography the same on every visit.
   const { rnd, rr } = seeded(7);
   const randQuat = amp => new T.Quaternion().setFromEuler(new T.Euler(rr(-amp, amp), rr(-amp, amp), rr(-amp, amp)));
+  // depth lanes: every piece travels at its own depth (nearer the viewer or further from it) and not sideways through its neighbours; neighbours in the drawing get lanes far apart,
+  // so pieces that cross in the picture pass one in front of the other and never touch
+  const lanes = parts => { parts.map((p, i) => i).sort((a, b) => { const pa = parts[a].home, pb = parts[b].home, ra = Math.floor(pa.y / 2.5), rb = Math.floor(pb.y / 2.5); return ra - rb || pa.x - pb.x; })
+    .forEach((i, k) => { parts[i].lane = ((k * 0.6180339887) % 1) * 2 - 1; }); };
+  lanes(A.parts); lanes(B.parts);
   A.parts.forEach(pt => {
-    pt.bow = new T.Vector3(rr(-1.8, 1.8), rr(-1.5, 1.5), rr(-2.5, 1.3));     // how far its path bows out on the way
+    pt.bow = new T.Vector3(rr(-0.7, 0.7), rr(-0.6, 0.6), pt.lane);     // how far its path bows out sideways (a little) and in depth (its lane)
+    pt.spin = rnd() < 0.5 ? -1 : 1;
     pt.qScat = randQuat(0.8).multiply(pt.qHome);   // a gentle lean on the way, never a wild spin
     pt.d1 = rnd() * 0.26; pt.ph = rnd() * Math.PI * 2;
   });
@@ -437,12 +443,12 @@ function startScene() {
   const maxR = Math.max(...B.parts.map(p => p.home.distanceTo(ringB.home)));
   B.parts.forEach(pt => {
     pt.d2 = 0.17 * (pt.home.distanceTo(ringB.home) / maxR) + 0.06 * rnd();   // the cluster grows outward from its ring
-    pt.qFall = randQuat(3.2); pt.fall = new T.Vector3(rr(-9, 9), rr(-16, -11), rr(-6, 4));
+    pt.qFall = randQuat(3.2); pt.fall = new T.Vector3(rr(-3, 3), rr(-16, -11), pt.lane * 7); pt.spin = rnd() < 0.5 ? -1 : 1;
     pt.d3 = rnd() * 0.5; pt.ph = rnd() * Math.PI * 2;
   });
 
   // ---- layout: how big the pattern and the gathered cluster are on this screen
-  let L = { s: 1, x: 0, y: 0 }, heroScale = 1, heroY = 0, bowK = 0.6, tumble = 0.7;   // how far paths bow out and how much pieces turn on the way: calmer on a phone
+  let L = { s: 1, x: 0, y: 0 }, heroScale = 1, heroY = 0, bowK = 0.6, zK = 14, tumble = 0.7;   // how far paths bow out and how much pieces turn on the way: calmer on a phone
   let sw = 0, sh = 0;
   function layout() {
     const wpx = stage.clientWidth, hpx = stage.clientHeight; sw = wpx; sh = hpx;
@@ -450,7 +456,7 @@ function startScene() {
     const dist = 30; camera.position.set(0, 0, dist); camera.lookAt(0, 0, 0); camera.updateProjectionMatrix();
     const vh = 2 * dist * Math.tan(camera.fov * Math.PI / 360), vw = vh * camera.aspect;
     const narrow = wpx < 820 || hpx > wpx;      // the same rule as the stylesheet: stacked on any upright screen
-    bowK = narrow ? 0.32 : 0.6; tumble = narrow ? 0.4 : 0.7;
+    bowK = narrow ? 0.32 : 0.6; zK = narrow ? 10 : 14; tumble = narrow ? 0.4 : 0.7;
     heroScale = 1.1 * Math.min(vw * (narrow ? (wpx >= 600 ? 0.86 : 0.94) : 0.8) / A.W, vh * (narrow ? 0.34 : 0.46) / A.H);   // the pattern sits in the upper part, the headline has the lower part
     heroY = vh * (narrow ? 0.1 : 0.13);
     const cw = B.W + B.w, ch = B.H + B.w;
@@ -465,12 +471,12 @@ function startScene() {
   let pv = 0, pvel = 0, last = performance.now();
   // a point on a bowed path: vA is the start on entry and the point at t on return
   function arc(to, bow, t) {
-    vC.copy(vA).lerp(to, 0.5).addScaledVector(bow, bowK);
+    vC.copy(vA).lerp(to, 0.5); vC.x += bow.x * bowK; vC.y += bow.y * bowK; vC.z += bow.z * zK;   // the bow is mostly in depth: the middle of the path is nearer or further, by lane
     const u = 1 - t;
     vA.multiplyScalar(u * u).addScaledVector(vC, 2 * u * t).addScaledVector(to, t * t);
   }
   const drift = (pt, time, k) => { if (k > 0) { vA.x += Math.sin(time * 0.6 + pt.ph) * 0.12 * k; vA.y += Math.cos(time * 0.5 + pt.ph) * 0.14 * k; } };
-  const goal = new T.Vector3(), qSw = new T.Quaternion(), yAxis = new T.Vector3(0, 1, 0);
+  const goal = new T.Vector3(), qSw = new T.Quaternion(), yAxis = new T.Vector3(0, 1, 0), xAxis = new T.Vector3(1, 0, 0), qSp = new T.Quaternion();
   // anti-magnet (a mouse only): the whole pattern, as one sheet, shies away from the pointer - it leans away, slips aside and sinks back a little - and comes back when the pointer leaves
   const fine = matchMedia('(hover: hover) and (pointer: fine)').matches, ptr = { on: false, nx: 0, ny: 0 }, rep = { k: 0, x: 0, y: 0 }, rayO = new T.Vector3(), rayD = new T.Vector3();
   if (fine) {
@@ -517,7 +523,7 @@ function startScene() {
       vA.copy(pt.home).multiplyScalar(hs); vA.y += heroY;
       goal.set(L.x + pt.home.x * L.s * 0.7, L.y + pt.home.y * L.s * 0.7, -2);   // they follow the others into the new pattern and melt away there
       arc(goal, pt.bow, t); drift(pt, time, loft);
-      qA.copy(pt.qHome).slerp(pt.qScat, soft(clamp01(t * 1.4)) * tumble);
+      qA.copy(pt.qHome).slerp(pt.qScat, soft(clamp01(t * 1.4)) * tumble); qA.multiply(qSp.setFromAxisAngle(xAxis, pt.spin * 2 * Math.PI * soft(t)));
       const sc = (hs + (L.s - hs) * t) * (1 - soft(clamp01((t - 0.12) / 0.55)));
       m.position.copy(vA); m.quaternion.copy(qA); m.scale.setScalar(Math.max(0.0001, sc)); m.visible = sc > 0.002;
     });
@@ -528,7 +534,7 @@ function startScene() {
       vA.copy(src.home).multiplyScalar(hs); vA.y += heroY;
       goal.set(L.x + pt.home.x * L.s, L.y + pt.home.y * L.s, 0);
       arc(goal, src.bow, t); drift(pt, time, loft);
-      qA.copy(src.qHome).slerp(pt.qEnd, soft(t)).slerp(src.qScat, loft * 0.5 * tumble);   // the turn itself starts and ends at rest
+      qA.copy(src.qHome).slerp(pt.qEnd, soft(t)).slerp(src.qScat, loft * 0.5 * tumble); qA.multiply(qSp.setFromAxisAngle(xAxis, src.spin * 2 * Math.PI * soft(t)));   // and turns once about its own length on the way   // the turn itself starts and ends at rest
       const sc = hs + (L.s - hs) * t, stretch = pt.kind === 'bar' ? (src.len * hs * (1 - t) + pt.len * L.s * t) / (pt.len * sc) : 1;
       if (s3 > 0) {
         const k3 = clamp01((s3 - pt.d3 * 0.6) / 0.55), kf = k3 * k3;            // they let go and fall
