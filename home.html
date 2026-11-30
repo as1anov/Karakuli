@@ -364,10 +364,10 @@ function buildPattern(text, mats, scene) {
     bars.push([walk(s0.a, -v[0], -v[1]), walk(s0.b, v[0], v[1])]);
   });
   const parts = [], Z = new T.Vector3(0, 0, 1);
-  const add = (geo, mat, kind, cx, cy, ang, len) => {
+  const add = (geo, mat, kind, cx, cy, ang, len, rad) => {
     const m = new T.Mesh(geo, mat); scene.add(m);
     const [x, y] = toW(cx, cy);
-    parts.push({ m, kind, len, home: new T.Vector3(x, y, 0), qHome: new T.Quaternion().setFromAxisAngle(Z, ang) });
+    parts.push({ m, kind, len, ang, rad, home: new T.Vector3(x, y, 0), qHome: new T.Quaternion().setFromAxisAngle(Z, ang) });
   };
   // each bar is a straight steel strip with square ends. Where it meets other lines, its end runs on just far enough to fill the outer corner of
   // the joint (half the width at a right angle, less at an open angle), so every joint is closed and no corner sticks out past the strip it meets
@@ -388,18 +388,18 @@ function buildPattern(text, mats, scene) {
     const ea = endExt(A, [-u[0], -u[1]]), eb = endExt(B, u), len = (L0 + ea + eb) * S;
     const sh = (eb - ea) / 2, cx = (A[0] + B[0]) / 2 + u[0] * sh, cy = (A[1] + B[1]) / 2 + u[1] * sh;
     // every part has exactly the same depth: overlapping faces then shade identically, and no hairline step shows at a joint
-    add(new T.BoxGeometry(len, w, D), mats.box, 'bar', cx, cy, -Math.atan2(u[1], u[0]), len);
+    add(new T.BoxGeometry(len, w, D), mats.box, 'bar', cx, cy, -Math.atan2(u[1], u[0]), len, w / 2);
   });
   rings.forEach(r => {
     const sh = new T.Shape(); sh.absarc(0, 0, (r.r + sw / 2) * S, 0, Math.PI * 2);
     const hole = new T.Path(); hole.absarc(0, 0, (r.r - sw / 2) * S, 0, Math.PI * 2, true); sh.holes.push(hole);
     const g = new T.ExtrudeGeometry(sh, { depth: D, bevelEnabled: false, curveSegments: 48 }); g.translate(0, 0, -D / 2);
-    add(g, mats.ext, 'ring', r.x, r.y, 0, 0);
+    add(g, mats.ext, 'ring', r.x, r.y, 0, 0, (r.r + sw / 2) * S);
   });
   doc.querySelectorAll('rect').forEach(rc => {
     const t = (rc.getAttribute('transform') || '').match(/rotate\(([-\d.]+),\s*([-\d.]+),\s*([-\d.]+)\)/); if (!t) return;
     const s = +rc.getAttribute('width') * S;
-    add(new T.BoxGeometry(s, s, D), mats.box, 'dia', +t[2], +t[3], Math.PI / 4, 0);
+    add(new T.BoxGeometry(s, s, D), mats.box, 'dia', +t[2], +t[3], Math.PI / 4, 0, s * 0.7072);
   });
   return { parts, W: W0 * S, H: H0 * S, w };
 }
@@ -420,35 +420,27 @@ function startScene() {
   // ---- where every part goes. A seeded random keeps the choreography the same on every visit.
   const { rnd, rr } = seeded(7);
   const randQuat = amp => new T.Quaternion().setFromEuler(new T.Euler(rr(-amp, amp), rr(-amp, amp), rr(-amp, amp)));
-  // depth lanes: every piece travels at its own depth (nearer the viewer or further from it) and not sideways through its neighbours; neighbours in the drawing get lanes far apart,
-  // so pieces that cross in the picture pass one in front of the other and never touch
-  const lanes = parts => { parts.map((p, i) => i).sort((a, b) => { const pa = parts[a].home, pb = parts[b].home, ra = Math.floor(pa.y / 2.5), rb = Math.floor(pb.y / 2.5); return ra - rb || pa.x - pb.x; })
-    .forEach((i, k) => { parts[i].lane = ((k * 0.6180339887) % 1) * 2 - 1; }); };
-  lanes(A.parts); lanes(B.parts);
-  A.parts.forEach(pt => {
-    pt.bow = new T.Vector3(rr(-0.7, 0.7), rr(-0.6, 0.6), pt.lane);     // how far its path bows out sideways (a little) and in depth (its lane)
-    pt.spin = rnd() < 0.5 ? -1 : 1;
-    pt.qScat = randQuat(0.8).multiply(pt.qHome);   // a gentle lean on the way, never a wild spin
-    pt.d1 = rnd() * 0.26; pt.ph = rnd() * Math.PI * 2;
-  });
+  A.parts.forEach(pt => { pt.spin = rnd() < 0.5 ? -1 : 1; pt.d1 = rnd() * 0.26; pt.ph = rnd() * Math.PI * 2; });
   // every piece of drawing 11 is one of the loose pieces of drawing 10, of the same kind and of a like length: it takes that piece's place
   // in the air (stretched to its length) and turns into its own as the magnet pulls it home
   ['bar', 'ring', 'dia'].forEach(kind => {
     const src = A.parts.filter(p => p.kind === kind).sort((a, b) => a.len - b.len), dst = B.parts.filter(p => p.kind === kind).sort((a, b) => a.len - b.len);
     dst.forEach((p, j) => { const s = src[dst.length < 2 ? Math.floor(src.length / 2) : Math.round(j * (src.length - 1) / (dst.length - 1))]; p.src = s; s.used = true;
       // a bar looks the same turned half a circle in its own plane: settle on whichever of the two is nearer to where the piece starts, so it never turns the long way round
-      p.qEnd = p.qHome; if (kind === 'bar') { const flip = p.qHome.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), Math.PI)); if (Math.abs(flip.dot(s.qHome)) > Math.abs(p.qHome.dot(s.qHome))) p.qEnd = flip; } });
+      // the turn in the plane, the short way round: a bar looks the same turned half a circle, a diamond a quarter, a ring any amount
+      const sym = kind === 'bar' ? Math.PI : kind === 'dia' ? Math.PI / 2 : 0;
+      let d = p.ang - s.ang; if (sym) { d = ((d % sym) + sym) % sym; if (d > sym / 2) d -= sym; } else d = 0; p.dA = d; });
   });
   const ringB = B.parts.find(p => p.kind === 'ring') || B.parts[0];
   const maxR = Math.max(...B.parts.map(p => p.home.distanceTo(ringB.home)));
   B.parts.forEach(pt => {
     pt.d2 = 0.17 * (pt.home.distanceTo(ringB.home) / maxR) + 0.06 * rnd();   // the cluster grows outward from its ring
-    pt.qFall = randQuat(3.2); pt.fall = new T.Vector3(rr(-3, 3), rr(-16, -11), pt.lane * 7); pt.spin = rnd() < 0.5 ? -1 : 1;
+    pt.bx = rr(-0.7, 0.7); pt.by = rr(-0.6, 0.6); pt.fall = new T.Vector3(rr(-3, 3), rr(-16, -11), 0); pt.fallSpin = rr(-2.4, 2.4); pt.spin = rnd() < 0.5 ? -1 : 1;
     pt.d3 = rnd() * 0.5; pt.ph = rnd() * Math.PI * 2;
   });
 
   // ---- layout: how big the pattern and the gathered cluster are on this screen
-  let L = { s: 1, x: 0, y: 0 }, heroScale = 1, heroY = 0, bowK = 0.6, zK = 14, tumble = 0.7;   // how far paths bow out and how much pieces turn on the way: calmer on a phone
+  let L = { s: 1, x: 0, y: 0 }, heroScale = 1, heroY = 0, bowK = 0.6, narrowL = false, vhW = 14, flipOK = true, zSink = -6;   // how far paths bow out and how much pieces turn on the way: calmer on a phone
   let sw = 0, sh = 0;
   function layout() {
     const wpx = stage.clientWidth, hpx = stage.clientHeight; sw = wpx; sh = hpx;
@@ -456,12 +448,65 @@ function startScene() {
     const dist = 30; camera.position.set(0, 0, dist); camera.lookAt(0, 0, 0); camera.updateProjectionMatrix();
     const vh = 2 * dist * Math.tan(camera.fov * Math.PI / 360), vw = vh * camera.aspect;
     const narrow = wpx < 820 || hpx > wpx;      // the same rule as the stylesheet: stacked on any upright screen
-    bowK = narrow ? 0.32 : 0.6; zK = narrow ? 10 : 14; tumble = narrow ? 0.4 : 0.7;
+    bowK = narrow ? 0.32 : 0.6; narrowL = narrow; vhW = vh;
     heroScale = 1.1 * Math.min(vw * (narrow ? (wpx >= 600 ? 0.86 : 0.94) : 0.8) / A.W, vh * (narrow ? 0.34 : 0.46) / A.H);   // the pattern sits in the upper part, the headline has the lower part
     heroY = vh * (narrow ? 0.1 : 0.13);
     const cw = B.W + B.w, ch = B.H + B.w;
     if (narrow) { L.s = Math.min(vw * 0.8 / cw, vh * 0.34 / ch); L.x = 0; L.y = vh * 0.21; }
     else { L.s = Math.min(vw * 0.32 / cw, vh * 0.7 / ch); L.x = -vw * 0.21; L.y = -vh * 0.01; }
+    planLanes();
+  }
+  // ---- the choreography. Drawing 10 comes apart in depth: every piece rises straight toward the viewer or sinks straight away (LIFT), each to its own layer;
+  // in its layer it glides across, turning in the plane (and once about its own length), to its place in drawing 11 (the travel); then all press back into one plane (LAND).
+  // Moving only in depth while in the plane, and only in the plane while apart, nothing can pass through anything else - as long as pieces whose paths
+  // come near each other are given different layers. That is worked out here: each path is followed step by step, and pieces that ever come too close are
+  // coloured apart, like countries on a map; every colour is a layer.
+  const LIFT = 0.18, LAND = 0.82;
+  const travelT = (pt, m) => ease(clamp01((clamp01((m - LIFT) / (LAND - LIFT)) - pt.d2) / 0.77));
+  function flat(pt, t, o) {   // a piece of drawing 11 in the plane at travel t: centre, angle, half length, half width
+    const sp = pt.src, sx = sp.home.x * heroScale, sy = sp.home.y * heroScale + heroY, gx = L.x + pt.home.x * L.s, gy = L.y + pt.home.y * L.s;
+    const cx = (sx + gx) / 2 + pt.bx * bowK, cy = (sy + gy) / 2 + pt.by * bowK, u = 1 - t;
+    o.x = u * u * sx + 2 * u * t * cx + t * t * gx; o.y = u * u * sy + 2 * u * t * cy + t * t * gy;
+    o.a = sp.ang + pt.dA * soft(t); o.sc = heroScale + (L.s - heroScale) * t;
+    o.hl = pt.kind === 'bar' ? (sp.len * heroScale * (1 - t) + pt.len * L.s * t) / 2 : 0; o.r = pt.rad * o.sc;
+    return o;
+  }
+  function segDist(o1, o2) {   // the nearest two pieces come, each taken as a capsule round its centre line
+    const c1 = Math.cos(o1.a) * o1.hl, s1 = Math.sin(o1.a) * o1.hl, c2 = Math.cos(o2.a) * o2.hl, s2 = Math.sin(o2.a) * o2.hl;
+    const p1x = o1.x - c1, p1y = o1.y - s1, d1x = 2 * c1, d1y = 2 * s1, p2x = o2.x - c2, p2y = o2.y - s2, d2x = 2 * c2, d2y = 2 * s2, rx = p1x - p2x, ry = p1y - p2y;
+    const a = d1x * d1x + d1y * d1y, e = d2x * d2x + d2y * d2y, f = d2x * rx + d2y * ry; let sA = 0, tB = 0;
+    if (a < 1e-9 && e < 1e-9) { sA = tB = 0; }
+    else if (a < 1e-9) { tB = clamp01(f / e); }
+    else { const c = d1x * rx + d1y * ry; if (e < 1e-9) sA = clamp01(-c / a); else { const b = d1x * d2x + d1y * d2y, den = a * e - b * b; sA = den > 1e-9 ? clamp01((b * f - c * e) / den) : 0; tB = (b * sA + f) / e; if (tB < 0) { tB = 0; sA = clamp01(-c / a); } else if (tB > 1) { tB = 1; sA = clamp01((b - c) / a); } } }
+    return Math.hypot(p1x + d1x * sA - p2x - d2x * tB, p1y + d1y * sA - p2y - d2y * tB) - o1.r - o2.r;
+  }
+  function colour(stateAt, n, gap, skip) {
+    const N = B.parts.length, S2 = [];
+    for (let k = 0; k <= n; k++) S2.push(B.parts.map(pt => stateAt(pt, k / n, {})));
+    const adj = B.parts.map(() => []);
+    for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) for (let k = 0; k <= n; k++) {
+      const o1 = S2[k][i], o2 = S2[k][j]; if (skip && skip(o1, o2)) continue;
+      if (segDist(o1, o2) < gap) { adj[i].push(j); adj[j].push(i); break; }
+    }
+    const col = new Array(N).fill(-1), order = B.parts.map((p, i) => i).sort((a, b) => adj[b].length - adj[a].length); let K = 0;
+    order.forEach(i => { const used = new Set(adj[i].map(j => col[j])); let c = 0; while (used.has(c)) c++; col[i] = c; K = Math.max(K, c + 1); });
+    return { col, K };
+  }
+  function laneZ(c, sp) { return (c % 2 ? -1 : 1) * (Math.floor(c / 2) + 1) * sp; }   // layers alternate in front and behind
+  function planLanes() {
+    const smax = Math.max(heroScale, L.s), cap = narrowL ? 4.5 : 6.5;
+    const tr = colour((pt, u, o) => flat(pt, ease(clamp01((u - pt.d2) / 0.77)), o), 28, 0.05 * smax);
+    const half = Math.ceil(tr.K / 2);
+    flipOK = half * 0.8 * smax <= cap;                                   // a piece turning about its length needs a deeper layer
+    let sp = flipOK ? 0.8 * smax : 0.42 * smax; if (half * sp > cap) sp = Math.max(D * smax * 1.1, cap / half);
+    B.parts.forEach((pt, i) => { pt.z = laneZ(tr.col[i], sp); });
+    zSink = -(half + 1) * sp - 1;
+    // the fall: the pieces part in depth again, then drop, turning only in the plane
+    const fl = colour((pt, u, o) => { const k3 = clamp01((u - pt.d3 * 0.6) / 0.4), kf = k3 * k3, gx = L.x + pt.home.x * L.s, gy = L.y + pt.home.y * L.s;
+      o.x = gx + (L.x + pt.home.x * L.s * 1.4 + pt.fall.x - gx) * kf; o.y = gy + (pt.fall.y - gy) * kf; o.a = pt.src.ang + pt.dA + pt.fallSpin * kf;
+      o.hl = pt.kind === 'bar' ? pt.len * L.s / 2 : 0; o.r = pt.rad * L.s; return o; }, 24, 0.05 * L.s, (o1, o2) => o1.y < -vhW * 0.6 && o2.y < -vhW * 0.6);
+    const fh = Math.ceil(fl.K / 2), fsp = Math.max(D * L.s * 1.1, Math.min(0.42 * L.s, cap / fh));
+    B.parts.forEach((pt, i) => { pt.fz = laneZ(fl.col[i], fsp); });
   }
   layout(); addEventListener('resize', layout);
   if (window.ResizeObserver) new ResizeObserver(layout).observe(stage);
@@ -469,14 +514,7 @@ function startScene() {
 
   const vA = new T.Vector3(), vB = new T.Vector3(), vC = new T.Vector3(), qA = new T.Quaternion();
   let pv = 0, pvel = 0, last = performance.now();
-  // a point on a bowed path: vA is the start on entry and the point at t on return
-  function arc(to, bow, t) {
-    vC.copy(vA).lerp(to, 0.5); vC.x += bow.x * bowK; vC.y += bow.y * bowK; vC.z += bow.z * zK;   // the bow is mostly in depth: the middle of the path is nearer or further, by lane
-    const u = 1 - t;
-    vA.multiplyScalar(u * u).addScaledVector(vC, 2 * u * t).addScaledVector(to, t * t);
-  }
-  const drift = (pt, time, k) => { if (k > 0) { vA.x += Math.sin(time * 0.6 + pt.ph) * 0.12 * k; vA.y += Math.cos(time * 0.5 + pt.ph) * 0.14 * k; } };
-  const goal = new T.Vector3(), qSw = new T.Quaternion(), yAxis = new T.Vector3(0, 1, 0), xAxis = new T.Vector3(1, 0, 0), qSp = new T.Quaternion();
+  const goal = new T.Vector3(), qSw = new T.Quaternion(), yAxis = new T.Vector3(0, 1, 0), xAxis = new T.Vector3(1, 0, 0), zAxis = new T.Vector3(0, 0, 1), qSp = new T.Quaternion(), fs = {};
   // anti-magnet (a mouse only): the whole pattern, as one sheet, shies away from the pointer - it leans away, slips aside and sinks back a little - and comes back when the pointer leaves
   const fine = matchMedia('(hover: hover) and (pointer: fine)').matches, ptr = { on: false, nx: 0, ny: 0 }, rep = { k: 0, x: 0, y: 0 }, rayO = new T.Vector3(), rayD = new T.Vector3();
   if (fine) {
@@ -515,31 +553,26 @@ function startScene() {
       }
       const a = 1 - Math.exp(-dt * (k > rep.k ? 3.8 : 2.2)); rep.k += (k - rep.k) * a; if (k > 0.001) { rep.x += (ux - rep.x) * a; rep.y += (uy - rep.y) * a; }
     }
-    // the pieces that do not go on to drawing 11 loosen, sail after the others and melt into the dark
+    // the pieces that do not go on to drawing 11 sink straight back into the dark, behind every layer, and fade there
+    const kL = soft(clamp01(morph / LIFT)), kD = soft(clamp01((morph - LAND) / (1 - LAND)));
     A.parts.forEach(pt => {
       const m = pt.m;
       if (pt.used) { m.visible = false; return; }                                  // its twin in drawing 11 draws it from the start
-      const t = ease(clamp01((morph - pt.d1) / 0.74)), loft = Math.sin(Math.PI * Math.min(1, t * 1.15));
-      vA.copy(pt.home).multiplyScalar(hs); vA.y += heroY;
-      goal.set(L.x + pt.home.x * L.s * 0.7, L.y + pt.home.y * L.s * 0.7, -2);   // they follow the others into the new pattern and melt away there
-      arc(goal, pt.bow, t); drift(pt, time, loft);
-      qA.copy(pt.qHome).slerp(pt.qScat, soft(clamp01(t * 1.4)) * tumble); qA.multiply(qSp.setFromAxisAngle(xAxis, pt.spin * 2 * Math.PI * soft(t)));
-      const sc = (hs + (L.s - hs) * t) * (1 - soft(clamp01((t - 0.12) / 0.55)));
-      m.position.copy(vA); m.quaternion.copy(qA); m.scale.setScalar(Math.max(0.0001, sc)); m.visible = sc > 0.002;
+      const sc = hs * (1 - soft(clamp01(morph / LIFT * 1.15)));
+      vA.set(pt.home.x * hs, pt.home.y * hs + heroY, zSink * kL);
+      m.position.copy(vA); m.quaternion.copy(pt.qHome); m.scale.setScalar(Math.max(0.0001, sc)); m.visible = sc > 0.002;
     });
-    // each piece of drawing 11 leaves its place in drawing 10, tumbles gently along its arc and settles into the new one
+    // each piece of drawing 11: up (or down) to its layer, across in its layer, back into the plane
     B.parts.forEach(pt => {
-      const m = pt.m, src = pt.src;
-      const t = ease(clamp01((morph - pt.d2) / 0.77)), loft = Math.sin(Math.PI * t);   // follows the scroll, also with reduced motion
-      vA.copy(src.home).multiplyScalar(hs); vA.y += heroY;
-      goal.set(L.x + pt.home.x * L.s, L.y + pt.home.y * L.s, 0);
-      arc(goal, src.bow, t); drift(pt, time, loft);
-      qA.copy(src.qHome).slerp(pt.qEnd, soft(t)).slerp(src.qScat, loft * 0.5 * tumble); qA.multiply(qSp.setFromAxisAngle(xAxis, src.spin * 2 * Math.PI * soft(t)));   // and turns once about its own length on the way   // the turn itself starts and ends at rest
-      const sc = hs + (L.s - hs) * t, stretch = pt.kind === 'bar' ? (src.len * hs * (1 - t) + pt.len * L.s * t) / (pt.len * sc) : 1;
-      if (s3 > 0) {
-        const k3 = clamp01((s3 - pt.d3 * 0.6) / 0.55), kf = k3 * k3;            // they let go and fall
-        vA.lerp(vB.set(L.x + pt.home.x * L.s * 1.4 + pt.fall.x, pt.fall.y, pt.fall.z), kf);
-        qA.slerp(pt.qFall, kf);
+      const m = pt.m, t = travelT(pt, morph), o = flat(pt, t, fs);
+      vA.set(o.x, o.y, pt.z * kL * (1 - kD));
+      qA.setFromAxisAngle(zAxis, o.a);
+      if (flipOK && pt.kind !== 'ring') qA.multiply(qSp.setFromAxisAngle(xAxis, pt.spin * 2 * Math.PI * soft(t)));   // once round its own length on the way
+      const sc = o.sc, stretch = pt.kind === 'bar' ? (2 * o.hl) / (pt.len * sc) : 1;
+      if (s3 > 0) {   // they let go: part in depth again, then drop, turning only in the plane
+        const lf = soft(clamp01(s3 / 0.14)), u = clamp01((s3 - 0.14) / 0.86), k3 = clamp01((u - pt.d3 * 0.6) / 0.4), kf = k3 * k3;
+        vA.x += (L.x + pt.home.x * L.s * 1.4 + pt.fall.x - vA.x) * kf; vA.y += (pt.fall.y - vA.y) * kf; vA.z = pt.fz * lf;
+        qA.setFromAxisAngle(zAxis, o.a + pt.fallSpin * kf);
       }
       if (rest > 0) {   // the swing: the whole cluster turns about its own vertical axis
         qSw.setFromAxisAngle(yAxis, swing * T.MathUtils.degToRad(10) * rest);
@@ -550,6 +583,7 @@ function startScene() {
     // a slow turn of the whole stage keeps the parts reading as solid steel
     scene.rotation.y = swing * T.MathUtils.degToRad(5) * whole + Math.sin(time * 0.15) * 0.05 * (1 - whole) + 0.1 * (1 - whole) + smooth(morph) * (1 - s3) * -0.12;
     scene.rotation.x = Math.cos(time * 0.12) * 0.03 * (1 - whole) - 0.22 + 0.1 * whole;   // whole, it faces the viewer more squarely
+    { const bump = Math.sin(Math.PI * clamp01(morph)) ** 2 * (1 - s3); scene.rotation.y += bump * (narrowL ? 0.22 : 0.34); scene.rotation.x -= bump * 0.12; }   // while apart, the stage turns so the layers show
     scene.rotation.y += rep.x * rep.k * 0.08; scene.rotation.x -= rep.y * rep.k * 0.065;         // the side nearest the pointer leans away from it
     scene.position.set(-rep.x * rep.k * 0.2, -rep.y * rep.k * 0.14, -rep.k * 0.28);              // and the sheet slips aside and sinks back
     renderer.render(scene, camera);
