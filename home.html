@@ -73,7 +73,7 @@ button { font: inherit; color: inherit; }
 
 /* ---------- shop ---------- */
 /* the shop comes up over the last screen of the pinned stage, while the pieces are still falling into it: no empty black screen */
-.shop { position: relative; z-index: 2; background: var(--paper); margin-top: -100vh; margin-top: -100svh; padding: 96px var(--pad) clamp(72px, 10vh, 120px); }
+.shop { position: relative; z-index: 2; background: var(--paper); margin-top: -100vh; margin-top: -100svh; margin-top: calc(-1 * var(--ov, 100svh)); padding: 96px var(--pad) clamp(72px, 10vh, 120px); }
 .shop { --gap: clamp(16px, 2.5vw, 24px); }   /* one gap: Shop to its text, the text to the products, product to product */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }   /* the section keeps its name for screen readers and the menu link */
 .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
@@ -135,6 +135,13 @@ button { font: inherit; color: inherit; }
 }
 /* wider screens: more room above Shop, and a longer scroll so the pattern is not gone at once */
 @media (min-width: 821px) {
+  /* contact is a low band: the line on the left, the words and the buttons beside it, the foot under - so at the end of the page the whole shop is still in view */
+  .contact { padding: 44px var(--pad) 26px; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 40px; align-items: end; grid-template-areas: "h s" "h w" "f f"; }
+  .contact h2 { grid-area: h; margin: 0; font-size: clamp(30px, 3.6vw, 52px); }
+  .contact .sub { grid-area: s; margin: 0 0 14px; align-self: end; font-size: 16px; }
+  .contact .ways { grid-area: w; margin: 0; }
+  .contact .ways a { padding: 10px 14px; font-size: 14px; }
+  .contact .foot { grid-area: f; margin-top: 28px; padding-top: 16px; }
   .scrolly { height: 680vh; }
   .shop { padding-top: clamp(96px, 14vh, 140px); }
 }
@@ -202,6 +209,9 @@ import { PRODUCTS, img, contactLinks } from '/shop.js';
 
 // ------------------------------------------------------------------ shop cards: each opens its own product page
 const $ = id => document.getElementById(id);
+// the shop rises over the stage by its own height, or by a whole screen if it is taller: when it is lower than the screen no strip of the stage is left showing under the page
+{ const shopEl = $('shop'), setOv = () => document.documentElement.style.setProperty('--ov', Math.min(shopEl.offsetHeight, innerHeight) + 'px');
+  new ResizeObserver(setOv).observe(shopEl); addEventListener('resize', setOv); setOv(); }
 $('cards').innerHTML = PRODUCTS.map(p => `
   <a class="card" href="/shop/${p.key}" aria-label="${p.name}: see it in 3D, choose options and pre-order">
     <span class="ph"><img src="${img(p.key, 0)}" alt="${p.name} with a Karakuli pattern" loading="lazy" width="1600" height="1200"></span>
