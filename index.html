@@ -5914,18 +5914,10 @@ service cloud.firestore {
             t.strokeStyle = 'rgba(255,255,255,0.10)'; t.lineWidth = Math.max(1, k * lw * 0.02);   // a few thin cracks frozen in it
             for (let i = 0; i < Math.round(W * H / 90000); i++) { const h1 = bwHash(i, 61), h2 = bwHash(i, 62), cx = h1 % W, cy = h2 % H, L = (40 + h1 % 120) * k; t.beginPath(); t.moveTo(cx, cy); t.lineTo(cx + L * 0.55, cy + L); t.stroke(); }
             // skate scratches: long thin curved white cuts, crossing each other, with a faint dark twin beside each
-            for (let i = 0; i < Math.round(W * H / 14000); i++) { const h1 = bwHash(i, 71), h2 = bwHash(i, 72), h3 = bwHash(i, 73), cx = h1 % W, cy = h2 % H, L = (3 + (h3 % 100) / 100 * 9) * lw * k, a = (h3 % 628) / 100, bend = ((h1 >> 4) % 100 - 50) / 50 * L * 0.25,
+            for (let i = 0; i < Math.round(W * H / 7000); i++) { const h1 = bwHash(i, 71), h2 = bwHash(i, 72), h3 = bwHash(i, 73), cx = h1 % W, cy = h2 % H, L = (3 + (h3 % 100) / 100 * 9) * lw * k, a = (h3 % 628) / 100, bend = ((h1 >> 4) % 100 - 50) / 50 * L * 0.25,
                 x1 = cx + Math.cos(a) * L / 2, y1 = cy + Math.sin(a) * L / 2, x0 = cx - Math.cos(a) * L / 2, y0 = cy - Math.sin(a) * L / 2, mx = cx - Math.sin(a) * bend, my = cy + Math.cos(a) * bend;
                 t.strokeStyle = `rgba(20,50,110,${0.05 + (h1 % 5) * 0.01})`; t.lineWidth = Math.max(1, k * lw * 0.018); t.beginPath(); t.moveTo(x0 + 1.2, y0 + 1.2); t.quadraticCurveTo(mx + 1.2, my + 1.2, x1 + 1.2, y1 + 1.2); t.stroke();
                 t.strokeStyle = `rgba(255,255,255,${0.12 + (h2 % 12) * 0.012})`; t.lineWidth = Math.max(0.8, k * lw * 0.016); t.beginPath(); t.moveTo(x0, y0); t.quadraticCurveTo(mx, my, x1, y1); t.stroke(); }
-            // hockey markings painted into the ice: red centre line and circle, blue lines, face-off dots
-            { const wx = u => (u - X0) * k, wy = u => (u - Y0) * k, cxm = (X0 + IM.x1) / 2, cym = (Y0 + IM.y1) / 2, red = 'rgba(205,60,72,0.5)', blue = 'rgba(55,105,205,0.45)';
-              const vline = (x, col, wd) => { t.strokeStyle = col; t.lineWidth = Math.max(1, wd * lw * k); t.beginPath(); t.moveTo(wx(x), 0); t.lineTo(wx(x), H); t.stroke(); };
-              vline(X0 + (IM.x1 - X0) * 0.27, blue, 0.3); vline(X0 + (IM.x1 - X0) * 0.73, blue, 0.3); 
-              
-              t.strokeStyle = blue; t.lineWidth = Math.max(1, lw * k * 0.16); t.beginPath(); t.arc(wx(cxm), wy(cym), lw * 3.4 * k, 0, 6.283); t.stroke();
-              t.fillStyle = blue; t.beginPath(); t.arc(wx(cxm), wy(cym), lw * 0.4 * k, 0, 6.283); t.fill();
-            }
             t.globalCompositeOperation = 'source-over';
             p.drawImage(T, 0, 0);
             // a thin shadow of the boards on the ice, along its edge
