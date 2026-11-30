@@ -105,7 +105,7 @@ button { font: inherit; color: inherit; }
 .play-card .txt { display: flex; flex-direction: column; gap: 4px; padding: 16px 20px 20px; }
 .play-card b { font-weight: 500; font-size: 20px; }
 .play-card .txt span { color: #6b6a66; font-size: 14px; line-height: 1.4; }
-@media (max-width: 820px) { .play-cards { grid-template-columns: 1fr; } }
+@media (max-width: 820px) { .play-cards { grid-template-columns: 1fr; } .play { place-items: start center; padding: max(14px, env(safe-area-inset-top)) 14px 14px; } }
 .contact { position: relative; overflow: hidden; background: var(--ink); color: var(--paper); padding: clamp(80px, 12vh, 140px) var(--pad) 40px; }
 .contact > :not(.contact-gl) { position: relative; z-index: 1; }
 .contact-gl { position: absolute; inset: 0; z-index: 0; pointer-events: none; }

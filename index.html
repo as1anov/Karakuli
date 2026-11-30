@@ -6,6 +6,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="color-scheme" content="only light">
+    <script>/* /editor?play=… : keep the page dark until the game is on screen, so the canvas never flashes */
+    if (/[?&]play=(ice|break)\b/.test(location.search)) { document.documentElement.classList.add('play-boot'); setTimeout(function () { document.documentElement.classList.remove('play-boot'); }, 8000); }</script>
+    <style>html.play-boot { background: #0c0c0c !important; } html.play-boot body { visibility: hidden !important; }</style>
     <meta name="theme-color" content="#e8e8e8">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <link rel="icon" type="image/png" href="/icon-192.png">
@@ -8000,7 +8003,8 @@ service cloud.firestore {
                     closeNewCanvasModal();
                     BW.lastTried = true;
                     if (g === 'ice') startIceMaze(); else startBreakMaze();
-                } catch (e) { console.error(e); showActionHint('Could not open the game'); }
+                    requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('play-boot')));
+                } catch (e) { console.error(e); document.documentElement.classList.remove('play-boot'); showActionHint('Could not open the game'); }
             }, 100);
         })();
 
