@@ -136,12 +136,12 @@ button { font: inherit; color: inherit; }
 /* wider screens: more room above Shop, and a longer scroll so the pattern is not gone at once */
 @media (min-width: 821px) {
   /* contact is a low band: the line on the left, the words and the buttons beside it, the foot under - so at the end of the page the whole shop is still in view */
-  .contact { padding: 44px var(--pad) 26px; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 40px; align-items: end; grid-template-areas: "h s" "h w" "f f"; }
-  .contact h2 { grid-area: h; margin: 0; font-size: clamp(30px, 3.6vw, 52px); }
-  .contact .sub { grid-area: s; margin: 0 0 14px; align-self: end; font-size: 16px; }
-  .contact .ways { grid-area: w; margin: 0; }
-  .contact .ways a { padding: 10px 14px; font-size: 14px; }
-  .contact .foot { grid-area: f; margin-top: 28px; padding-top: 16px; }
+  .contact { padding: clamp(36px, 6vh, 56px) var(--pad) 24px; }
+  .shop { padding-bottom: clamp(40px, 6vh, 72px); }
+  .contact h2 { margin: 0 0 12px; font-size: clamp(24px, 3.6vw, 60px); white-space: nowrap; max-width: none; }
+  .contact .sub { margin: 0 0 22px; font-size: 17px; }
+  .contact .ways { margin: 0; }
+  .contact .foot { margin-top: clamp(24px, 4vh, 40px); padding-top: 16px; }
   .scrolly { height: 680vh; }
   .shop { padding-top: clamp(96px, 14vh, 140px); }
 }
