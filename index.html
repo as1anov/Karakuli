@@ -6334,7 +6334,7 @@ service cloud.firestore {
                 const nodes = comps.sort((a, b) => b.length - a.length)[0]; if (nodes.length < 12) return null;
                 nodes.forEach((n, i) => n.i = i);
                 let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; nodes.forEach(n => { x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x); y1 = Math.max(y1, n.y); });
-                const dots = []; nodes.forEach(n => { if (((n.x + n.y) % 2 + 2) % 2 === 0) dots.push({ x: n.x, y: n.y, on: true, p: 10 }); });   // the pattern's own scale: a line is two steps wide, so a dot every other step
+                const dots = []; nodes.forEach(n => { if (((n.x + n.y) % 2 + 2) % 2 === 0 && !(specialElements[n.x + ',' + n.y] && specialElements[n.x + ',' + n.y].isNode)) dots.push({ x: n.x, y: n.y, on: true, p: 10 }); });   // the pattern's own scale: a line is two steps wide, so a dot every other step
                 return { nodes, x0, y0, x1, y1, dots };
             }
             function bfs(M, from) { const d = new Int32Array(M.nodes.length).fill(-1), q = [from]; d[from.i] = 0; for (let h = 0; h < q.length; h++) { const u = q[h]; u.nb.forEach(v => { if (d[v.i] < 0) { d[v.i] = d[u.i] + 1; q.push(v); } }); } return d; }
@@ -6366,11 +6366,23 @@ service cloud.firestore {
                     const c = G.cell, mw = Math.ceil(gw * c), mh = Math.ceil(gh * c); maze.width = Math.round(mw * dpr); maze.height = Math.round(mh * dpr);
                     const m = maze.getContext('2d'); m.setTransform(dpr, 0, 0, dpr, 0, 0); m.clearRect(0, 0, mw, mh); const X = x => (x - M.x0 + 1.1) * c, Y = y => (y - M.y0 + 1.1) * c;
                     m.lineCap = 'round'; m.lineJoin = 'round';
-                    const pass = (w, col) => { m.strokeStyle = col; m.lineWidth = w; m.beginPath(); M.nodes.forEach(n => n.nb.forEach(v => { if (n.i < v.i) { m.moveTo(X(n.x), Y(n.y)); m.lineTo(X(v.x), Y(v.y)); } })); m.stroke(); m.fillStyle = col; M.nodes.forEach(n => { m.beginPath(); m.arc(X(n.x), Y(n.y), w / 2, 0, 6.2832); m.fill(); }); };
-                    pass(G.lw + 3, '#27456e'); pass(G.lw - 1, '#0b1424');   // a glowing blue wall edge round a dark corridor
+const PS = window.__playSvg;
+                    if (PS && G.img && G.img.complete && G.img.naturalWidth) {   // the real drawing: exact lines, corners, rings, holes and diamonds
+                        const sc = c / PS.step, dx = (-PS.ox / PS.step - M.x0 + 1.1) * c, dy = (-PS.oy / PS.step - M.y0 + 1.1) * c, iw = G.img.naturalWidth * sc, ih = G.img.naturalHeight * sc;
+                        const tint = col => { const t = document.createElement('canvas'); t.width = maze.width; t.height = maze.height; const q = t.getContext('2d'); q.setTransform(dpr, 0, 0, dpr, 0, 0); q.drawImage(G.img, dx, dy, iw, ih); q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = col; q.fillRect(0, 0, t.width, t.height); return t; };
+                        const edge = tint('#27456e'), fill = tint('#0b1424'), e = 1.4 * dpr;
+                        m.setTransform(1, 0, 0, 1, 0, 0); for (let k = 0; k < 8; k++) m.drawImage(edge, Math.cos(k * Math.PI / 4) * e, Math.sin(k * Math.PI / 4) * e); m.drawImage(fill, 0, 0); m.setTransform(dpr, 0, 0, dpr, 0, 0);
+                    } else {   // drawn in the editor: the same lines (width = the line weight, flat ends, square corners)
+                        const lwp = G.lw, half = lwp / 2; m.lineCap = 'butt'; m.lineJoin = 'miter';
+                        const pass = (w, col) => { m.strokeStyle = col; m.fillStyle = col; m.lineWidth = w; m.beginPath(); M.nodes.forEach(n => n.nb.forEach(v => { if (n.i < v.i) { m.moveTo(X(n.x), Y(n.y)); m.lineTo(X(v.x), Y(v.y)); } })); m.stroke();
+                            M.nodes.forEach(n => { const ax = n.nb.every(v => v.y === n.y) || n.nb.every(v => v.x === n.x); if (n.nb.length >= 3 || (n.nb.length === 2 && !ax)) { const h = w / 2; m.fillRect(X(n.x) - h, Y(n.y) - h, w, w); } }); };
+                        pass(lwp + 3, '#27456e'); pass(lwp - 1, '#0b1424');
+                    }   // a glowing blue wall edge round a dark corridor
                     G.mw = mw; G.mh = mh;
                 };
-                G.layout = layout; layout();
+                G.layout = layout;
+                if (window.__playSvg) { const im = new Image(); im.onload = () => { G.img = im; if (G.on) layout(); }; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(window.__playSvg.txt); }
+                layout();
                 const hero = () => ({ a: G.hn, b: null, t: 0, d: [1, 0] });
                 const far = (cx, cy) => M.nodes.reduce((b, n) => Math.hypot(n.x - cx, n.y - cy) < Math.hypot(b.x - cx, b.y - cy) ? n : b);
                 const cxm = (M.x0 + M.x1) / 2, cym = (M.y0 + M.y1) / 2;
@@ -8153,7 +8165,7 @@ service cloud.firestore {
                 if (!(typeof redraw === 'function' && typeof width === 'number' && width > 0)) { if (++tries > 150) clearInterval(timer); return; }
                 clearInterval(timer);
                 try {
-                    const doc = new DOMParser().parseFromString(await fetch('/assets/pattern.svg').then(r => r.text()), 'image/svg+xml');
+                    const svgTxt = await fetch('/assets/pattern.svg').then(r => r.text()), doc = new DOMParser().parseFromString(svgTxt, 'image/svg+xml');
                     const pts = sp => { const n = sp.match(/-?\d+(\.\d+)?/g) || [], o = []; for (let i = 0; i + 1 < n.length; i += 2) o.push([+n[i], +n[i + 1]]); return o; };
                     const subs = doc.querySelector('path').getAttribute('d').trim().split(/(?=M)/).map(pts).filter(a => a.length);
                     const ox = ((subs[0][0][0] % STEP) + STEP) % STEP, oy = ((subs[0][0][1] % STEP) + STEP) % STEP;   // the drawing's grid, wherever it was exported from
@@ -8167,6 +8179,7 @@ service cloud.firestore {
                     doc.querySelectorAll('circle[fill="none"]').forEach(c => { sp[gi(+c.getAttribute('cx')) + ',' + gj(+c.getAttribute('cy'))] = { isNode: true }; });
                     doc.querySelectorAll('rect[transform]').forEach(r => { const t = r.getAttribute('transform').match(/rotate\(([-\d.]+),\s*([-\d.]+),\s*([-\d.]+)\)/); if (!t) return;
                         const id = gi(+t[2]) + ',' + gj(+t[3] - LINE_WEIGHT / 2); sp[id] = Object.assign(sp[id] || {}, { isDiamond: true }); });
+                    window.__playSvg = { txt: svgTxt, ox, oy, step: STEP };   // the drawing itself, so Spark Maze shows it exactly as drawn
                     applyProjectData({ segments: segs, specialElements: sp, isPaperVisible: false });
                     closeNewCanvasModal();
                     BW.lastTried = true;
