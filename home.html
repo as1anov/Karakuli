@@ -461,6 +461,15 @@ function startScene() {
   }
   const drift = (pt, time, k) => { if (k > 0) { vA.x += Math.sin(time * 0.6 + pt.ph) * 0.12 * k; vA.y += Math.cos(time * 0.5 + pt.ph) * 0.14 * k; } };
   const goal = new T.Vector3(), qSw = new T.Quaternion(), yAxis = new T.Vector3(0, 1, 0);
+  // the pointer, for the magnet (a mouse only: a finger is for scrolling)
+  const fine = matchMedia('(hover: hover) and (pointer: fine)').matches, ptr = { on: false, nx: 0, ny: 0 };
+  const rayO = new T.Vector3(), rayD = new T.Vector3(), mP = new T.Vector3(), mInv = new T.Matrix4(), qMag = new T.Quaternion(), mAx = new T.Vector3();
+  if (fine) {
+    addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const r = canvas.getBoundingClientRect();
+      ptr.on = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom && r.bottom > 0 && r.top < innerHeight;
+      ptr.nx = (e.clientX - r.left) / r.width * 2 - 1; ptr.ny = -((e.clientY - r.top) / r.height * 2 - 1); }, { passive: true });
+    document.documentElement.addEventListener('mouseleave', () => { ptr.on = false; });
+  }
   function frame(now) {
     // in-app browsers (Instagram, Facebook) size the page late and fire no resize: if the stage is not the size the picture was laid out for, lay it out again
     if (stage.clientWidth !== sw || stage.clientHeight !== sh) layout();
@@ -480,6 +489,24 @@ function startScene() {
     shine.uHalf.value = half; shine.uMidY.value = midY;
     shine.uGlintX.value = (midX + swing * 1.35 * half) / half;   // from one edge of the pattern to the other, in step with the turn
     shine.uGlint.value = 0.2 * Math.max(whole, rest);
+    // magnet: with a mouse, the pieces under the pointer lift toward the viewer, lean to it and are drawn a little after it; they settle back when it leaves
+    let hasP = false;
+    if (fine && ptr.on) {
+      scene.updateMatrixWorld(); camera.updateMatrixWorld();
+      rayO.setFromMatrixPosition(camera.matrixWorld); rayD.set(ptr.nx, ptr.ny, 0.5).unproject(camera).sub(rayO).normalize();
+      mInv.copy(scene.matrixWorld).invert(); rayO.applyMatrix4(mInv); rayD.transformDirection(mInv);
+      if (Math.abs(rayD.z) > 1e-4) { mP.copy(rayO).addScaledVector(rayD, -rayO.z / rayD.z); hasP = true; }
+    }
+    const mR = Math.max(1.6, half * 0.15), mw = Math.max(whole, rest);
+    const magnet = pt => {
+      let k = 0;
+      if (hasP && mw > 0.01) { pt.mdx = mP.x - vA.x; pt.mdy = mP.y - vA.y; k = Math.exp(-(pt.mdx * pt.mdx + pt.mdy * pt.mdy) / (mR * mR)) * mw; }
+      const g0 = pt.mg || 0, g = pt.mg = g0 + (k - g0) * (1 - Math.exp(-dt * (k > g0 ? 11 : 3.2)));
+      if (g < 0.003) return;
+      const dx = pt.mdx || 0, dy = pt.mdy || 0, d = Math.hypot(dx, dy) || 1;
+      vA.x += dx * 0.24 * g; vA.y += dy * 0.24 * g; vA.z += mR * 0.5 * g;
+      qMag.setFromAxisAngle(mAx.set(-dy / d, dx / d, 0), 0.42 * g); qA.premultiply(qMag);
+    };
     // the pieces that do not go on to drawing 11 loosen, sail after the others and melt into the dark
     A.parts.forEach(pt => {
       const m = pt.m;
@@ -490,7 +517,8 @@ function startScene() {
       arc(goal, pt.bow, t); drift(pt, time, loft);
       qA.copy(pt.qHome).slerp(pt.qScat, soft(clamp01(t * 1.4)) * tumble);
       const sc = (hs + (L.s - hs) * t) * (1 - soft(clamp01((t - 0.12) / 0.55)));
-      m.position.copy(vA); m.quaternion.copy(qA); m.scale.setScalar(Math.max(0.0001, sc)); m.visible = sc > 0.002;
+      m.visible = sc > 0.002; if (m.visible) magnet(pt);
+      m.position.copy(vA); m.quaternion.copy(qA); m.scale.setScalar(Math.max(0.0001, sc));
     });
     // each piece of drawing 11 leaves its place in drawing 10, tumbles gently along its arc and settles into the new one
     B.parts.forEach(pt => {
@@ -510,6 +538,7 @@ function startScene() {
         qSw.setFromAxisAngle(yAxis, swing * T.MathUtils.degToRad(10) * rest);
         vB.set(L.x, L.y, 0); vA.sub(vB).applyQuaternion(qSw).add(vB); qA.premultiply(qSw);
       }
+      magnet(pt);
       m.position.copy(vA); m.quaternion.copy(qA); m.scale.set(sc * stretch, sc, sc); m.visible = true;
     });
     // a slow turn of the whole stage keeps the parts reading as solid steel
