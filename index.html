@@ -4632,7 +4632,8 @@ service cloud.firestore {
             const phone = md <= 600;
             if (phone) z = Math.max(md / 26 / lw, Math.min(md / 15 / lw, z)); else z = Math.min(zMax, z); void zMin;
             if (phone) { const zt = (uW - 4 * BW.U) / Math.max(1, maxX - minX); if (zt >= md / 26 / lw && zt <= md / 15 / lw * 1.6) z = zt; }   // the drawing's width fits the field exactly: the pattern touches the container on both sides   // a phone plays a close-up of a part; a bigger screen the whole drawing
-            const fw = uW / z, fh = uH / z;
+            let fw = uW / z; const fh = uH / z;
+            if (!phone) fw = Math.min(fw, maxX - minX + 2 * pad);   // a tablet or a computer: the field is as wide as the pattern (a column in the middle), not the whole screen
             // horizontal window: centred, or - when the pattern is wider than the field - the stretch holding the most of it
             let x0 = (minX + maxX) / 2 - fw / 2;
             if (pw > fw) {
@@ -4696,7 +4697,7 @@ service cloud.firestore {
             const f = 2 * BW.U / z;      // inner margin of the arena
             BW.inner = { minX: field.minX + f, maxX: field.maxX - f, minY: field.minY + f, maxY: field.maxY };
             BW.cropY = phone ? field.minY + fh * (BW.cropFrac || 0.55) : maxY + lw;   // a bigger screen keeps all of the drawing; a phone its close-up
-            return { field, z, ox: side - field.minX * z, oy: top - field.minY * z };
+            return { field, z, ox: side + (uW - fw * z) / 2 - field.minX * z, oy: top - field.minY * z };
         }
 
         // Liang-Barsky: the part of a-b inside the rectangle
