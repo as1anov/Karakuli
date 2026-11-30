@@ -6026,7 +6026,7 @@ service cloud.firestore {
         }
         // text made of snow: a body of packed snow, a heap of grains on top, and a sparkle
         function imSnowText(txt) {
-            const L = txt === 'Tap to START' ? ['Tap', 'to', 'start'] : [txt], LH = 0.98;
+            const L = txt === 'Tap to START' ? ['Tap', 'to', 'START'] : [txt], LH = 0.98;
             const dpr = Math.min(2, devicePixelRatio || 1) * 1.5, cw = Math.min(innerWidth - 24, 520), fs = 100, tmp = document.createElement('canvas'), tc = tmp.getContext('2d');
             tc.font = `900 ${fs}px "Google Sans Flex","Google Sans",system-ui,-apple-system,sans-serif`; const tw = Math.max(...L.map(t => tc.measureText(t).width));
             const k = Math.min(cw * 0.92 / tw, L.length > 1 ? 1.25 : 9, (innerHeight * 0.6) / (fs * LH * L.length)) * (L.length > 1 ? 0.6 : 1), h = Math.ceil(fs * k * (LH * L.length + 0.5));
