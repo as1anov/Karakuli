@@ -507,7 +507,7 @@ function startScene() {
           k = Math.exp(-(dx * dx / 1.5 + dy * dy / 1.1)) * Math.max(whole, rest); ux = Math.max(-1, Math.min(1, dx)); uy = Math.max(-1, Math.min(1, dy));
         }
       }
-      const a = 1 - Math.exp(-dt * (k > rep.k ? 7 : 2.6)); rep.k += (k - rep.k) * a; if (k > 0.001) { rep.x += (ux - rep.x) * a; rep.y += (uy - rep.y) * a; }
+      const a = 1 - Math.exp(-dt * (k > rep.k ? 3.8 : 2.2)); rep.k += (k - rep.k) * a; if (k > 0.001) { rep.x += (ux - rep.x) * a; rep.y += (uy - rep.y) * a; }
     }
     // the pieces that do not go on to drawing 11 loosen, sail after the others and melt into the dark
     A.parts.forEach(pt => {
@@ -544,8 +544,8 @@ function startScene() {
     // a slow turn of the whole stage keeps the parts reading as solid steel
     scene.rotation.y = swing * T.MathUtils.degToRad(5) * whole + Math.sin(time * 0.15) * 0.05 * (1 - whole) + 0.1 * (1 - whole) + smooth(morph) * (1 - s3) * -0.12;
     scene.rotation.x = Math.cos(time * 0.12) * 0.03 * (1 - whole) - 0.22 + 0.1 * whole;   // whole, it faces the viewer more squarely
-    scene.rotation.y += rep.x * rep.k * 0.2; scene.rotation.x -= rep.y * rep.k * 0.16;         // the side nearest the pointer leans away from it
-    scene.position.set(-rep.x * rep.k * 0.5, -rep.y * rep.k * 0.35, -rep.k * 0.7);              // and the sheet slips aside and sinks back
+    scene.rotation.y += rep.x * rep.k * 0.08; scene.rotation.x -= rep.y * rep.k * 0.065;         // the side nearest the pointer leans away from it
+    scene.position.set(-rep.x * rep.k * 0.2, -rep.y * rep.k * 0.14, -rep.k * 0.28);              // and the sheet slips aside and sinks back
     renderer.render(scene, camera);
   }
   // build every shader before the first frame, so the first scroll does not stall while the GPU compiles
