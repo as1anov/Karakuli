@@ -1651,6 +1651,7 @@
             return projectSavePromise;
         }
         async function saveCurrentProjectNow(opts = {}) {
+            if (window.__playMode) return;   // a game from the home page is never stored as a project
             if (shareSession) { await saveSharedSession(); return; }
             if (!window.karakuliProjects?.isSignedIn()) return;
             if (isTimelapseUIOpen) return;   // the canvas shows an old frame of the recording: saving now would overwrite the drawing with it
@@ -1679,7 +1680,7 @@
         const drawingHasContent = () => segments.length > 0 || Object.keys(specialElements || {}).length > 0;
         let projectSaveFirstAt = 0;
         function scheduleProjectSave(tl = false) {
-            if (isViewOnly) return;
+            if (isViewOnly || window.__playMode) return;
             if (shareSession) { sharedDirty = true; clearTimeout(projectSaveTimer); projectSaveTimer = setTimeout(saveSharedSession, 1500); return; }
             if (!window.karakuliProjects?.isSignedIn()) return;
             // The first edit creates the file immediately; later edits wait for a pause of 1.5 s (but never longer than 10 s in a row), so
@@ -5523,6 +5524,7 @@ service cloud.firestore {
         }
 
         function exitGame() {
+            if (window.__playMode === 'break') { location.href = '/#play'; return; }
             isGameMode = false;
             keys.left = false; keys.right = false;
             handleKbdTrigger('close');
@@ -6309,6 +6311,7 @@ service cloud.firestore {
             removeEventListener('keydown', IM.onKey, true); removeEventListener('keyup', IM.onKey, true); removeEventListener('deviceorientation', IM.onOri);
             const r = document.getElementById('im-root'); if (r) r.remove(); const st = document.getElementById('im-style'); if (st) st.remove();
             IM.pic = null; IM.ground = null; IM.D = null; IM.ice = null; IM.A = null;
+            if (window.__playMode === 'ice') location.href = '/#play';
         }
         window.startIceMaze = startIceMaze;
 
@@ -7965,6 +7968,39 @@ service cloud.firestore {
             const schedule = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; apply(); }); };
             apply();
             new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+        })();
+
+        // /editor?play=ice | break : straight into a game on the site's main pattern (drawing 10), from the Play section of the home page.
+        // Nothing is saved, and leaving the game goes back to the home page.
+        (function initPlay() {
+            const g = new URLSearchParams(location.search).get('play'); if (g !== 'ice' && g !== 'break') return;
+            window.__playMode = g; document.documentElement.classList.add('play-mode');
+            const css = document.createElement('style'); css.textContent = 'html.play-mode #new-canvas-modal { display: none !important; }'; document.head.appendChild(css);
+            let tries = 0;
+            const timer = setInterval(async () => {
+                if (!(typeof redraw === 'function' && typeof width === 'number' && width > 0)) { if (++tries > 150) clearInterval(timer); return; }
+                clearInterval(timer);
+                try {
+                    const doc = new DOMParser().parseFromString(await fetch('/assets/pattern.svg').then(r => r.text()), 'image/svg+xml');
+                    const pts = sp => { const n = sp.match(/-?\d+(\.\d+)?/g) || [], o = []; for (let i = 0; i + 1 < n.length; i += 2) o.push([+n[i], +n[i + 1]]); return o; };
+                    const subs = doc.querySelector('path').getAttribute('d').trim().split(/(?=M)/).map(pts).filter(a => a.length);
+                    const ox = ((subs[0][0][0] % STEP) + STEP) % STEP, oy = ((subs[0][0][1] % STEP) + STEP) % STEP;   // the drawing's grid, wherever it was exported from
+                    const gi = x => Math.round((x - ox) / STEP), gj = y => Math.round((y - oy) / STEP);
+                    const segs = [], seen = new Set(), sp = {};
+                    subs.forEach(a => { for (let k = 1; k < a.length; k++) {
+                        let p1 = { x: gi(a[k - 1][0]), y: gj(a[k - 1][1]) }, p2 = { x: gi(a[k][0]), y: gj(a[k][1]) };
+                        if (p1.x === p2.x && p1.y === p2.y) continue;
+                        if (p2.x < p1.x || (p2.x === p1.x && p2.y < p1.y)) [p1, p2] = [p2, p1];
+                        const key = p1.x + ',' + p1.y + ',' + p2.x + ',' + p2.y; if (seen.has(key)) continue; seen.add(key); segs.push({ p1, p2 }); } });
+                    doc.querySelectorAll('circle[fill="none"]').forEach(c => { sp[gi(+c.getAttribute('cx')) + ',' + gj(+c.getAttribute('cy'))] = { isNode: true }; });
+                    doc.querySelectorAll('rect[transform]').forEach(r => { const t = r.getAttribute('transform').match(/rotate\(([-\d.]+),\s*([-\d.]+),\s*([-\d.]+)\)/); if (!t) return;
+                        const id = gi(+t[2]) + ',' + gj(+t[3] - LINE_WEIGHT / 2); sp[id] = Object.assign(sp[id] || {}, { isDiamond: true }); });
+                    applyProjectData({ segments: segs, specialElements: sp, isPaperVisible: false });
+                    closeNewCanvasModal();
+                    BW.lastTried = true;
+                    if (g === 'ice') startIceMaze(); else startBreakMaze();
+                } catch (e) { console.error(e); showActionHint('Could not open the game'); }
+            }, 100);
         })();
 
         (function initSharedLink() {
