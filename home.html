@@ -82,6 +82,12 @@ button { font: inherit; color: inherit; }
 .card .ph { aspect-ratio: 4 / 3; overflow: hidden; background: #201f20; }   /* the main renders stand on their own dark ground */
 .card img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .9s var(--ease-out); }
 .card:hover img { transform: scale(1.04); }
+/* the same long slanted line of light as on the 3D pattern, under the pointer (a mouse only) */
+.card .ph { position: relative; }
+.card .ph::after { content: ''; position: absolute; top: -20%; bottom: -20%; left: 0; width: 9%; pointer-events: none; opacity: 0; mix-blend-mode: screen;
+  background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.07) 22%, rgba(255,255,255,.5) 50%, rgba(255,255,255,.07) 78%, rgba(255,255,255,0));
+  transform: translateX(calc(var(--gx, 50%) - 50%)) skewX(-24deg); transition: opacity .35s ease, transform .14s linear; }
+.card.lit .ph::after { opacity: 1; }
 .card .meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 18px 20px 20px; }
 .card h3 { margin: 0; font-weight: 500; font-size: 20px; line-height: 1.3; }
 .card .go { flex: none; width: 40px; height: 40px; border-radius: 999px; display: grid; place-items: center; border: 1px solid var(--line); transition: background .3s, border-color .3s; }
@@ -220,6 +226,11 @@ $('cards').innerHTML = PRODUCTS.map(p => `
 
 // ------------------------------------------------------------------ contact
 $('ways').innerHTML = contactLinks();
+if (matchMedia('(hover: hover) and (pointer: fine)').matches) document.querySelectorAll('.card').forEach(c => {
+  const ph = c.querySelector('.ph');
+  c.addEventListener('pointermove', e => { const r = ph.getBoundingClientRect(); ph.style.setProperty('--gx', Math.max(0, Math.min(r.width, e.clientX - r.left)) + 'px'); c.classList.add('lit'); }, { passive: true });
+  c.addEventListener('pointerleave', () => c.classList.remove('lit'));
+});
 
 
 // the shop is in sight: fetch the 3D viewer ahead, so a product page opens straight into its model
