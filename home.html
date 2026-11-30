@@ -76,7 +76,7 @@ button { font: inherit; color: inherit; }
 .shop { position: relative; z-index: 2; background: var(--paper); margin-top: -100vh; margin-top: -100svh; margin-top: calc(-1 * var(--ov, 100svh)); padding: 96px var(--pad) clamp(72px, 10vh, 120px); }
 .shop { --gap: clamp(16px, 2.5vw, 24px); }   /* one gap: Shop to its text, the text to the products, product to product */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }   /* the section keeps its name for screen readers and the menu link */
-.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
 .card { text-decoration: none; color: inherit; display: flex; flex-direction: column; text-align: left; padding: 0; border: 0; background: var(--white); border-radius: var(--r-md); overflow: hidden; cursor: pointer; transition: transform .5s var(--ease-out), box-shadow .5s var(--ease-out); }
 .card:hover { transform: translateY(-4px); box-shadow: 0 18px 40px -24px rgba(17,17,17,.35); }
 .card .ph { aspect-ratio: 4 / 3; overflow: hidden; background: #201f20; }   /* the main renders stand on their own dark ground */
@@ -92,7 +92,7 @@ button { font: inherit; color: inherit; }
 .play { position: fixed; inset: 0; z-index: 40; display: none; place-items: center; padding: 84px var(--pad) 24px; background: rgba(12,12,12,.62); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); overflow-y: auto; }   /* for now: the two games - not on the page, only from Play in the menu */
 .play.open { display: grid; animation: playIn .3s var(--ease-out); }
 @keyframes playIn { from { opacity: 0; } }
-.play-box { position: relative; width: min(100%, 1180px); background: var(--paper); border-radius: var(--r-md); padding: clamp(20px, 3vw, 36px); }
+.play-box { position: relative; width: min(100%, 1000px); background: var(--paper); border-radius: var(--r-md); padding: clamp(20px, 3vw, 36px); }
 .play-x { position: absolute; top: 14px; right: 14px; width: 40px; height: 40px; border-radius: 999px; border: 1px solid var(--line); background: none; cursor: pointer; display: grid; place-items: center; color: var(--ink); }
 .play-x svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.8; fill: none; }
 .play h2 { margin: 0 0 var(--gap, 20px); font-weight: 600; font-size: clamp(28px, 3.2vw, 44px); letter-spacing: -0.02em; }
@@ -106,6 +106,7 @@ button { font: inherit; color: inherit; }
 .play-card b { font-weight: 500; font-size: 20px; }
 .play-card .txt span { color: #6b6a66; font-size: 14px; line-height: 1.4; }
 .play-card.spk .pic { background: #04060d; }
+.play-card[hidden] { display: none; }
 @media (max-width: 820px) { .play-cards { grid-template-columns: 1fr; } .play { place-items: start center; padding: max(14px, env(safe-area-inset-top)) 14px 14px; } }
 .contact { position: relative; overflow: hidden; background: var(--ink); color: var(--paper); padding: clamp(80px, 12vh, 140px) var(--pad) 40px; }
 .contact > :not(.contact-gl) { position: relative; z-index: 1; }
@@ -229,7 +230,7 @@ button { font: inherit; color: inherit; }
         <span class="pic"><img src="assets/play-break.jpg" alt="Break Maze: the ball breaking the pattern apart" loading="lazy" width="1200" height="900"></span>
         <span class="txt"><b>Break Maze</b><span>Bounce the ball and break the pattern apart, piece by piece.</span></span>
       </a>
-      <a class="play-card spk" href="/editor?play=spark">
+      <a class="play-card spk" href="/editor?play=spark" hidden>   <!-- Spark Maze: hidden for now, remove this attribute to show it -->
         <span class="pic"><img src="assets/play-spark.jpg" alt="Spark Maze: the yellow spark running the pattern, eating dots" loading="lazy" width="1200" height="900"></span>
         <span class="txt"><b>Spark Maze</b><span>Run the pattern, eat every dot and slip past the ice shards.</span></span>
       </a>
