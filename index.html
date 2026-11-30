@@ -6029,7 +6029,7 @@ service cloud.firestore {
             const L = txt === 'Tap to START' ? ['Tap', 'to', 'start'] : [txt], LH = 0.98;
             const dpr = Math.min(2, devicePixelRatio || 1) * 1.5, cw = Math.min(innerWidth - 24, 520), fs = 100, tmp = document.createElement('canvas'), tc = tmp.getContext('2d');
             tc.font = `900 ${fs}px "Google Sans Flex","Google Sans",system-ui,-apple-system,sans-serif`; const tw = Math.max(...L.map(t => tc.measureText(t).width));
-            const k = Math.min(cw * 0.92 / tw, L.length > 1 ? 1.25 : 9, (innerHeight * 0.6) / (fs * LH * L.length)), h = Math.ceil(fs * k * (LH * L.length + 0.5));
+            const k = Math.min(cw * 0.92 / tw, L.length > 1 ? 1.25 : 9, (innerHeight * 0.6) / (fs * LH * L.length)) * (L.length > 1 ? 0.6 : 1), h = Math.ceil(fs * k * (LH * L.length + 0.5));
             const cv = document.createElement('canvas'); cv.width = Math.round(cw * dpr); cv.height = Math.round(h * dpr); cv.style.width = cw + 'px'; cv.style.height = h + 'px';
             const c = cv.getContext('2d'); c.scale(dpr, dpr); c.font = tc.font; c.textAlign = 'center'; c.textBaseline = 'middle'; c.save(); c.translate(cw / 2, h / 2); c.scale(k, k);
             c.lineJoin = 'round'; const y0 = -(L.length - 1) * fs * LH / 2;
