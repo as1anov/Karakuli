@@ -82,12 +82,6 @@ button { font: inherit; color: inherit; }
 .card .ph { aspect-ratio: 4 / 3; overflow: hidden; background: #201f20; }   /* the main renders stand on their own dark ground */
 .card img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .9s var(--ease-out); }
 .card:hover img { transform: scale(1.04); }
-/* the same long slanted line of light as on the 3D pattern, under the pointer (a mouse only) */
-.card .ph { position: relative; }
-.card .ph::after { content: ''; position: absolute; top: -20%; bottom: -20%; left: 0; width: 9%; pointer-events: none; opacity: 0; mix-blend-mode: screen;
-  background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.07) 22%, rgba(255,255,255,.5) 50%, rgba(255,255,255,.07) 78%, rgba(255,255,255,0));
-  transform: translateX(calc(var(--gx, 50%) - 50%)) skewX(-24deg); transition: opacity .35s ease, transform .14s linear; }
-.card.lit .ph::after { opacity: 1; }
 .card .meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 18px 20px 20px; }
 .card h3 { margin: 0; font-weight: 500; font-size: 20px; line-height: 1.3; }
 .card .go { flex: none; width: 40px; height: 40px; border-radius: 999px; display: grid; place-items: center; border: 1px solid var(--line); transition: background .3s, border-color .3s; }
@@ -201,7 +195,7 @@ button { font: inherit; color: inherit; }
   <section class="contact" id="contact" aria-labelledby="contact-h">
     <div class="contact-gl" id="contact-gl" aria-hidden="true"><canvas></canvas></div>
     <h2 id="contact-h">A pattern to live in.</h2>
-    <p class="sub">KARAKULI — contemporary interior objects</p>
+    <p class="sub">Karakuli - contemporary interior objects</p>
     <ul class="ways" id="ways"></ul>
     <div class="foot">
       <span>KARAKULI — beyond the pattern.</span>
@@ -226,11 +220,6 @@ $('cards').innerHTML = PRODUCTS.map(p => `
 
 // ------------------------------------------------------------------ contact
 $('ways').innerHTML = contactLinks();
-if (matchMedia('(hover: hover) and (pointer: fine)').matches) document.querySelectorAll('.card').forEach(c => {
-  const ph = c.querySelector('.ph');
-  c.addEventListener('pointermove', e => { const r = ph.getBoundingClientRect(); ph.style.setProperty('--gx', Math.max(0, Math.min(r.width, e.clientX - r.left)) + 'px'); c.classList.add('lit'); }, { passive: true });
-  c.addEventListener('pointerleave', () => c.classList.remove('lit'));
-});
 
 
 // the shop is in sight: fetch the 3D viewer ahead, so a product page opens straight into its model
@@ -325,15 +314,12 @@ function glinting(mat, U) {
       .replace('#include <project_vertex>', `#include <project_vertex>
         vec4 sheetW = modelMatrix * vec4(transformed, 1.0);
         vSheet = vec2(sheetW.x, sheetW.y - uMidY) / uHalf; vFront = step(0.5, normal.z);`);
-    sh.fragmentShader = 'uniform float uGlint, uGlintX, uPtrK;\nuniform vec2 uPtr;\nvarying vec2 vSheet;\nvarying float vFront;\n' + sh.fragmentShader
+    sh.fragmentShader = 'uniform float uGlint, uGlintX;\nvarying vec2 vSheet;\nvarying float vFront;\n' + sh.fragmentShader
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float gd = vSheet.x - 0.45 * vSheet.y - uGlintX;
         float thin = gd / 0.07, wide = gd / 0.26;                                     // squared by hand: pow() of a negative number is undefined, and Apple GPUs show it
         float band = exp(-thin * thin) + 0.45 * exp(-wide * wide);                    // a bright line inside a soft halo
-        totalEmissiveRadiance += vec3(0.97, 0.98, 1.0) * uGlint * vFront * band;
-        float pg = vSheet.x - 0.45 * vSheet.y - (uPtr.x - 0.45 * uPtr.y);          // under the pointer: the same long slanted line of light as the one that crosses the pattern
-        float pt1 = pg / 0.05, pw1 = pg / 0.2;
-        totalEmissiveRadiance += vec3(0.97, 0.98, 1.0) * uPtrK * vFront * (exp(-pt1 * pt1) + 0.4 * exp(-pw1 * pw1));`);
+        totalEmissiveRadiance += vec3(0.97, 0.98, 1.0) * uGlint * vFront * band;`);
   };
   mat.customProgramCacheKey = () => 'glint';
 }
@@ -426,7 +412,7 @@ function startScene() {
   renderer.outputColorSpace = T.SRGBColorSpace;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(26, 1, 0.1, 400);
   lightUp(scene);
-  const shine = { uHalf: { value: 10 }, uMidY: { value: 0 }, uGlint: { value: 0 }, uGlintX: { value: 0 }, uPtr: { value: new T.Vector2(9, 9) }, uPtrK: { value: 0 } };
+  const shine = { uHalf: { value: 10 }, uMidY: { value: 0 }, uGlint: { value: 0 }, uGlintX: { value: 0 } };
   const mats = steelMats(shine);
   const A = buildPattern(svg10, mats, scene);    // the whole pattern of the first screen
   const B = buildPattern(svg11, mats, scene);    // the pattern its pieces build beside the story
@@ -486,7 +472,7 @@ function startScene() {
   const drift = (pt, time, k) => { if (k > 0) { vA.x += Math.sin(time * 0.6 + pt.ph) * 0.12 * k; vA.y += Math.cos(time * 0.5 + pt.ph) * 0.14 * k; } };
   const goal = new T.Vector3(), qSw = new T.Quaternion(), yAxis = new T.Vector3(0, 1, 0);
   // anti-magnet (a mouse only): the whole pattern, as one sheet, shies away from the pointer - it leans away, slips aside and sinks back a little - and comes back when the pointer leaves
-  const fine = matchMedia('(hover: hover) and (pointer: fine)').matches, ptr = { on: false, nx: 0, ny: 0 }, rep = { k: 0, x: 0, y: 0 }, gl = { k: 0, x: 9, y: 9 }, rayO = new T.Vector3(), rayD = new T.Vector3();
+  const fine = matchMedia('(hover: hover) and (pointer: fine)').matches, ptr = { on: false, nx: 0, ny: 0 }, rep = { k: 0, x: 0, y: 0 }, rayO = new T.Vector3(), rayD = new T.Vector3();
   if (fine) {
     addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const r = canvas.getBoundingClientRect();
       ptr.on = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
@@ -513,16 +499,14 @@ function startScene() {
     shine.uGlintX.value = (midX + swing * 1.35 * half) / half;   // from one edge of the pattern to the other, in step with the turn
     shine.uGlint.value = 0.2 * Math.max(whole, rest);
     // where the pointer is, against the middle of the pattern, in the plane of the pattern: how close (k) and on which side (x, y)
-    { let k = 0, ux = rep.x, uy = rep.y, g = 0;
+    { let k = 0, ux = rep.x, uy = rep.y;
       if (fine && ptr.on) {
         camera.updateMatrixWorld(); rayO.setFromMatrixPosition(camera.matrixWorld); rayD.set(ptr.nx, ptr.ny, 0.5).unproject(camera).sub(rayO).normalize();
         if (Math.abs(rayD.z) > 1e-4) {
           const tt = -rayO.z / rayD.z, dx = (rayO.x + rayD.x * tt - midX) / half, dy = (rayO.y + rayD.y * tt - midY) / half;
-          g = Math.max(whole, rest); gl.x += ((rayO.x + rayD.x * tt) / half - gl.x) * (gl.k < 0.02 ? 1 : 0.35); gl.y += ((rayO.y + rayD.y * tt - midY) / half - gl.y) * (gl.k < 0.02 ? 1 : 0.35);
-          k = Math.exp(-(dx * dx / 1.5 + dy * dy / 1.1)) * g; ux = Math.max(-1, Math.min(1, dx)); uy = Math.max(-1, Math.min(1, dy));
+          k = Math.exp(-(dx * dx / 1.5 + dy * dy / 1.1)) * Math.max(whole, rest); ux = Math.max(-1, Math.min(1, dx)); uy = Math.max(-1, Math.min(1, dy));
         }
       }
-      gl.k += (g - gl.k) * (1 - Math.exp(-dt * (g > gl.k ? 10 : 4))); shine.uPtr.value.set(gl.x, gl.y); shine.uPtrK.value = gl.k;
       const a = 1 - Math.exp(-dt * (k > rep.k ? 3.8 : 2.2)); rep.k += (k - rep.k) * a; if (k > 0.001) { rep.x += (ux - rep.x) * a; rep.y += (uy - rep.y) * a; }
     }
     // the pieces that do not go on to drawing 11 loosen, sail after the others and melt into the dark
