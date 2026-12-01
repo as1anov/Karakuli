@@ -10150,13 +10150,15 @@ async function buildModel() {
         let geo;
         if (SH) {
             geo = new T.ExtrudeGeometry(shapes, { depth: t, bevelEnabled: false, curveSegments: 1, steps: 1 }); geo.translate(0, shapes.dy, -t / 2);
-            const L = (pc.r1 - pc.r0) / ppm, tol = 0.6 / ppm, pa = geo.attributes.position;
-            const shear = (arc, atEnd) => {   // cut the end of the piece on the bisector plane of the bend
+            const L = (pc.r1 - pc.r0) / ppm, tol = 0.3 / ppm, pa = geo.attributes.position;
+            let ymin = 1e9, ymax = -1e9;
+            for (let v = 0; v < pa.count; v++) { const y = pa.getY(v); if (y < ymin) ymin = y; if (y > ymax) ymax = y; }   // the traced contour runs about 0.4 mm past the row limits
+            const shear = (arc, atEnd) => {   // cut the end of the piece on the bisector plane of the bend, through the mid-plane point of the bend line
                 if (!arc) return;
-                const phi = Math.abs(arc.ang), sg = arc.ang < 0 ? -1 : 1, k = Math.tan(phi / 2) * sg;
+                const k = Math.tan(Math.abs(arc.ang) / 2) * (arc.ang < 0 ? -1 : 1);
                 for (let v = 0; v < pa.count; v++) {
                     const y = pa.getY(v), z = pa.getZ(v);
-                    if (atEnd ? Math.abs(y + L) < tol : Math.abs(y) < tol) pa.setY(v, atEnd ? -L + k * z : -k * z);
+                    if (atEnd ? y < ymin + tol : y > ymax - tol) pa.setY(v, atEnd ? -L + k * z : -k * z);
                 }
             };
             shear(layout.arcs[i], true); shear(layout.arcs[i - 1], false);
