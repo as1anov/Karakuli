@@ -151,8 +151,8 @@ button { font: inherit; color: inherit; }
   .chapter h2 { font-size: 36px; }
   .chapter p { font-size: 17px; }
 }
-/* iPad: the three product cards sit in one row */
-@media (min-width: 821px) and (max-width: 1200px), (min-width: 821px) and (max-width: 1440px) and (pointer: coarse) { .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } .card h3 { font-size: clamp(15px, 1.9vw, 20px); white-space: nowrap; }
+/* iPad and web: the three product cards sit in one row */
+@media (min-width: 821px) { .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } .card h3 { font-size: clamp(15px, 1.9vw, 20px); white-space: nowrap; }
   /* the shop is taller, so less black shows while it rises over the pattern; the cards sit in the middle of it */
   .shop { min-height: 78svh; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; padding-top: clamp(96px, 14vh, 140px); } }
 @media (max-width: 820px) {
