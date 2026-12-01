@@ -8956,7 +8956,7 @@ function bendSpec(key, G, t) {
     const angs = BEND_ANGLES[key] || [];
     return marks.map((m, i) => {
         const ang = (angs[i] || 90) * Math.PI / 180;
-        return { y: G.anchor + m.off, ang, ba: window.__sharpGLB ? 0 : Math.abs(ang) * (t + K_FACTOR * t) };   // inner radius = thickness
+        return { y: G.anchor + m.off, ang, ba: window.__sharpBend ? 0 : Math.abs(ang) * (t + K_FACTOR * t) };   // inner radius = thickness
     });
 }
 
@@ -8970,7 +8970,7 @@ function layoutPieces(h, bends, ppm) {
         y0 = b.y + b.ba / 2;
     });
     pieces.push({ r0: Math.round(y0 * ppm), r1: Math.round(h * ppm) });
-    const arcs = bends.map((b, i) => ({ len: Math.max(window.__sharpGLB ? 1e-4 : 0.1, (pieces[i + 1].r0 - pieces[i].r1) / ppm), ang: b.ang }));
+    const arcs = bends.map((b, i) => ({ len: Math.max(window.__sharpBend ? 1e-4 : 0.1, (pieces[i + 1].r0 - pieces[i].r1) / ppm), ang: b.ang }));
     return { pieces, arcs };
 }
 
@@ -10147,14 +10147,15 @@ async function buildModel() {
     R.model = model; R.layout = layout; R.pieces = []; R.strips = []; R.gap = gap; R.t = t;
     if (!old) { showLoad('Cutting the pattern…', 'Making the sheet and its bends', 65); await nextFrame(); }
     layout.pieces.forEach((pc, i) => {
-        const SH = !!window.__sharpGLB;   // sharp mode (for a CAD / render export): no rounded edges or corners, bends are exact mitred corners
-        const ex = SH ? 0 : Math.ceil(0.4 * ppm), rr = SH ? 0 : Math.min(0.25, t * 0.125);         // powder coat: the cut edges (0.25 mm) and the convex corners (0.4 mm) are slightly rounded
+        const SH = !!window.__sharpGLB, SB = !!window.__sharpBend;   // sharp mode (for a CAD / render export): no rounded cut edges or corners; __sharpBend also makes the bends exact mitred corners (no radius)
+        const ex = SH && SB ? 0 : Math.ceil(0.4 * ppm), rr = SH ? 0 : Math.min(0.25, t * 0.125);         // powder coat: the cut edges (0.25 mm) and the convex corners (0.4 mm) are slightly rounded
         const shapes = shapesForRows(mask, pc.r0, pc.r1, { top: i > 0 ? ex : 0, bot: i < layout.pieces.length - 1 ? ex : 0, round: SH ? 0 : 0.4 });
         if (!shapes.length) { R.pieces.push(null); return; }
         let geo;
         if (SH) {
             geo = new T.ExtrudeGeometry(shapes, { depth: t, bevelEnabled: false, curveSegments: 1, steps: 1 }); geo.translate(0, shapes.dy, -t / 2);
             const L = (pc.r1 - pc.r0) / ppm, tol = 0.3 / ppm, pa = geo.attributes.position;
+            if (SB) {
             let ymin = 1e9, ymax = -1e9;
             for (let v = 0; v < pa.count; v++) { const y = pa.getY(v); if (y < ymin) ymin = y; if (y > ymax) ymax = y; }   // the traced contour runs about 0.4 mm past the row limits
             const shear = (arc, atEnd) => {   // cut the end of the piece on the bisector plane of the bend, through the mid-plane point of the bend line
@@ -10166,6 +10167,7 @@ async function buildModel() {
                 }
             };
             shear(layout.arcs[i], true); shear(layout.arcs[i - 1], false);
+            }
             pa.needsUpdate = true;
         } else {
         try { geo = new T.ExtrudeGeometry(shapes, { depth: t - 2 * rr, bevelEnabled: true, bevelThickness: rr, bevelSize: rr, bevelOffset: -rr, bevelSegments: 4, curveSegments: 1, steps: 1 }); geo.translate(0, shapes.dy, rr - t / 2); }
@@ -10186,7 +10188,7 @@ async function buildModel() {
             const ta = pickRun(top, x0, x1) || [x0, x1], tb = pickRun(bot, x0, x1) || [x0, x1];
             return makeStrip(ta[0] / ppm, ta[1] / ppm, tb[0] / ppm, tb[1] / ppm);   // left / right end at the upper piece, then at the lower one
         });
-        if (!window.__sharpGLB) list.forEach(s => { model.add(s.mesh); model.add(s.mesh2); });
+        if (!window.__sharpBend) list.forEach(s => { model.add(s.mesh); model.add(s.mesh2); });
         R.strips.push(list);
     });
     // Wall mount, exactly as drawn: a barrel 26 x 11.6 mm is screwed to the wall, the product sits on its end (hole over the barrel),
