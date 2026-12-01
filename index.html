@@ -8472,8 +8472,11 @@ async function exportDXF() {
 async function exportGLB() {
     if (!R || !R.model) { note('The 3D model is not ready yet.'); return; }
     const btn = document.getElementById('v3-glb'), label = btn.innerHTML; btn.textContent = 'Preparing…'; btn.disabled = true;
-    const model = R.model, fold0 = S.fold, mats = [];
+    const sharp0 = window.__sharpGLB, fold0 = S.fold, mats = [];
+    let model = R.model;
     try {
+        window.__sharpGLB = true; await rebuild(); model = R.model;   // the file gets sharp mitred bends and no rounded edges (the model on screen is rebuilt as it was afterwards)
+
         const { GLTFExporter } = await import(GLTF_URL);
         S.fold = 1; updatePose();
         const box = new T.Box3().setFromObject(model), c = box.getCenter(new T.Vector3()), k = 0.001;
@@ -8492,6 +8495,7 @@ async function exportGLB() {
         console.error(err); note('The GLB file could not be made: ' + (err && err.message || err));
     } finally {
         mats.forEach(([o, m]) => { o.material = m; if (o.userData.blend) o.visible = true; });
+        window.__sharpGLB = sharp0; try { await rebuild(); } catch (e) {}
         S.fold = fold0; if (R.model) updatePose(); syncUI();
         btn.innerHTML = label; btn.disabled = false;
     }
@@ -10725,7 +10729,7 @@ function ensureCss() {
     [data-sec="dl"] .v3-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
     #v3-png, #v3-glb, #v3-dxf { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; padding: 8px 2px 6px; border-radius: 12px; font-size: 11px; font-weight: 600; }
     #v3-png, #v3-glb, #v3-dxf { border-color: transparent; }
-    #v3-glb { display: none !important; }   /* no 3D-model download: only the picture (and the pattern for the owner) */
+    #v3-glb { display: none; }   /* the 3D-model download is for the admin only (see syncUI) */
     #v3-png:hover, #v3-glb:hover, #v3-dxf:hover { background: transparent; color: var(--disabled-color); }
     #v3-png:active, #v3-glb:active, #v3-dxf:active { background: transparent; color: var(--disabled-color); opacity: 0.7; }
     #v3-png svg, #v3-glb svg, #v3-dxf svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
@@ -11405,6 +11409,7 @@ function syncUI() {
     { const th = $('v3-railth'); if (th) { th.firstChild.textContent = S.t; th.lastChild.style.height = Math.max(2, Math.round(S.t * 2)) + 'px'; } }
     $('v3-railcol').style.background = S.color || MATS[S.mat].color;
     const owner = window.karakuliShop && window.karakuliShop.isOwner();
+    $('v3-glb').style.display = window.kkAdmin ? 'flex' : 'none';
     $('v3-dxf').style.display = owner ? '' : 'none'; $('v3d-shop').classList.toggle('owner', !!owner);
     $('v3-fold').value = S.fold;
     $('v3-play').classList.toggle('replay', !S.playing && S.fold >= 0.999);   // the replay arrow is a bare icon, not a button plate
