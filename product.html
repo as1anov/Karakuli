@@ -60,14 +60,14 @@ button { font: inherit; color: inherit; }
 .pill.off { opacity: 0; }
 .how { position: absolute; right: 16px; top: 16px; font-size: 12px; color: var(--muted); pointer-events: none; transition: opacity .3s; }
 .stage:not(.live) .how { opacity: 0; }
-.cams { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 6px; transition: opacity .3s; }
+.cams { position: absolute; left: 12px; top: 12px; display: flex; gap: 6px; transition: opacity .3s; }
 .stage:not(.live) .cams { opacity: 0; pointer-events: none; }
 .cams button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer; transition: color .2s, transform .2s; }
 .cams button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .cams button:hover { color: var(--ink, #111); }
 .cams button.on { color: var(--ink, #111); }
 .cams button.on svg { stroke-width: 2; }
-.objs { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 6px; transition: opacity .3s; }
+.objs { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: calc(100% - 24px); transition: opacity .3s; }
 .stage:not(.live) .objs, .objs:empty { opacity: 0; pointer-events: none; }
 .objs button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--graphite); cursor: pointer; transition: color .2s, opacity .2s; }
 .objs button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
