@@ -73,16 +73,16 @@ button { font: inherit; color: inherit; }
 .gem i.d:nth-child(7) { transform: rotateY(225deg) translateZ(24px) rotateX(-35.26deg); background: #b0b3b7; }
 .gem i.d:nth-child(8) { transform: rotateY(315deg) translateZ(24px) rotateX(-35.26deg); background: #93969b; }
 @keyframes gemturn { from { transform: rotateX(-12deg) rotateY(0deg); } to { transform: rotateX(-12deg) rotateY(360deg); } }
-.cams { position: absolute; left: 12px; top: 12px; display: flex; gap: 6px; transition: opacity .3s; }
+.cams { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: flex; flex-wrap: nowrap; justify-content: center; gap: 4px; max-width: calc(100% - 16px); transition: opacity .3s; }
 .stage:not(.live) .cams { opacity: 0; pointer-events: none; }
-.cams button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer; transition: color .2s, transform .2s; }
+.cams button { display: grid; place-items: center; flex: 0 1 40px; min-width: 32px; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer; transition: color .2s, transform .2s; }
 .cams button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .cams button:hover { color: var(--ink, #111); }
 .cams button.on { color: var(--ink, #111); }
 .cams button.on svg { stroke-width: 2; }
-.objs { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: calc(100% - 24px); transition: opacity .3s; }
+.objs { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; flex-wrap: nowrap; justify-content: center; gap: 4px; max-width: calc(100% - 16px); transition: opacity .3s; }
 .stage:not(.live) .objs, .objs:empty { opacity: 0; pointer-events: none; }
-.objs button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--graphite); cursor: pointer; transition: color .2s, opacity .2s; }
+.objs button { display: grid; place-items: center; flex: 0 1 40px; min-width: 32px; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--graphite); cursor: pointer; transition: color .2s, opacity .2s; }
 .objs button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .objs button:hover { color: var(--ink); }
 .objs button:disabled { opacity: .3; cursor: default; }
