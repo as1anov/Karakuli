@@ -64,8 +64,10 @@ button { font: inherit; color: inherit; }
 .gem i { position: absolute; left: -24px; width: 48px; height: 41.6px; backface-visibility: hidden; animation: gemshade 2.6s linear infinite; }
 .gem i.u { background-image: linear-gradient(to bottom, rgba(255,255,255,.35), rgba(255,255,255,0) 70%); }
 .gem i.d { background-image: linear-gradient(to bottom, rgba(0,0,0,0) 30%, rgba(0,0,0,.18)); }
-.gem canvas { position: absolute; left: -45px; top: -45px; width: 90px; height: 90px; display: none; }
-.gem.gl canvas { display: block; }
+.gem canvas { display: none; }
+.gemv { position: absolute; left: -45px; top: -45px; width: 90px; height: 90px; overflow: hidden; }
+.gemv div { width: 2160px; height: 90px; background-size: 100% 100%; will-change: transform; animation: gemstrip .8s steps(24) infinite; }
+@keyframes gemstrip { to { transform: translateX(-2160px); } }
 .gem.gl b { display: none; }
 .gem i.u { top: -41.6px; transform-origin: 50% 100%; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .gem i.d { top: 0; transform-origin: 50% 0; clip-path: polygon(0 0, 100% 0, 50% 100%); }
@@ -171,7 +173,7 @@ button { font: inherit; color: inherit; }
   .terms strong { font-size: 20px; }
 }
 @media (max-width: 420px) { .nav ul { gap: 12px; } .nav a.link { font-size: 12px; letter-spacing: 0.02em; } .terms { grid-template-columns: 1fr; } }
-@media (prefers-reduced-motion: reduce) { .gem b, .gem i { animation-duration: 8s; } .stage iframe, .stage .poster { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .gem b, .gem i, .gemv div { animation-duration: 8s; } .stage iframe, .stage .poster { transition: none; } }
 </style>
 </head>
 <body>
@@ -346,7 +348,7 @@ $('pd-order').onsubmit = e => {
 (function () {
   const gem = document.getElementById('pill'); if (!gem) return;
   const cv = gem.querySelector('canvas');
-  const gl = cv && cv.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false });
+  const gl = cv && cv.getContext('webgl', { premultipliedAlpha: false, alpha: true, antialias: false, preserveDrawingBuffer: true });
   if (!gl) return;
   const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
   const FS = `precision highp float;
@@ -369,15 +371,14 @@ void main(){
  float t=0.,md=1e3,tm=0.;bool hit=false;
  for(int i=0;i<80;i++){float d=map(ro+rd*t);if(d<md){md=d;tm=t;}if(d<.001){hit=true;break;}t+=d;if(t>6.)break;}
  float px=2.8/R.y;
- if(!hit){float a=1.-smoothstep(0.,px,md);if(a<=0.){gl_FragColor=vec4(0.);return;}}
+ if(!hit){gl_FragColor=vec4(0.);return;}
  vec3 p=ro+rd*(hit?t:tm),n=nrm(p);
  vec3 L=normalize(vec3(.6,.55,.6)),F=normalize(vec3(-.7,.1,.4));
  float dif=max(dot(n,L),0.),fil=max(dot(n,F),0.),top=.5+.5*n.y;
  vec3 base=vec3(.70,.71,.73);
  vec3 col=base*(.30+.62*dif+.22*fil+.12*top);
  col+=.18*pow(max(dot(reflect(rd,n),L),0.),24.);
- float a=hit?1.:1.-smoothstep(0.,px,md);
- gl_FragColor=vec4(col*a,a);}`;
+ gl_FragColor=vec4(col,1.);}`;
   function sh(type, src) { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); return gl.getShaderParameter(o, gl.COMPILE_STATUS) ? o : null; }
   const v = sh(gl.VERTEX_SHADER, VS), f = sh(gl.FRAGMENT_SHADER, FS); if (!v || !f) return;
   const pr = gl.createProgram(); gl.attachShader(pr, v); gl.attachShader(pr, f); gl.linkProgram(pr);
@@ -387,20 +388,26 @@ void main(){
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const la = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(la); gl.vertexAttribPointer(la, 2, gl.FLOAT, false, 0, 0);
   const uR = gl.getUniformLocation(pr, 'R'), uT = gl.getUniformLocation(pr, 'T');
-  const dpr = Math.max(2, Math.min(3, window.devicePixelRatio || 1));
-  cv.width = cv.height = Math.round(120 * dpr);
-  gl.viewport(0, 0, cv.width, cv.height);
-  gem.classList.add('gl');
-  const slow = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const t0 = performance.now();
-  (function frame(now) {
-    if (!gem.classList.contains('off')) {
-      gl.uniform2f(uR, cv.width, cv.height);
-      gl.uniform1f(uT, (now - t0) / 1000 * (Math.PI * 2 / (slow ? 8 : 3.2)));
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-    }
-    requestAnimationFrame(frame);
-  })(t0);
+  /* Pre-render a quarter turn (the octahedron repeats every 90 degrees) into a sprite strip, then play it with a CSS transform animation, which runs off the main thread and cannot stutter while the 3D scene loads. */
+  const N = 24, F = 180, S = 360;
+  cv.width = cv.height = S;
+  gl.viewport(0, 0, S, S);
+  gl.uniform2f(uR, S, S);
+  const sp = document.createElement('canvas'); sp.width = F * N; sp.height = F;
+  const sx = sp.getContext('2d'); sx.imageSmoothingQuality = 'high';
+  for (let i = 0; i < N; i++) {
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform1f(uT, i / N * Math.PI / 2);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    sx.drawImage(cv, i * F, 0, F, F);
+  }
+  sp.toBlob(blob => {
+    if (!blob) return;
+    const box = document.createElement('div'), strip = document.createElement('div');
+    box.className = 'gemv'; strip.style.backgroundImage = 'url(' + URL.createObjectURL(blob) + ')';
+    box.appendChild(strip); gem.insertBefore(box, gem.firstChild);
+    gem.classList.add('gl');
+  });
 })();
 </script>
 </body>
