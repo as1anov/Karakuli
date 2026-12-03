@@ -99,9 +99,12 @@ button { font: inherit; color: inherit; }
 @keyframes turn { to { transform: rotate(225deg); } }
 
 .info { display: flex; flex-direction: column; gap: 24px; padding-top: 8px; }
-.back { align-self: start; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--graphite); text-decoration: none; }
+.back { align-self: start; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--graphite); }
+.back a { color: inherit; text-decoration: none; display: inline-flex; align-items: center; }
+.back a:first-child { margin-right: 4px; }
+.back a[aria-current] { color: var(--ink); font-weight: 600; }
 .back svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; }
-.back:hover { color: var(--ink); }
+.back a:hover { color: var(--ink); }
 .info h1 { margin: 0 0 6px; font-weight: 500; font-size: clamp(36px, 4vw, 56px); line-height: 1.04; letter-spacing: -0.02em; }
 .info .lede { margin: 0; color: var(--graphite); font-size: 18px; }
 .price { display: inline-block; margin-top: 14px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); font-size: 14px; font-weight: 500; }
@@ -190,7 +193,7 @@ button { font: inherit; color: inherit; }
   </section>
 
   <section class="info" aria-labelledby="pd-name">
-    <a class="back" href="/#shop"><svg viewBox="0 0 16 16"><path d="M13 8H3M7 4L3 8l4 4"/></svg>Shelf / Hanger / Magazine holder</a>
+    <nav class="back" aria-label="Pieces"><a href="/#shop" aria-label="All pieces"><svg viewBox="0 0 16 16"><path d="M13 8H3M7 4L3 8l4 4"/></svg></a><a href="/shop/shelf" data-k="shelf">Shelf</a><span>/</span><a href="/shop/hanger" data-k="hanger">Hanger</a><span>/</span><a href="/shop/magazine" data-k="magazine">Magazine holder</a></nav>
     <header><h1 id="pd-name"></h1><span class="price">Price on request</span></header>
     <div class="opt"><h2>Finish</h2><div class="seg" id="pd-finish"></div></div>
     <div class="opt"><h2>Color</h2><div class="swatches" id="pd-colours"></div></div>
@@ -231,6 +234,7 @@ const $ = id => document.getElementById(id);
 // /shop/<key> on the site; product.html?p=<key> also works
 const key = (location.pathname.match(/\/shop\/([a-z]+)/) || [])[1] || new URLSearchParams(location.search).get('p');
 const p = PRODUCTS.find(x => x.key === key);
+document.querySelectorAll('.back a[data-k]').forEach(a => { if (a.dataset.k === key) a.setAttribute('aria-current', 'page'); });
 if (!p) location.replace('/#shop');
 
 const cur = { finish: 'textured', colour: p.colour, thick: THICK, w: p.w, h: p.h, hooks: p.hooks || 0, extras: new Set() };
