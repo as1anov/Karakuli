@@ -373,11 +373,16 @@ void main(){
  float px=2.8/R.y;
  if(!hit){gl_FragColor=vec4(0.);return;}
  vec3 p=ro+rd*(hit?t:tm),n=nrm(p);
- vec3 L=normalize(vec3(.6,.55,.6)),F=normalize(vec3(-.7,.1,.4));
- float dif=max(dot(n,L),0.),fil=max(dot(n,F),0.),top=.5+.5*n.y;
- vec3 base=vec3(.70,.71,.73);
- vec3 col=base*(.30+.62*dif+.22*fil+.12*top);
- col+=.18*pow(max(dot(reflect(rd,n),L),0.),24.);
+ vec3 r=reflect(rd,n);
+ float h=r.y;
+ vec3 col=mix(vec3(.26,.28,.31),vec3(.62,.64,.68),smoothstep(-.7,.05,h));
+ col+=.14*sin(r.x*5.+p.y*3.)*vec3(1.);
+ col=mix(col,vec3(.90,.92,.95),smoothstep(.05,.9,h));
+ col+=vec3(1.0)*smoothstep(.13,.0,abs(h-.30))*.55;
+ col+=vec3(.95,.97,1.)*pow(max(dot(r,normalize(vec3(.6,.5,.65))),0.),18.)*1.1;
+ col+=vec3(.8,.85,.95)*pow(max(dot(r,normalize(vec3(-.8,.1,.5))),0.),12.)*.55;
+ col*=vec3(.93,.95,1.);
+ col=col/(1.+.15*col);
  gl_FragColor=vec4(col,1.);}`;
   function sh(type, src) { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); return gl.getShaderParameter(o, gl.COMPILE_STATUS) ? o : null; }
   const v = sh(gl.VERTEX_SHADER, VS), f = sh(gl.FRAGMENT_SHADER, FS); if (!v || !f) return;
