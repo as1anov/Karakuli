@@ -87,7 +87,8 @@ button { font: inherit; color: inherit; }
 .objs button:hover { color: var(--ink); }
 .objs button:disabled { opacity: .3; cursor: default; }
 .objs button:disabled:hover { color: var(--graphite); }
-.objs button.clr { color: var(--muted); }
+.objs button.clr { color: var(--muted); margin-left: 14px; position: relative; }
+.objs button.clr::before { content: ''; position: absolute; left: -9px; top: 10px; bottom: 10px; width: 1px; background: currentColor; opacity: .35; }
 .cams button:focus-visible { outline: 2px solid var(--saffron); outline-offset: 1px; }
 @keyframes turn { to { transform: rotate(225deg); } }
 
