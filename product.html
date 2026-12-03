@@ -57,22 +57,27 @@ button { font: inherit; color: inherit; }
 .stage .poster { opacity: 0; }
 .stage.fail .poster { opacity: 1; }
 /* loading: a diamond (octahedron) turning about its own axis, alone in the empty frame; small in the corner while the model updates */
-.gem { position: absolute; left: 50%; top: 50%; width: 0; height: 0; perspective: 600px; pointer-events: none; transition: opacity .4s, transform .5s var(--ease-out), left .5s var(--ease-out), top .5s var(--ease-out); }
+.gem { position: absolute; left: 50%; top: 50%; width: 0; height: 0; perspective: 420px; perspective-origin: 0 0; pointer-events: none; transition: opacity .4s, transform .5s var(--ease-out), left .5s var(--ease-out), top .5s var(--ease-out); }
 .gem.off { opacity: 0; }
 .stage.live .gem { left: calc(100% - 34px); top: 34px; transform: scale(.45); }
 .gem b { position: absolute; left: 0; top: 0; transform-style: preserve-3d; animation: gemturn 2.6s linear infinite; }
-.gem i { position: absolute; left: -24px; width: 48px; height: 41.6px; backface-visibility: hidden; }
+.gem i { position: absolute; left: -24px; width: 48px; height: 41.6px; backface-visibility: hidden; animation: gemshade 2.6s linear infinite; }
+.gem i.u { background-image: linear-gradient(to bottom, rgba(255,255,255,.35), rgba(255,255,255,0) 70%); }
+.gem i.d { background-image: linear-gradient(to bottom, rgba(0,0,0,0) 30%, rgba(0,0,0,.18)); }
+.gem::after { content: ''; position: absolute; left: -26px; top: 50px; width: 52px; height: 8px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.22), rgba(0,0,0,0)); }
+.stage.live .gem::after { opacity: 0; }
 .gem i.u { top: -41.6px; transform-origin: 50% 100%; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .gem i.d { top: 0; transform-origin: 50% 0; clip-path: polygon(0 0, 100% 0, 50% 100%); }
-.gem i.u:nth-child(1) { transform: rotateY(45deg) translateZ(24px) rotateX(35.26deg); background: #9da0a5; }
-.gem i.u:nth-child(2) { transform: rotateY(135deg) translateZ(24px) rotateX(35.26deg); background: #b9bcc0; }
-.gem i.u:nth-child(3) { transform: rotateY(225deg) translateZ(24px) rotateX(35.26deg); background: #8a8d92; }
-.gem i.u:nth-child(4) { transform: rotateY(315deg) translateZ(24px) rotateX(35.26deg); background: #c8cacd; }
-.gem i.d:nth-child(5) { transform: rotateY(45deg) translateZ(24px) rotateX(-35.26deg); background: #c4c6ca; }
-.gem i.d:nth-child(6) { transform: rotateY(135deg) translateZ(24px) rotateX(-35.26deg); background: #7d8085; }
-.gem i.d:nth-child(7) { transform: rotateY(225deg) translateZ(24px) rotateX(-35.26deg); background: #b0b3b7; }
-.gem i.d:nth-child(8) { transform: rotateY(315deg) translateZ(24px) rotateX(-35.26deg); background: #93969b; }
-@keyframes gemturn { from { transform: rotateX(-12deg) rotateY(0deg); } to { transform: rotateX(-12deg) rotateY(360deg); } }
+.gem i.u:nth-child(1) { transform: rotateY(45deg) translateZ(24px) rotateX(35.26deg); background: #b8bbbf; animation-delay: -0.000s; }
+.gem i.u:nth-child(2) { transform: rotateY(135deg) translateZ(24px) rotateX(35.26deg); background: #b8bbbf; animation-delay: -0.650s; }
+.gem i.u:nth-child(3) { transform: rotateY(225deg) translateZ(24px) rotateX(35.26deg); background: #b8bbbf; animation-delay: -1.300s; }
+.gem i.u:nth-child(4) { transform: rotateY(315deg) translateZ(24px) rotateX(35.26deg); background: #b8bbbf; animation-delay: -1.950s; }
+.gem i.d:nth-child(5) { transform: rotateY(45deg) translateZ(24px) rotateX(-35.26deg); background: #8f9297; animation-delay: -0.000s; }
+.gem i.d:nth-child(6) { transform: rotateY(135deg) translateZ(24px) rotateX(-35.26deg); background: #8f9297; animation-delay: -0.650s; }
+.gem i.d:nth-child(7) { transform: rotateY(225deg) translateZ(24px) rotateX(-35.26deg); background: #8f9297; animation-delay: -1.300s; }
+.gem i.d:nth-child(8) { transform: rotateY(315deg) translateZ(24px) rotateX(-35.26deg); background: #8f9297; animation-delay: -1.950s; }
+@keyframes gemturn { from { transform: rotateY(0deg); } to { transform: rotateY(360deg); } }
+@keyframes gemshade { 0% { filter: brightness(1.25); } 25% { filter: brightness(.72); } 50% { filter: brightness(.55); } 75% { filter: brightness(.9); } 100% { filter: brightness(1.25); } }
 .cams { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: flex; flex-wrap: nowrap; justify-content: center; gap: 4px; max-width: calc(100% - 16px); transition: opacity .3s; }
 .stage:not(.live) .cams { opacity: 0; pointer-events: none; }
 .cams button { display: grid; place-items: center; flex: 0 1 40px; min-width: 32px; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer; transition: color .2s, transform .2s; }
@@ -157,7 +162,7 @@ button { font: inherit; color: inherit; }
   .terms strong { font-size: 20px; }
 }
 @media (max-width: 420px) { .nav ul { gap: 12px; } .nav a.link { font-size: 12px; letter-spacing: 0.02em; } .terms { grid-template-columns: 1fr; } }
-@media (prefers-reduced-motion: reduce) { .gem b { animation-duration: 8s; } .stage iframe, .stage .poster { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .gem b, .gem i { animation-duration: 8s; } .stage iframe, .stage .poster { transition: none; } }
 </style>
 </head>
 <body>
