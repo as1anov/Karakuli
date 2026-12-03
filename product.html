@@ -58,8 +58,6 @@ button { font: inherit; color: inherit; }
 .pill { position: absolute; left: 16px; bottom: 16px; display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 999px; background: rgba(244, 243, 239, .86); backdrop-filter: blur(6px); font-size: 13px; color: var(--graphite); pointer-events: none; transition: opacity .3s; }
 .pill i { width: 8px; height: 8px; background: var(--saffron); transform: rotate(45deg); animation: turn 1.2s var(--ease-out) infinite; }
 .pill.off { opacity: 0; }
-.how { position: absolute; right: 16px; top: 16px; font-size: 12px; color: var(--muted); pointer-events: none; transition: opacity .3s; }
-.stage:not(.live) .how { opacity: 0; }
 .cams { position: absolute; left: 12px; top: 12px; display: flex; gap: 6px; transition: opacity .3s; }
 .stage:not(.live) .cams { opacity: 0; pointer-events: none; }
 .cams button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer; transition: color .2s, transform .2s; }
@@ -140,7 +138,6 @@ button { font: inherit; color: inherit; }
   .pp { grid-template-columns: 1fr; }
   .view { position: static; height: auto; }
   .stage { flex: none; aspect-ratio: 4 / 3.4; }
-  .how { display: none; }
   .terms strong { font-size: 20px; }
 }
 @media (max-width: 420px) { .nav ul { gap: 12px; } .nav a.link { font-size: 12px; letter-spacing: 0.02em; } .terms { grid-template-columns: 1fr; } }
@@ -165,7 +162,6 @@ button { font: inherit; color: inherit; }
       <img class="poster" id="poster" src="/assets/products/shelf-1.jpg" alt="" width="1600" height="874">
       <iframe id="v3d" title="The piece in 3D: drag to turn it" allow="fullscreen"></iframe>
       <div class="pill" id="pill" role="status"><i></i><span id="pill-t">Loading 3D…</span></div>
-      <div class="how">Drag to turn · scroll to zoom</div>
       <div class="objs" id="objs" role="group" aria-label="Objects on the piece"></div>
       <div class="cams" id="cams" role="group" aria-label="Camera views"><button type="button" data-cam="persp" aria-label="3/4 view" title="3/4 view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12L4 7.5M12 12v9"/></svg></button><button type="button" data-cam="front" aria-label="Front view" title="Front view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12v12H4zM4 8l4-4h12l-4 4M16 8l4-4v12l-4 4"/><path d="M4 8h12v12H4z" fill="currentColor" fill-opacity=".35"/></svg></button><button type="button" data-cam="side" aria-label="Side view" title="Side view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12v12H4zM4 8l4-4h12l-4 4M16 8l4-4v12l-4 4"/><path d="M16 8l4-4v12l-4 4z" fill="currentColor" fill-opacity=".35"/></svg></button><button type="button" data-cam="top" aria-label="Top view" title="Top view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12v12H4zM4 8l4-4h12l-4 4M16 8l4-4v12l-4 4"/><path d="M4 8l4-4h12l-4 4z" fill="currentColor" fill-opacity=".35"/></svg></button></div>
     </div>
