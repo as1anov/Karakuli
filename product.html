@@ -54,10 +54,25 @@ button { font: inherit; color: inherit; }
 .stage.live iframe { opacity: 1; }
 /* until the model stands, a picture of the piece holds its place in the main view (no empty frame) */
 .stage .poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #d9dadc; transition: opacity .8s var(--ease-out); }
-.stage.live .poster { opacity: 0; }
-.pill { position: absolute; left: 16px; bottom: 16px; display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 999px; background: rgba(244, 243, 239, .86); backdrop-filter: blur(6px); font-size: 13px; color: var(--graphite); pointer-events: none; transition: opacity .3s; }
-.pill i { width: 8px; height: 8px; background: var(--saffron); transform: rotate(45deg); animation: turn 1.2s var(--ease-out) infinite; }
-.pill.off { opacity: 0; }
+.stage .poster { opacity: 0; }
+.stage.fail .poster { opacity: 1; }
+/* loading: a diamond (octahedron) turning about its own axis, alone in the empty frame; small in the corner while the model updates */
+.gem { position: absolute; left: 50%; top: 50%; width: 0; height: 0; perspective: 600px; pointer-events: none; transition: opacity .4s, transform .5s var(--ease-out), left .5s var(--ease-out), top .5s var(--ease-out); }
+.gem.off { opacity: 0; }
+.stage.live .gem { left: calc(100% - 34px); top: 34px; transform: scale(.45); }
+.gem b { position: absolute; left: 0; top: 0; transform-style: preserve-3d; animation: gemturn 2.6s linear infinite; }
+.gem i { position: absolute; left: -24px; width: 48px; height: 41.6px; backface-visibility: hidden; }
+.gem i.u { top: -41.6px; transform-origin: 50% 100%; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.gem i.d { top: 0; transform-origin: 50% 0; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.gem i.u:nth-child(1) { transform: rotateY(45deg) translateZ(24px) rotateX(35.26deg); background: #9da0a5; }
+.gem i.u:nth-child(2) { transform: rotateY(135deg) translateZ(24px) rotateX(35.26deg); background: #b9bcc0; }
+.gem i.u:nth-child(3) { transform: rotateY(225deg) translateZ(24px) rotateX(35.26deg); background: #8a8d92; }
+.gem i.u:nth-child(4) { transform: rotateY(315deg) translateZ(24px) rotateX(35.26deg); background: #c8cacd; }
+.gem i.d:nth-child(5) { transform: rotateY(45deg) translateZ(24px) rotateX(-35.26deg); background: #c4c6ca; }
+.gem i.d:nth-child(6) { transform: rotateY(135deg) translateZ(24px) rotateX(-35.26deg); background: #7d8085; }
+.gem i.d:nth-child(7) { transform: rotateY(225deg) translateZ(24px) rotateX(-35.26deg); background: #b0b3b7; }
+.gem i.d:nth-child(8) { transform: rotateY(315deg) translateZ(24px) rotateX(-35.26deg); background: #93969b; }
+@keyframes gemturn { from { transform: rotateX(-12deg) rotateY(0deg); } to { transform: rotateX(-12deg) rotateY(360deg); } }
 .cams { position: absolute; left: 12px; top: 12px; display: flex; gap: 6px; transition: opacity .3s; }
 .stage:not(.live) .cams { opacity: 0; pointer-events: none; }
 .cams button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer; transition: color .2s, transform .2s; }
@@ -65,14 +80,6 @@ button { font: inherit; color: inherit; }
 .cams button:hover { color: var(--ink, #111); }
 .cams button.on { color: var(--ink, #111); }
 .cams button.on svg { stroke-width: 2; }
-.gest { position: absolute; right: 14px; top: 14px; display: flex; gap: 14px; color: var(--muted); pointer-events: none; transition: opacity .3s; }
-.stage:not(.live) .gest { opacity: 0; }
-.gest svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.g-drag { animation: gdrag 2.8s ease-in-out infinite; }
-.g-zoom { animation: gzoom 2.8s ease-in-out infinite; }
-@keyframes gdrag { 0%, 100% { transform: translateX(-4px) rotate(-8deg); } 50% { transform: translateX(4px) rotate(8deg); } }
-@keyframes gzoom { 0%, 100% { transform: scale(.82); } 50% { transform: scale(1.12); } }
-@media (prefers-reduced-motion: reduce) { .g-drag, .g-zoom { animation: none; } }
 .objs { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: calc(100% - 24px); transition: opacity .3s; }
 .stage:not(.live) .objs, .objs:empty { opacity: 0; pointer-events: none; }
 .objs button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--graphite); cursor: pointer; transition: color .2s, opacity .2s; }
@@ -149,7 +156,7 @@ button { font: inherit; color: inherit; }
   .terms strong { font-size: 20px; }
 }
 @media (max-width: 420px) { .nav ul { gap: 12px; } .nav a.link { font-size: 12px; letter-spacing: 0.02em; } .terms { grid-template-columns: 1fr; } }
-@media (prefers-reduced-motion: reduce) { .pill i { animation: none; } .stage iframe, .stage .poster { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .gem b { animation-duration: 8s; } .stage iframe, .stage .poster { transition: none; } }
 </style>
 </head>
 <body>
@@ -169,11 +176,7 @@ button { font: inherit; color: inherit; }
     <div class="stage" id="stage">
       <img class="poster" id="poster" src="/assets/products/shelf-1.jpg" alt="" width="1600" height="874">
       <iframe id="v3d" title="The piece in 3D: drag to turn it" allow="fullscreen"></iframe>
-      <div class="pill" id="pill" role="status"><i></i><span id="pill-t">Loading 3D…</span></div>
-      <div class="gest" aria-hidden="true">
-        <svg class="g-drag" viewBox="0 0 24 24"><path d="M8 13V4.5a1.5 1.5 0 0 1 3 0V12M11 11.5v-2a1.5 1.5 0 0 1 3 0V12M14 10.5a1.5 1.5 0 0 1 3 0V12M17 11.5a1.5 1.5 0 0 1 3 0V16a6 6 0 0 1-6 6h-2a6 6 0 0 1-5-2.7c-.3-.5-1.400-2.400-3.300-5.700a1.500 1.500 0 0 1 .5-2 1.900 1.900 0 0 1 2.300.3L8 15"/></svg>
-        <svg class="g-zoom" viewBox="0 0 24 24"><path d="M10 14l-6 6M4 15v5h5M14 10l6-6M15 4h5v5"/></svg>
-      </div>
+      <div class="gem" id="pill" role="status" aria-label="Loading 3D"><b><i class="u"></i><i class="u"></i><i class="u"></i><i class="u"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i></b></div>
       <div class="objs" id="objs" role="group" aria-label="Objects on the piece"></div>
       <div class="cams" id="cams" role="group" aria-label="Camera views"><button type="button" data-cam="persp" aria-label="3/4 view" title="3/4 view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12L4 7.5M12 12v9"/></svg></button><button type="button" data-cam="front" aria-label="Front view" title="Front view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12v12H4zM4 8l4-4h12l-4 4M16 8l4-4v12l-4 4"/><path d="M4 8h12v12H4z" fill="currentColor" fill-opacity=".35"/></svg></button><button type="button" data-cam="side" aria-label="Side view" title="Side view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12v12H4zM4 8l4-4h12l-4 4M16 8l4-4v12l-4 4"/><path d="M16 8l4-4v12l-4 4z" fill="currentColor" fill-opacity=".35"/></svg></button><button type="button" data-cam="top" aria-label="Top view" title="Top view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12v12H4zM4 8l4-4h12l-4 4M16 8l4-4v12l-4 4"/><path d="M4 8l4-4h12l-4 4z" fill="currentColor" fill-opacity=".35"/></svg></button></div>
     </div>
@@ -237,14 +240,14 @@ const look = () => ({ k3d: 'set', mat: cur.finish, color: cur.finish === 'steel'
   hooks: cur.extras.has('hooks'), towel: cur.extras.has('towel') });
 let shown = '';   // the look the 3D view has now
 const send = () => { const l = look(), k = JSON.stringify(l); if (!live || k === shown) return; shown = k; frame.contentWindow.postMessage(l, location.origin); };
-function setBusy(on, text) { busy = on; if (text) $('pill-t').textContent = text; $('pill').classList.toggle('off', !on); }
+function setBusy(on, text) { busy = on; if (text) $('pill').setAttribute('aria-label', text); $('pill').classList.toggle('off', !on); }
 window.addEventListener('message', e => {
   if (e.origin !== location.origin || e.source !== frame.contentWindow || !e.data || !e.data.k3d) return;
   const m = e.data.k3d;
   if (m === 'ready') { live = true; $('stage').classList.add('live'); setBusy(false); send(); }   // send() does nothing unless a choice changed while it loaded
   else if (m === 'busy') setBusy(true, 'Updating the model…');
   else if (m === 'idle') setBusy(false);
-  else if (m === 'error') setBusy(false);
+  else if (m === 'error') { setBusy(false); if (!live) $('stage').classList.add('fail'); }
   else if (m === 'objs') {
     const seen = (window.__objSeen = window.__objSeen || new Set()); e.data.items.forEach(q => { if (q.ok) seen.add(q.k); });
     const TRASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>';
@@ -256,7 +259,7 @@ window.addEventListener('message', e => {
 $('objs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled || !live) return; frame.contentWindow.postMessage(b.dataset.obj ? { k3d: 'obj', kind: b.dataset.obj } : { k3d: 'objclear' }, location.origin); });
 $('cams').addEventListener('click', e => { const b = e.target.closest('[data-cam]'); if (b && live) frame.contentWindow.postMessage({ k3d: 'cam', cam: b.dataset.cam }, location.origin); });
 // the 3D view could not start (no WebGL, offline): the photo stays in its place
-setTimeout(() => { if (!live) setBusy(false); }, 45000);
+setTimeout(() => { if (!live) { setBusy(false); $('stage').classList.add('fail'); } }, 45000);
 
 // ------------------------------------------------------------------ the choices
 $('pd-finish').innerHTML = FINISHES.map(([k, , short]) => `<button type="button" data-k="${k}">${short}</button>`).join('');
