@@ -165,8 +165,8 @@ button { font: inherit; color: inherit; }
   <section class="info" aria-labelledby="pd-name">
     <a class="back" href="/#shop"><svg viewBox="0 0 16 16"><path d="M13 8H3M7 4L3 8l4 4"/></svg>All pieces</a>
     <header><h1 id="pd-name"></h1><span class="price">Price on request</span></header>
-    <div class="opt"><h2>Finish <span id="pd-finish-v"></span></h2><div class="seg" id="pd-finish"></div></div>
-    <div class="opt"><h2>Colour <span id="pd-colour-v"></span></h2><div class="swatches" id="pd-colours"></div></div>
+    <div class="opt"><h2>Finish</h2><div class="seg" id="pd-finish"></div></div>
+    <div class="opt"><h2>Colour</h2><div class="swatches" id="pd-colours"></div></div>
     <div class="opt" id="pd-extra-wrap"><h2 id="pd-extra-h"></h2><div class="seg" id="pd-extra"></div></div>
     <div class="opt"><h2>Size</h2><div class="size" id="pd-size"></div><p class="hint" id="pd-size-hint"></p></div>
     <div class="terms">
@@ -235,7 +235,7 @@ setTimeout(() => { if (!live) setBusy(false); }, 45000);
 
 // ------------------------------------------------------------------ the choices
 $('pd-finish').innerHTML = FINISHES.map(([k, , short]) => `<button type="button" data-k="${k}">${short}</button>`).join('');
-$('pd-colours').innerHTML = RAL.map(([code, n, hex]) => `<button type="button" data-c="${code}" style="background:${hex}" title="RAL ${code} ${n}" aria-label="RAL ${code} ${n}"></button>`).join('');
+$('pd-colours').innerHTML = RAL.map(([code, n, hex]) => `<button type="button" data-c="${code}" style="background:${hex}" aria-label="RAL ${code} ${n}"></button>`).join('');
 $('pd-size').innerHTML = (p.key === 'hanger'
   ? `<label>Width<input readonly id="pd-w" aria-label="Width in mm (follows the hooks)"><em>mm</em></label>`
   : `<label>Width<input id="pd-w" inputmode="numeric" aria-label="Width in mm"><em>mm</em></label>`)
@@ -267,10 +267,8 @@ $('pd-extra').onclick = e => {
 function sync(to3d) {
   const steel = cur.finish === 'steel', c = RAL.find(r => r[0] === cur.colour);
   document.querySelectorAll('#pd-finish button').forEach(b => { b.classList.toggle('on', b.dataset.k === cur.finish); b.setAttribute('aria-pressed', b.dataset.k === cur.finish); });
-  $('pd-finish-v').textContent = FINISHES.find(f => f[0] === cur.finish)[1];
   document.querySelectorAll('#pd-colours button').forEach(b => { const on = !steel && b.dataset.c === cur.colour; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   $('pd-colours').classList.toggle('off', steel);
-  $('pd-colour-v').textContent = steel ? 'Bare brushed steel' : `RAL ${c[0]} ${c[1]}`;
   $('pd-w').value = p.key === 'hanger' ? hangerWidth(cur.hooks) : cur.w; $('pd-h').value = cur.h;
   if (p.extra) document.querySelectorAll('#pd-extra button').forEach(b => { const on = p.extra.multi ? cur.extras.has(b.dataset.v) : +b.dataset.v === cur.hooks; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   if (to3d) send();
