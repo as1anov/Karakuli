@@ -65,6 +65,14 @@ button { font: inherit; color: inherit; }
 .cams button:hover { color: var(--ink, #111); }
 .cams button.on { color: var(--ink, #111); }
 .cams button.on svg { stroke-width: 2; }
+.gest { position: absolute; right: 14px; top: 14px; display: flex; gap: 14px; color: var(--muted); pointer-events: none; transition: opacity .3s; }
+.stage:not(.live) .gest { opacity: 0; }
+.gest svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.g-drag { animation: gdrag 2.8s ease-in-out infinite; }
+.g-zoom { animation: gzoom 2.8s ease-in-out infinite; }
+@keyframes gdrag { 0%, 100% { transform: translateX(-4px) rotate(-8deg); } 50% { transform: translateX(4px) rotate(8deg); } }
+@keyframes gzoom { 0%, 100% { transform: scale(.82); } 50% { transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .g-drag, .g-zoom { animation: none; } }
 .objs { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: calc(100% - 24px); transition: opacity .3s; }
 .stage:not(.live) .objs, .objs:empty { opacity: 0; pointer-events: none; }
 .objs button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--graphite); cursor: pointer; transition: color .2s, opacity .2s; }
@@ -162,6 +170,10 @@ button { font: inherit; color: inherit; }
       <img class="poster" id="poster" src="/assets/products/shelf-1.jpg" alt="" width="1600" height="874">
       <iframe id="v3d" title="The piece in 3D: drag to turn it" allow="fullscreen"></iframe>
       <div class="pill" id="pill" role="status"><i></i><span id="pill-t">Loading 3D…</span></div>
+      <div class="gest" aria-hidden="true">
+        <svg class="g-drag" viewBox="0 0 24 24"><path d="M8 13V4.5a1.5 1.5 0 0 1 3 0V12M11 11.5v-2a1.5 1.5 0 0 1 3 0V12M14 10.5a1.5 1.5 0 0 1 3 0V12M17 11.5a1.5 1.5 0 0 1 3 0V16a6 6 0 0 1-6 6h-2a6 6 0 0 1-5-2.7c-.3-.5-1.400-2.400-3.300-5.700a1.500 1.500 0 0 1 .5-2 1.900 1.900 0 0 1 2.300.3L8 15"/></svg>
+        <svg class="g-zoom" viewBox="0 0 24 24"><path d="M10 14l-6 6M4 15v5h5M14 10l6-6M15 4h5v5"/></svg>
+      </div>
       <div class="objs" id="objs" role="group" aria-label="Objects on the piece"></div>
       <div class="cams" id="cams" role="group" aria-label="Camera views"><button type="button" data-cam="persp" aria-label="3/4 view" title="3/4 view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12L4 7.5M12 12v9"/></svg></button><button type="button" data-cam="front" aria-label="Front view" title="Front view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12v12H4zM4 8l4-4h12l-4 4M16 8l4-4v12l-4 4"/><path d="M4 8h12v12H4z" fill="currentColor" fill-opacity=".35"/></svg></button><button type="button" data-cam="side" aria-label="Side view" title="Side view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12v12H4zM4 8l4-4h12l-4 4M16 8l4-4v12l-4 4"/><path d="M16 8l4-4v12l-4 4z" fill="currentColor" fill-opacity=".35"/></svg></button><button type="button" data-cam="top" aria-label="Top view" title="Top view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12v12H4zM4 8l4-4h12l-4 4M16 8l4-4v12l-4 4"/><path d="M4 8l4-4h12l-4 4z" fill="currentColor" fill-opacity=".35"/></svg></button></div>
     </div>
