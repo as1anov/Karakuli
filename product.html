@@ -163,19 +163,17 @@ button { font: inherit; color: inherit; }
 
   <section class="info" aria-labelledby="pd-name">
     <a class="back" href="/#shop"><svg viewBox="0 0 16 16"><path d="M13 8H3M7 4L3 8l4 4"/></svg>All pieces</a>
-    <header><h1 id="pd-name"></h1><p class="lede" id="pd-lede"></p><span class="price">Price on request</span></header>
+    <header><h1 id="pd-name"></h1><span class="price">Price on request</span></header>
     <div class="opt"><h2>Finish <span id="pd-finish-v"></span></h2><div class="seg" id="pd-finish"></div></div>
     <div class="opt"><h2>Colour <span id="pd-colour-v"></span></h2><div class="swatches" id="pd-colours"></div></div>
     <div class="opt" id="pd-extra-wrap"><h2 id="pd-extra-h"></h2><div class="seg" id="pd-extra"></div></div>
     <div class="opt"><h2>Size</h2><div class="size" id="pd-size"></div><p class="hint" id="pd-size-hint"></p></div>
-    <div class="unique"><b></b><p>Your piece gets a pattern of its own. I draw it once, only for you, and never repeat it.<small>Before I cut, I send you a link to your piece: turn it in 3D and watch its pattern being drawn, line by line.</small></p></div>
     <div class="terms">
       <div><strong>50%</strong><span>to pre-order, the rest before delivery</span></div>
       <div><strong>10 days</strong><span>to make it</span></div>
       <div><strong>AZ</strong><span>delivery across Azerbaijan</span></div>
     </div>
     <button class="cta" type="button" id="pd-pre">Pre-order</button>
-    <p class="price-note" id="pd-price-note">Every piece is drawn for you, so its price follows its size and finish. I reply with the price before you pay anything.</p>
     <form class="order" id="pd-order">
       <h2>Your details</h2>
       <input name="name" required autocomplete="name" placeholder="Your name">
@@ -209,7 +207,7 @@ if (!p) location.replace('/#shop');
 const cur = { finish: 'textured', colour: p.colour, thick: THICK, w: p.w, h: p.h, hooks: p.hooks || 0, extras: new Set() };
 document.title = `${p.name} — Karakuli`;
 $('poster').src = img(p.key, p.poster || 1); $('poster').alt = `${p.name} with a Karakuli pattern`;
-$('pd-name').textContent = p.name; $('pd-lede').textContent = p.lede;
+$('pd-name').textContent = p.name;
 $('ways').innerHTML = contactLinks();
 
 // ------------------------------------------------------------------ the 3D model: the editor's own 3D view, embedded; every choice is sent to it
@@ -280,7 +278,7 @@ sync();
 shown = JSON.stringify(look()); frame.src = '/editor?' + first();
 
 // ------------------------------------------------------------------ pre-order: the order goes out by WhatsApp (or e-mail)
-$('pd-pre').onclick = () => { $('pd-pre').style.display = 'none'; $('pd-price-note').style.display = 'none'; $('pd-order').classList.add('show'); $('pd-order').elements.name.focus(); };
+$('pd-pre').onclick = () => { $('pd-pre').style.display = 'none'; $('pd-order').classList.add('show'); $('pd-order').elements.name.focus(); };
 $('pd-order').onsubmit = e => {
   e.preventDefault();
   const f = e.target.elements, steel = cur.finish === 'steel', c = RAL.find(r => r[0] === cur.colour);
