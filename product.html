@@ -67,6 +67,14 @@ button { font: inherit; color: inherit; }
 .cams button:hover { color: var(--ink, #111); }
 .cams button.on { color: var(--ink, #111); }
 .cams button.on svg { stroke-width: 2; }
+.objs { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 6px; transition: opacity .3s; }
+.stage:not(.live) .objs, .objs:empty { opacity: 0; pointer-events: none; }
+.objs button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--graphite); cursor: pointer; transition: color .2s, opacity .2s; }
+.objs button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.objs button:hover { color: var(--ink); }
+.objs button:disabled { opacity: .3; cursor: default; }
+.objs button:disabled:hover { color: var(--graphite); }
+.objs button.clr { color: var(--muted); }
 .cams button:focus-visible { outline: 2px solid var(--saffron); outline-offset: 1px; }
 @keyframes turn { to { transform: rotate(225deg); } }
 
@@ -158,6 +166,7 @@ button { font: inherit; color: inherit; }
       <iframe id="v3d" title="The piece in 3D: drag to turn it" allow="fullscreen"></iframe>
       <div class="pill" id="pill" role="status"><i></i><span id="pill-t">Loading 3D…</span></div>
       <div class="how">Drag to turn · scroll to zoom</div>
+      <div class="objs" id="objs" role="group" aria-label="Objects on the piece"></div>
       <div class="cams" id="cams" role="group" aria-label="Camera views"><button type="button" data-cam="persp" aria-label="3/4 view" title="3/4 view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12L4 7.5M12 12v9"/></svg></button><button type="button" data-cam="front" aria-label="Front view" title="Front view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12v12H4zM4 8l4-4h12l-4 4M16 8l4-4v12l-4 4"/><path d="M4 8h12v12H4z" fill="currentColor" fill-opacity=".35"/></svg></button><button type="button" data-cam="side" aria-label="Side view" title="Side view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12v12H4zM4 8l4-4h12l-4 4M16 8l4-4v12l-4 4"/><path d="M16 8l4-4v12l-4 4z" fill="currentColor" fill-opacity=".35"/></svg></button><button type="button" data-cam="top" aria-label="Top view" title="Top view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12v12H4zM4 8l4-4h12l-4 4M16 8l4-4v12l-4 4"/><path d="M4 8l4-4h12l-4 4z" fill="currentColor" fill-opacity=".35"/></svg></button></div>
     </div>
   </section>
@@ -228,8 +237,15 @@ window.addEventListener('message', e => {
   else if (m === 'busy') setBusy(true, 'Updating the model…');
   else if (m === 'idle') setBusy(false);
   else if (m === 'error') setBusy(false);
+  else if (m === 'objs') {
+    const seen = (window.__objSeen = window.__objSeen || new Set()); e.data.items.forEach(q => { if (q.ok) seen.add(q.k); });
+    const TRASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>';
+    $('objs').innerHTML = e.data.items.filter(q => seen.has(q.k)).map(q => `<button type="button" data-obj="${q.k}" title="${q.name}" aria-label="Add: ${q.name}"${q.ok ? '' : ' disabled'}><svg viewBox="0 0 24 24" aria-hidden="true">${q.icon}</svg></button>`).join('')
+      + (e.data.count ? `<button type="button" class="clr" data-obj="" title="Remove all" aria-label="Remove all objects">${TRASH}</button>` : '');
+  }
   else if (m === 'camstate') document.querySelectorAll('#cams [data-cam]').forEach(b => b.classList.toggle('on', b.dataset.cam === e.data.cam));
 });
+$('objs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled || !live) return; frame.contentWindow.postMessage(b.dataset.obj ? { k3d: 'obj', kind: b.dataset.obj } : { k3d: 'objclear' }, location.origin); });
 $('cams').addEventListener('click', e => { const b = e.target.closest('[data-cam]'); if (b && live) frame.contentWindow.postMessage({ k3d: 'cam', cam: b.dataset.cam }, location.origin); });
 // the 3D view could not start (no WebGL, offline): the photo stays in its place
 setTimeout(() => { if (!live) setBusy(false); }, 45000);
