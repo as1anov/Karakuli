@@ -235,7 +235,7 @@ setTimeout(() => { if (!live) setBusy(false); }, 45000);
 
 // ------------------------------------------------------------------ the choices
 $('pd-finish').innerHTML = FINISHES.map(([k, , short]) => `<button type="button" data-k="${k}">${short}</button>`).join('');
-$('pd-colours').innerHTML = RAL.map(([code, n, hex]) => `<button type="button" data-c="${code}" style="background:${hex}" aria-label="RAL ${code} ${n}"></button>`).join('');
+$('pd-colours').innerHTML = RAL.map(([code, n, hex]) => `<button type="button" data-c="${code}" style="background:${hex}" title="RAL ${code}" aria-label="RAL ${code} ${n}"></button>`).join('');
 $('pd-size').innerHTML = (p.key === 'hanger'
   ? `<label>Width<input readonly id="pd-w" aria-label="Width in mm (follows the hooks)"><em>mm</em></label>`
   : `<label>Width<input id="pd-w" inputmode="numeric" aria-label="Width in mm"><em>mm</em></label>`)
