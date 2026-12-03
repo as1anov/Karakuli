@@ -332,7 +332,7 @@ $('pd-order').onsubmit = e => {
 };
 </script>
 <script>
-/* Glass diamond loader: a rounded octahedron, ray-marched in WebGL, light and colour shimmering through it. CSS faces stay as a fallback. */
+/* Diamond loader: a slightly rounded octahedron, ray-marched in WebGL with soft light. CSS faces stay as a fallback. */
 (function () {
   const gem = document.getElementById('pill'); if (!gem) return;
   const cv = gem.querySelector('canvas');
@@ -345,7 +345,7 @@ mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 float oct(vec3 p,float s){p=abs(p);float m=p.x+p.y+p.z-s;vec3 q;
  if(3.*p.x<m)q=p.xyz;else if(3.*p.y<m)q=p.yzx;else if(3.*p.z<m)q=p.zxy;else return m*.57735027;
  float k=clamp(.5*(q.z-q.y+s),0.,s);return length(vec3(q.x,q.y-s+k,q.z-k));}
-float map(vec3 p){p.xz*=rot(T);return oct(p,.92)-.09;}
+float map(vec3 p){p.xz*=rot(T);return oct(p,.98)-.035;}
 vec3 nrm(vec3 p){vec2 e=vec2(.0015,0.);return normalize(vec3(map(p+e.xyy)-map(p-e.xyy),map(p+e.yxy)-map(p-e.yxy),map(p+e.yyx)-map(p-e.yyx)));}
 vec3 env(vec3 d){
  vec3 c=mix(vec3(.58,.60,.64),vec3(.95,.96,.97),smoothstep(-.9,.9,d.y));
@@ -361,20 +361,11 @@ void main(){
  float px=2.8/R.y;
  if(!hit){float a=1.-smoothstep(0.,px,md);if(a<=0.){gl_FragColor=vec4(0.);return;}}
  vec3 p=ro+rd*t,n=nrm(p);
- float fr=.04+.96*pow(1.-max(dot(-rd,n),0.),5.);
- vec3 rf=env(reflect(rd,n));
- vec3 ri=refract(rd,n,1./1.5),q=p-n*.004;float s=.02;
- for(int i=0;i<48;i++){float d=-map(q+ri*s);if(d<.001)break;s+=max(d,.006);}
- vec3 pe=q+ri*s,ne=-nrm(pe);
- vec3 col;
- vec3 o;
- o=refract(ri,ne,1.47);if(dot(o,o)<.01)o=reflect(ri,ne);col.r=env(o).r;
- o=refract(ri,ne,1.50);if(dot(o,o)<.01)o=reflect(ri,ne);col.g=env(o).g;
- o=refract(ri,ne,1.54);if(dot(o,o)<.01)o=reflect(ri,ne);col.b=env(o).b;
- col*=vec3(.94,.96,.99)*exp(-s*.10);
- col=mix(col,rf,fr);
- col+=1.5*pow(max(dot(reflect(rd,n),normalize(vec3(.7,.6,.5))),0.),90.);
- col=col/(1.+col*.18);
+ vec3 L=normalize(vec3(.6,.55,.6)),F=normalize(vec3(-.7,.1,.4));
+ float dif=max(dot(n,L),0.),fil=max(dot(n,F),0.),top=.5+.5*n.y;
+ vec3 base=vec3(.70,.71,.73);
+ vec3 col=base*(.30+.62*dif+.22*fil+.12*top);
+ col+=.18*pow(max(dot(reflect(rd,n),L),0.),24.);
  float a=hit?1.:1.-smoothstep(0.,px,md);
  gl_FragColor=vec4(col*a,a);}`;
   function sh(type, src) { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); return gl.getShaderParameter(o, gl.COMPILE_STATUS) ? o : null; }
