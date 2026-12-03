@@ -85,6 +85,11 @@ button { font: inherit; color: inherit; }
 .cams button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .cams button:hover { color: var(--ink, #111); }
 .cams button.on { color: var(--ink, #111); }
+.stage.darkroom .cams button, .stage.darkroom .objs button { color: rgba(255,255,255,.62); }
+.stage.darkroom .cams button:hover, .stage.darkroom .cams button.on, .stage.darkroom .objs button:hover { color: #fff; }
+.stage.darkroom .objs button:disabled:hover { color: rgba(255,255,255,.62); }
+.stage.darkroom .objs button.clr { color: rgba(255,255,255,.5); }
+.stage .cams button, .stage .objs button { transition: color .4s, transform .2s, opacity .2s; }
 .cams button.on svg { stroke-width: 2; }
 .objs { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; flex-wrap: nowrap; justify-content: center; gap: 4px; max-width: calc(100% - 16px); transition: opacity .3s; }
 .stage:not(.live) .objs, .objs:empty { opacity: 0; pointer-events: none; }
@@ -308,6 +313,7 @@ function sync(to3d) {
   document.querySelectorAll('#pd-finish button').forEach(b => { b.classList.toggle('on', b.dataset.k === cur.finish); b.setAttribute('aria-pressed', b.dataset.k === cur.finish); });
   document.querySelectorAll('#pd-colours button').forEach(b => { const on = !steel && b.dataset.c === cur.colour; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   $('pd-colours').classList.toggle('off', steel);
+  $('stage').classList.toggle('darkroom', steel);
   $('pd-w').value = p.key === 'hanger' ? hangerWidth(cur.hooks) : cur.w; $('pd-h').value = cur.h;
   if (p.extra) document.querySelectorAll('#pd-extra button').forEach(b => { const on = p.extra.multi ? cur.extras.has(b.dataset.v) : +b.dataset.v === cur.hooks; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   if (to3d) send();
