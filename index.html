@@ -11829,7 +11829,7 @@ function close3D() {
 window.addEventListener('resize', resize);
 document.addEventListener('fullscreenchange', () => { resize(); if (R) R.dirty = true; });
 window.open3D = open3D; window.close3D = close3D; window.openShopEditor = openShopEditor;
-window.__v3dEmbed = { S, MATS, get R() { return R; }, applyMaterial, rebuild, ensureSel };   // for the shop's product page (embed mode)
+window.__v3dEmbed = { S, MATS, get R() { return R; }, applyMaterial, rebuild, ensureSel, goCamera };   // for the shop's product page (embed mode)
 window.__v3d = { get R() { return R; }, holesMm, designPrimitives, rasterMask, maskGroups, crossRuns, refineLoop, refineGroups, creaseNormals, buildDXF, traceContours, traceLoops, groupLoops, simplifyClosed, loopArea, bendSpec, layoutPieces, computeChain, runsOfRow, S, BEND_ANGLES };
 
 // the 3D button lives on the canvas, only for the products
@@ -11957,7 +11957,13 @@ setInterval(() => {
         busy = false; post({ k3d: 'idle' });
         if (pending) { const p = pending; pending = null; apply(p); }
     }
-    window.addEventListener('message', e => { if (e.data && e.data.k3d === 'set') apply(e.data); });
+    window.addEventListener('message', e => {
+        if (!e.data) return;
+        if (e.data.k3d === 'set') apply(e.data);
+        else if (e.data.k3d === 'cam' && V().goCamera) { try { V().goCamera(e.data.cam); } catch (err) {} }   // the shop's camera buttons: 3/4, front, side, top
+    });
+    let lastCam = null;   // tell the shop page which view is on (it clears when the visitor turns the model by hand)
+    setInterval(() => { const c = (V().S && V().S.cam) || ''; if (c !== lastCam) { lastCam = c; post({ k3d: 'camstate', cam: c }); } }, 300);
 
     async function start() {
         if (q.has('src')) {
