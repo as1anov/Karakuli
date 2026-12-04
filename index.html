@@ -2457,7 +2457,14 @@ service cloud.firestore {
         // a deeper foot takes its length from the front face, so the tail, the bend lines and the profile follow the depth.
         const SHELF_DEPTH_DEF = 120, SHELF_DEPTH_MIN = 60, SHELF_DEPTH_MAX = 300, SHELF_WALL_FACE = 12, SHELF_RETURN_LIP = 15;
         function shelfDepth() { const d = shelfOpts && shelfOpts.depth; return Number.isFinite(d) ? Math.max(SHELF_DEPTH_MIN, Math.min(SHELF_DEPTH_MAX, Math.round(d))) : SHELF_DEPTH_DEF; }
-        function shelfDepthMax() { return Math.max(SHELF_DEPTH_MIN, Math.min(SHELF_DEPTH_MAX, Math.floor(paperHeightMm - SHELF_WALL_FACE - SHELF_RETURN_LIP - PRODUCTS.shelf.minFace))); }
+        // The sheet grows (or shrinks) at the bottom only: the pattern, the PATTERN END line and the first bend stay where they are. The sheet is centred on the canvas origin
+        // at the default depth, so a different depth moves its centre by half the change (sheetCy, in canvas px); every place that needs the sheet's top uses it.
+        function sheetCy() { return (activeProductKey === 'shelf' && isPaperVisible) ? (shelfDepth() - SHELF_DEPTH_DEF) / 2 * (LINE_WEIGHT / 12) : 0; }
+        function setShelfDepth(want) {
+            const cur = shelfDepth(), d = Math.max(SHELF_DEPTH_MIN, Math.min(SHELF_DEPTH_MAX, Math.round(want), cur + Math.floor(PAPER_MAX_MM - paperHeightMm)));
+            if (d === cur) return false;
+            paperHeightMm = +(paperHeightMm + d - cur).toFixed(2); shelfOpts.depth = d; invalidateGeometryCache(); return true;
+        }
         function shelfSlotY() { return SHELF_WALL_FACE + 30 + (shelfDepth() - SHELF_DEPTH_MIN) * 50 / 60; }   // towel pocket centre below the anchor: 92 mm at the default depth, always inside the foot
         Object.defineProperties(PRODUCTS.shelf, {
             tail: { get() { return SHELF_WALL_FACE + shelfDepth() + SHELF_RETURN_LIP; }, enumerable: true, configurable: true },
@@ -2490,7 +2497,7 @@ service cloud.firestore {
             const MM = LINE_WEIGHT / 12, w = paperWidthMm * MM, h = paperHeightMm * MM;
             return new Path2D(templateKind() === 'free' ? `M${-w / 2} ${-h / 2}H${w / 2}V${h / 2}H${-w / 2}Z` : productOutlineD());
         }
-        function plateShift() { return (typeof templateKind === 'function' && templateKind() !== 'product') ? plateInfo() : { sx: 0, sy: 0 }; }
+        function plateShift() { return (typeof templateKind === 'function' && templateKind() !== 'product') ? plateInfo() : { sx: 0, sy: sheetCy() }; }
         // The places a hole can take on the sheet (ideal, before it is moved onto the pattern), in mm from the sheet's top-left corner.
         // Rectangles: 'r,c' = row 0 / 1, column 0 / 1 / 2. Circle: 'c0'..'c7' = N, NE, E, SE, S, SW, W, NW.
         function plateSlotMm(k, w, h) {
@@ -2884,7 +2891,7 @@ service cloud.firestore {
         function shelfFeat(dx = 0, dy = 0) {
             if (templateKind() !== 'product' || activeProductKey !== 'shelf') return null;
             const MM = LINE_WEIGHT / 12, wPx = paperWidthMm * MM, hPx = paperHeightMm * MM, G = productGeom('shelf', paperWidthMm, paperHeightMm);
-            const L = -wPx / 2 + dx, R = wPx / 2 + dx, T = -hPx / 2 + dy, B = hPx / 2 + dy, cx0 = (L + R) / 2;
+            const cyS = sheetCy(), L = -wPx / 2 + dx, R = wPx / 2 + dx, T = -hPx / 2 + dy + cyS, B = hPx / 2 + dy + cyS, cx0 = (L + R) / 2;
             const notches = (shelfOpts.hooks.length ? shelfOpts.hooks.slice() : shelfDefaultHooks()).sort((p, q) => p - q).map(x => ({ cx: L + x * MM, hw: SHELF_NOTCH_W / 2 * MM, r: SHELF_NOTCH_R * MM, rm: SHELF_NOTCH_R * MM, d: SHELF_NOTCH_DEPTH * MM }));
             const tw = shelfTowel(), hh = SHELF_SLOT_H / 2 * MM;
             const slot = { cx: L + tw.cx * MM, cy: T + (G.anchor + shelfSlotY()) * MM, hh, hl: tw.len / 2 * MM, r: SHELF_CORNER * MM };
@@ -2902,7 +2909,7 @@ service cloud.firestore {
             const kind = templateKind();
             if (kind === 'free') return '';
             const MM = LINE_WEIGHT / 12, wPx = paperWidthMm * MM, hPx = paperHeightMm * MM;
-            const L = -wPx / 2 + dx, R = wPx / 2 + dx, T = -hPx / 2 + dy, B = hPx / 2 + dy;
+            const cyS = sheetCy(), L = -wPx / 2 + dx, R = wPx / 2 + dx, T = -hPx / 2 + dy + cyS, B = hPx / 2 + dy + cyS;
             const f = v => +v.toFixed(2);
             if (kind === 'circle') {
                 const rx = wPx / 2, ry = hPx / 2;
@@ -2944,7 +2951,7 @@ service cloud.firestore {
             push(); ctx.save();
             ctx.clip(productOutlinePath());
             noStroke(); if (currentTheme === 'dark' && !isExporting) fill('#E8E8E8'); else fill(0); rectMode(CORNER);
-            rect(-wPx / 2, -hPx / 2 + yMm * MM, wPx, hPx - yMm * MM);
+            rect(-wPx / 2, -hPx / 2 + sheetCy() + yMm * MM, wPx, hPx - yMm * MM);
             ctx.restore(); pop();
         }
 
@@ -2987,11 +2994,11 @@ service cloud.firestore {
             ctx.save();
             stroke(RED); strokeWeight(0.8 / zoom); noFill(); ctx.lineCap = 'butt';
             ctx.setLineDash([8 / zoom, 6 / zoom]);
-            marks.forEach(m => { const y = -hPx / 2 + m.y * MM; line(-wPx / 2, y, wPx / 2, y); });
+            marks.forEach(m => { const y = -hPx / 2 + sheetCy() + m.y * MM; line(-wPx / 2, y, wPx / 2, y); });
             ctx.restore();
             if (zoom < 0.2) { pop(); return; }   // below 20% zoom the labels are left out (every device)
             noStroke(); fill(RED); textAlign(RIGHT, CENTER); textSize(9 / zoom); textStyle(NORMAL);
-            marks.forEach(m => { const y = -hPx / 2 + m.y * MM; text(m.label, -wPx / 2 - 8 / zoom, y); });
+            marks.forEach(m => { const y = -hPx / 2 + sheetCy() + m.y * MM; text(m.label, -wPx / 2 - 8 / zoom, y); });
             pop();
         }
 
@@ -3091,21 +3098,23 @@ service cloud.firestore {
             if (shelfAnim || shelfHint || (shelfDrag && shelfDrag.bump && now - shelfDrag.bump < 540)) requestAnimationFrame(() => redraw());
         }
         // what lies under a pointer: 'hooks' / 'towel' (the + icons) or a drag kind { drag }
-        // The depth dimension: a vertical line left of the sheet between the two BEND LINE labels, with a round handle in the middle (drag up = deeper).
+        // The depth dimension: a vertical line left of the sheet between the two BEND LINE labels, with a round handle in the middle (drag down = deeper; the sheet grows at the bottom).
+        // Tapping the number types the depth in.
         function shelfDepthHandle() {
             if (isViewOnly || isFarOutOnMobile() || zoom < 0.2 || templateKind() !== 'product' || activeProductKey !== 'shelf') return null;
             const MM = LINE_WEIGHT / 12, wPx = paperWidthMm * MM, hPx = paperHeightMm * MM, G = productGeom('shelf', paperWidthMm, paperHeightMm), u = 1 / zoom;
-            const yU = -hPx / 2 + G.folds[1] * MM, yL = -hPx / 2 + G.folds[2] * MM;
+            const yU = -hPx / 2 + sheetCy() + G.folds[1] * MM, yL = -hPx / 2 + sheetCy() + G.folds[2] * MM;
             return { x: -wPx / 2 - 40 * u, y: (yU + yL) / 2, yU, yL, u };
         }
         function drawShelfDepth() {
             const H = shelfDepthHandle(); if (!H) return;
             const ctx = drawingContext, u = H.u, dark = currentTheme === 'dark', ink = dark ? '#9a9a9a' : '#4a4a4a', active = shelfDrag && shelfDrag.kind === 'depth';
             ctx.save();
-            ctx.strokeStyle = ink; ctx.lineWidth = 1.4 * u; ctx.lineCap = 'butt'; ctx.setLineDash([]);
+            ctx.strokeStyle = ink; ctx.lineWidth = 1.4 * u; ctx.lineCap = 'butt'; ctx.setLineDash([]); ctx.globalAlpha = 0.5;   // the line itself is half transparent
             const a = H.yU + 14 * u, b = H.yL - 14 * u;
             ctx.beginPath(); ctx.moveTo(H.x, a); ctx.lineTo(H.x, H.y - 15 * u); ctx.moveTo(H.x, H.y + 15 * u); ctx.lineTo(H.x, b);
             ctx.moveTo(H.x - 5 * u, a); ctx.lineTo(H.x + 5 * u, a); ctx.moveTo(H.x - 5 * u, b); ctx.lineTo(H.x + 5 * u, b); ctx.stroke();
+            ctx.globalAlpha = 1;
             ctx.beginPath(); ctx.arc(H.x, H.y, (active ? 15 : 13) * u, 0, Math.PI * 2); ctx.fillStyle = ink; ctx.fill();
             ctx.strokeStyle = dark ? '#111' : '#f2f2f2'; ctx.lineWidth = 2 * u; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
             ctx.beginPath(); ctx.moveTo(H.x, H.y - 6 * u); ctx.lineTo(H.x - 3.5 * u, H.y - 2.5 * u); ctx.moveTo(H.x, H.y - 6 * u); ctx.lineTo(H.x + 3.5 * u, H.y - 2.5 * u);
@@ -3114,18 +3123,28 @@ service cloud.firestore {
             ctx.fillText(`${shelfDepth()} mm`, H.x - 20 * u, H.y);
             ctx.restore();
         }
-        function shelfDepthMove(cy) {   // the handle sits in the middle of the foot, so the foot grows by twice the pointer's way up
+        async function shelfDepthPrompt() {
+            const v = await appDialog({ title: 'Shelf depth, mm', input: String(shelfDepth()), ok: 'Set' });
+            if (v == null) return;
+            const n = parseFloat(String(v).replace(',', '.')); if (!Number.isFinite(n)) return;
+            setShelfDepth(n); showActionHint(`Depth ${shelfDepth()} mm`, true); redraw(); try { scheduleProjectSave(); } catch (er) {}
+        }
+        function shelfDepthMove(cy) {   // the handle sits in the middle of the foot, so the foot grows by twice the pointer's way down
             const D = shelfDrag; if (!D || D.kind !== 'depth') return;
-            const MM = LINE_WEIGHT / 12, want = Math.round(D.d0 - 2 * (cy - D.y0) / zoom / MM);
-            const d = Math.max(SHELF_DEPTH_MIN, Math.min(shelfDepthMax(), want));
-            if (d !== shelfDepth()) { shelfOpts.depth = d; invalidateGeometryCache(); }
+            const MM = LINE_WEIGHT / 12; if (Math.abs(cy - D.y0) > 6) D.moved = true;
+            setShelfDepth(D.d0 + 2 * (cy - D.y0) / zoom / MM);
         }
         function shelfHintHit(cx, cy) {
             if (isViewOnly || isTimelapseUIOpen || isExporting || !isPaperVisible || templateKind() !== 'product' || activeProductKey !== 'shelf') return null;
             const F = shelfFeat(); if (!F) return null;
             const far = shelfFar();
             const wx = (cx - offsetX) / zoom, wy = (cy - offsetY) / zoom, u = 1 / zoom, pad = Math.max(0, 14 - 7 * zoom) * u;
-            const dh = shelfDepthHandle(); if (dh && Math.hypot(wx - dh.x, wy - dh.y) <= 22 * u) return { drag: 'depth' };
+            const dh = shelfDepthHandle();
+            if (dh) {
+                if (Math.hypot(wx - dh.x, wy - dh.y) <= 22 * u) return { drag: 'depth' };
+                const tw = (String(shelfDepth()).length * 8 + 34) * u;   // the number: a tap on it opens the field, a drag on it still changes the depth
+                if (wx >= dh.x - 20 * u - tw && wx <= dh.x - 14 * u && Math.abs(wy - dh.y) <= 14 * u) return { drag: 'depth', num: true };
+            }
             for (const h of (isFarOutOnMobile() ? [] : SHELF_HINTS)) {
                 const P = shelfHintPos(h.key), r = 16 * u, lw = (h.label.length * 7.5 + 40) * u;
                 if (wx >= P.x - r && wx <= P.x + r + lw && Math.abs(wy - P.y) <= r) return h.key;
@@ -3252,7 +3271,7 @@ service cloud.firestore {
             const plateSheet = templateKind() !== 'product';
             if (plateSheet && !isPaperVisible) return;   // the blank canvas has no sheet to put bolts on
             const MM = LINE_WEIGHT / 12;
-            const left = -wPx / 2, top = -hPx / 2;
+            const left = -wPx / 2, top = -hPx / 2 + sheetCy();
             // Everything sits on the drawing grid, so the cursor lands exactly on it.
             const snap = v => Math.round(v / STEP) * STEP;
             push();
@@ -4650,8 +4669,8 @@ service cloud.firestore {
         function bwCutY() {
             if (templateKind() !== 'product' || !PRODUCTS[activeProductKey]) return Infinity;
             const PK = PRODUCTS[activeProductKey], MM = LINE_WEIGHT / 12, G = productGeom(activeProductKey, paperWidthMm, paperHeightMm);
-            if (PK.hooks) return -paperHeightMm * MM / 2 + G.anchor * MM + LINE_WEIGHT / 2;                       // the hooks' long lines are left out
-            if (G.patternEnd != null) return -paperHeightMm * MM / 2 + G.patternEnd * MM;                          // shelf, holder: below the pattern end is the bent part of the sheet, not pattern
+            if (PK.hooks) return -paperHeightMm * MM / 2 + sheetCy() + G.anchor * MM + LINE_WEIGHT / 2;                       // the hooks' long lines are left out
+            if (G.patternEnd != null) return -paperHeightMm * MM / 2 + sheetCy() + G.patternEnd * MM;                          // shelf, holder: below the pattern end is the bent part of the sheet, not pattern
             return Infinity;
         }
         // ---------- layout: a field that fills the screen under the toolbar; a pattern too wide (or too tall) for it is cropped ----------
@@ -6599,7 +6618,7 @@ const PS = window.__playSvg;
                 e0.preventDefault(); e0.stopImmediatePropagation();
                 activePointers.set(e0.pointerId, e); mainPointerId = -1; isPointerDrawing = false; isPanning = false;
                 if (typeof k === 'object' && k.drag === 'depth') {
-                    shelfDrag = { kind: 'depth', id: e0.pointerId, y0: e.clientY, d0: shelfDepth() };
+                    shelfDrag = { kind: 'depth', id: e0.pointerId, y0: e.clientY, d0: shelfDepth(), num: !!k.num, moved: false };
                     canvasElem.setPointerCapture?.(e0.pointerId); redraw(); return;
                 }
                 if (typeof k === 'object') {
@@ -6618,7 +6637,8 @@ const PS = window.__playSvg;
             const shelfDragEnd = (e0) => {
                 if (shelfTap && e0.pointerId === shelfTap.id) { const t = shelfTap; shelfTap = null; activePointers.delete(e0.pointerId); if (e0.type === 'pointerup' && performance.now() - t.t < 700) toggleShelfOpt(t.key); return; }
                 if (!shelfDrag || e0.pointerId !== shelfDrag.id) return;
-                e0.stopImmediatePropagation(); activePointers.delete(e0.pointerId); shelfDrag = null; redraw(); try { scheduleProjectSave(); } catch (er) {}
+                e0.stopImmediatePropagation(); activePointers.delete(e0.pointerId); const dd = shelfDrag; shelfDrag = null; redraw(); try { scheduleProjectSave(); } catch (er) {}
+                if (dd.kind === 'depth' && dd.num && !dd.moved && e0.type === 'pointerup') shelfDepthPrompt();
             };
             window.addEventListener('pointerup', shelfDragEnd, true); window.addEventListener('pointercancel', shelfDragEnd, true);
             canvasElem.addEventListener('pointerdown', (e0) => {
@@ -6796,7 +6816,7 @@ const PS = window.__playSvg;
             const wPx = paperWidthMm * MM, hPx = paperHeightMm * MM;
             const snap = v => Math.round(v / STEP) * STEP;
             return currentHolesMm().map(([xMm, yMm]) => ({
-                x: snap(-wPx / 2 + xMm * MM), y: snap(-hPx / 2 + yMm * MM), r: (HOLE_DIAMETER_MM * MM) / 2
+                x: snap(-wPx / 2 + xMm * MM), y: snap(-hPx / 2 + sheetCy() + yMm * MM), r: (HOLE_DIAMETER_MM * MM) / 2
             }));
         }
 
@@ -7314,7 +7334,7 @@ const PS = window.__playSvg;
         function armZone(b) {
             const MM = LINE_WEIGHT / 12, hPx = paperHeightMm * MM;
             const G = productGeom(activeProductKey, paperWidthMm, paperHeightMm);
-            return { cx: (b.lo + b.hi) / 2, y0: (-hPx / 2 + G.anchor * MM) / STEP };
+            return { cx: (b.lo + b.hi) / 2, y0: (-hPx / 2 + sheetCy() + G.anchor * MM) / STEP };
         }
         // Only the hook itself repeats: what lies on the arm, from the anchor line down. The pattern of the plate above stays as drawn.
         function hookArmContent(b) {
@@ -7451,8 +7471,8 @@ const PS = window.__playSvg;
             // diamonds hang below the end of a line that goes down. Never symmetric.
             const rng = genRng(seed), P = 3, MM = LINE_WEIGHT / 12;
             const wPx = paperWidthMm * MM, hPx = paperHeightMm * MM, G = productGeom(activeProductKey, paperWidthMm, paperHeightMm);
-            const jEnd = Math.ceil((-hPx / 2 + G.patternEnd * MM) / STEP);                    // the row where the solid zone begins
-            const xL = Math.ceil((-wPx / 2 + 53) / STEP), xR = Math.floor((wPx / 2 - 53) / STEP), yT = Math.ceil((-hPx / 2 + 53) / STEP);
+            const jEnd = Math.ceil((-hPx / 2 + sheetCy() + G.patternEnd * MM) / STEP);                    // the row where the solid zone begins
+            const xL = Math.ceil((-wPx / 2 + 53) / STEP), xR = Math.floor((wPx / 2 - 53) / STEP), yT = Math.ceil((-hPx / 2 + sheetCy() + 53) / STEP);
             const K = Math.floor((xR - xL) / P), x0 = xL + Math.floor(((xR - xL) - K * P) / 2);
             const R = Math.floor((jEnd - yT) / P), y0 = jEnd - R * P;
             const holes = getBoltHolesPx().map(h => ({ x: h.x / STEP, y: h.y / STEP, r: h.r / STEP }));
@@ -8033,7 +8053,7 @@ const PS = window.__playSvg;
             const ann = (isProduct && !maskOnly) ? productExportAnnotations() : null;
             const pad = ann ? ann.pad : { l: 0, t: 0, r: 0, b: 0 };
             if (isPaperVisible) {
-                minX = -paperPxW / 2 - pad.l; minY = -paperPxH / 2 - pad.t; maxX = paperPxW / 2 + pad.r; maxY = paperPxH / 2 + pad.b;
+                minX = -paperPxW / 2 - pad.l; minY = -paperPxH / 2 + sheetCy() - pad.t; maxX = paperPxW / 2 + pad.r; maxY = paperPxH / 2 + sheetCy() + pad.b;
             } else {
                 const exportPadding = 24;
                 minX -= exportPadding; minY -= exportPadding; maxX += exportPadding; maxY += exportPadding;
@@ -8105,7 +8125,7 @@ const PS = window.__playSvg;
             const prev = { zoom, offsetX, offsetY, w: width, h: height, pd: pixelDensity() };
             isExporting = true;
             pixelDensity(1);
-            zoom = scale; offsetX = wPx * scale / 2; offsetY = hPx * scale / 2;
+            zoom = scale; offsetX = wPx * scale / 2; offsetY = (hPx / 2 - sheetCy()) * scale;
             resizeCanvas(Math.max(1, Math.round(wPx * scale)), Math.max(1, Math.round(hPx * scale)), true);
             redraw();
             const canvasElem = document.getElementById('defaultCanvas0');
@@ -8710,7 +8730,7 @@ const LINE_TOL = 0.2, ARC_TOL = 0.25;
 function holesMm() {
     if (templateKind() !== 'product') return plateHolesMm();
     const MM = LINE_WEIGHT / 12, { w, h } = modelInfo();
-    return getBoltHolesPx().map(q => [q.x / MM + w / 2, q.y / MM + h / 2]);
+    return getBoltHolesPx().map(q => [q.x / MM + w / 2, (q.y - sheetCy()) / MM + h / 2]);
 }
 
 // The exact circles and lines of the drawing itself (rings, bolt holes, stroke edges), in the same coordinates as the contour.
@@ -8932,7 +8952,7 @@ function designPrimitives(w, h, W, H, ppm) {
     }));
     // the outline of the product itself: straight edges, the solid zone's top edge, rounded corners, hook arms
     if (templateKind() === 'product') {
-        const P = PRODUCTS[activeProductKey], G = productGeom(activeProductKey, w, h), L = -pw / 2, R = pw / 2, T = -ph / 2, B = ph / 2;
+        const P = PRODUCTS[activeProductKey], G = productGeom(activeProductKey, w, h), L = -pw / 2, R = pw / 2, T = -ph / 2 + sh.sy, B = ph / 2 + sh.sy;
         line(L, T, L, B); line(R, T, R, B); line(L, T, R, T); if (!(shelfOpts.hooks.length && P.radius)) line(L, B, R, B);
         if (G.patternEnd != null) line(L, T + G.patternEnd * mm, R, T + G.patternEnd * mm);
         if (P.radius) { const r = P.radius * mm; [[R - r, B - r], [L + r, B - r]].forEach(([cx, cy]) => { const c = U(cx, cy); circles.push({ cx: c[0], cy: c[1], r: r * sx }); }); }
@@ -9071,11 +9091,11 @@ function paintMaskCanvas(ctx, w, h, W, H) {
     const G = plate ? { patternEnd: null } : productGeom(activeProductKey, w, h);
     if (G.patternEnd != null) {      // the solid zone below PATTERN END, following the outline
         ctx.save(); ctx.clip(new Path2D(productOutlineD()));
-        ctx.fillRect(-pw / 2, -ph / 2 + G.patternEnd * mm, pw, ph);
+        ctx.fillRect(-pw / 2, -ph / 2 + sh.sy + G.patternEnd * mm, pw, ph);
         ctx.restore();
     }
     ctx.save();
-    ctx.beginPath(); if (plate) ctx.rect(-1e6, -1e6, 2e6, 2e6); else ctx.rect(-pw / 2, -ph, pw, ph * 2); ctx.clip(); if (plate && isPaperVisible) ctx.clip(sheetPath());      // a product's pattern is cut only on the left and right
+    ctx.beginPath(); if (plate) ctx.rect(-1e6, -1e6, 2e6, 2e6); else ctx.rect(-pw / 2, -ph + sh.sy, pw, ph * 2); ctx.clip(); if (plate && isPaperVisible) ctx.clip(sheetPath());      // a product's pattern is cut only on the left and right
     if (!plate && PRODUCTS[activeProductKey].hooks) ctx.clip(new Path2D(productOutlineD()));   // rounded free ends of the hanger arms
     ctx.lineWidth = LINE_WEIGHT; ctx.lineCap = 'butt'; ctx.lineJoin = 'miter'; ctx.miterLimit = 2;
     ctx.beginPath();
