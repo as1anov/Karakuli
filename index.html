@@ -3047,7 +3047,9 @@ service cloud.firestore {
             const F = shelfFeat(); if (!F) return null;
             const u = 1 / zoom;
             if (key === 'hooks') return { x: F.R + 30 * u, y: F.B - SHELF_RETURN_LIP * F.MM, F };   // on the lower bend line, so the icon sits on the dashed line
-            return { x: F.R + 30 * u, y: F.slot.cy, F };
+            // on the middle of the pocket; on a foot too shallow for one, on the middle of the foot (between the two bend lines)
+            const mid = (SHELF_WALL_FACE + (SHELF_WALL_FACE + shelfDepth())) / 2 * F.MM + F.T + productGeom('shelf', paperWidthMm, paperHeightMm).anchor * F.MM;
+            return { x: F.R + 30 * u, y: shelfDepth() < SHELF_TOWEL_DEPTH_MIN ? mid : F.slot.cy, F };
         }
         function shelfNotchPath(n, B) {   // one hook notch: rounded inner corners
             const p = new Path2D(), hw = n.hw, r = n.r, d = n.d;
