@@ -9834,9 +9834,35 @@ const FLOWER_SETS = [
     { k: 'tulip', c: [['#e0405a', '#f28b30'], ['#f5d24b', '#e8553f'], ['#8e5bd0', '#e48fb8']] },
     { k: 'wheat', c: [['#d8b765', '#b9954a'], ['#c9a24a', '#e2c98a'], ['#b98d4a', '#d8b765']] }
 ];
+// One tulip petal as a smooth curved sheet. u runs up the petal (0 = stem, 1 = tip), v across it. The cup radius r(u) is narrow at the
+// stem, widest a little below the middle and closes towards the top; the petal narrows to a rounded tip that curls slightly outwards.
+function tulipPetalGeo(H, R0, inset, rnd) {
+    const NU = 28, NV = 18, pos = [], uv = [], idx = [], jit = 0.9 + rnd() * 0.2;
+    const r = u => R0 * jit * (0.25 + 0.75 * Math.sin(Math.PI / 2 * Math.min(1, u / 0.45)) - 0.18 * Math.pow(Math.max(0, u - 0.45) / 0.55, 1.5) + 0.1 * Math.pow(Math.max(0, u - 0.82) / 0.18, 2));   // narrow at the stem, widest at 45 %, closing in, the tip turned out
+    const half = u => (Math.PI / 3) * 1.18 * Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, u - 0.62) / 0.38, 2))) * (0.75 + 0.25 * Math.min(1, u / 0.25));
+    for (let i = 0; i <= NU; i++) {
+        const u = i / NU;
+        for (let j = 0; j <= NV; j++) {
+            const v = j / NV * 2 - 1, ph = v * half(u), rr = r(u) * (1 - inset) * (1 - 0.06 * v * v);   // the edges sit a little inside the middle: a cupped petal
+            pos.push(Math.sin(ph) * rr, u * H, Math.cos(ph) * rr); uv.push(j / NV, u);
+        }
+    }
+    for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) { const a = i * (NV + 1) + j, b = a + NV + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+    return geo;
+}
+// A long pointed leaf, gently cupped along its middle and bending away from the stalk
+function leafGeo(L, W) {
+    const NU = 24, NV = 8, pos = [], idx = [];
+    for (let i = 0; i <= NU; i++) { const u = i / NU, w = W * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.75)), 0.9);
+        for (let j = 0; j <= NV; j++) { const v = j / NV * 2 - 1; pos.push(v * w, u * L, 0.18 * W * v * v + 0.22 * L * u * u); } }
+    for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) { const a = i * (NV + 1) + j, b = a + NV + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); return geo;
+}
 function flowerHead(kind, cols, sc, rnd) {
     const g = new T.Group(), M = (geo, mat, x, y, z, sx, sy, sz) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = m.receiveShadow = true; return m; };
-    const sph = new T.SphereGeometry(1, 10, 7);
+    const sph = new T.SphereGeometry(1, 24, 16);
     if (kind === 'daisy') {
         const pet = objMaterial(cols[0], { roughness: 0.75 }), cen = objMaterial(cols[1], { roughness: 0.9 });
         g.add(M(new T.SphereGeometry(1, 14, 10), cen, 0, 2.5 * sc, 0, 6 * sc, 3.4 * sc, 6 * sc));
@@ -9848,13 +9874,16 @@ function flowerHead(kind, cols, sc, rnd) {
         return { g, len: 6 * sc, rad: 22 * sc };
     }
     if (kind === 'tulip') {
-        const pet = objMaterial(cols[0], { roughness: 0.6 }), pet2 = objMaterial(cols[1], { roughness: 0.6 });
+        // a real tulip cup: six curved petals (three outer, three inner) that start narrow at the stem, bulge out and close softly at the top,
+        // each tip rounded and turned a little outwards; a small green base where the cup sits on the stem
+        const pet = objMaterial(cols[0], { roughness: 0.55, side: T.DoubleSide }), pet2 = objMaterial(cols[1], { roughness: 0.55, side: T.DoubleSide });
+        const Ht = 30 * sc;
         for (let layer = 0; layer < 2; layer++) for (let i = 0; i < 3; i++) {
-            const pv = new T.Group(); pv.rotation.y = (i + layer * 0.5) / 3 * Math.PI * 2 + 0.3; g.add(pv);
-            const pm = M(sph, layer ? pet2 : pet, 0, (17 - layer * 1.5) * sc, (7.4 - layer * 1.6) * sc, 7.2 * sc, 18 * sc, 4.4 * sc);
-            pm.rotation.x = -0.2 - layer * 0.06; pv.add(pm);
+            const m = new T.Mesh(tulipPetalGeo(Ht * (layer ? 0.96 : 1), (layer ? 7.2 : 8.2) * sc, layer ? 0.035 : 0, rnd), layer ? pet2 : pet);
+            m.rotation.y = (i + layer * 0.5) / 3 * Math.PI * 2 + 0.3; m.castShadow = m.receiveShadow = true; g.add(m);
         }
-        return { g, len: 35 * sc, rad: 14 * sc };
+        const base = new T.Mesh(new T.SphereGeometry(1, 24, 16), objMaterial('#3f6b3a', { roughness: 0.7 })); base.scale.set(2.6 * sc, 3 * sc, 2.6 * sc); base.position.y = 0.6 * sc; g.add(base);
+        return { g, len: Ht + 2, rad: 11 * sc };
     }
     const gm = objMaterial(cols[0], { roughness: 0.85 }), gm2 = objMaterial(cols[1], { roughness: 0.85 });   // wheat / dried grass ear
     for (let k = 0; k < 11; k++) for (let sd = -1; sd <= 1; sd += 2) {
@@ -9914,7 +9943,7 @@ function makeObject0(kind, seed, depthAvail, ctx) {
         const inn = [[0, yb], ...ip].map(p => new T.Vector2(p[0], p[1]));
         add(new T.LatheGeometry(inn, 40), objMaterial('#2a1f1a', { roughness: 0.8, side: T.DoubleSide }), 0, 0, 0);
         // a bouquet of 7 stems on curved stalks, with leaves; vase and flowers together never rise above 370 mm
-        const fs = FLOWER_SETS[n % 3], cols = fs.c[(n / 3 | 0) % fs.c.length], MAXH = 370, y0 = H - 24, sm3 = objMaterial('#3f6b3a', { roughness: 0.7 });
+        const fs = FLOWER_SETS[n % 3], cols = fs.c[(n / 3 | 0) % fs.c.length], MAXH = 370, y0 = H - 24, sm3 = objMaterial('#3f6b3a', { roughness: 0.7 }), sm3Leaf = objMaterial('#4a7a42', { roughness: 0.6, side: T.DoubleSide });
         let rr = 777 + n * 977; const rnd = () => (rr = (rr * 16807) % 2147483647) / 2147483647;
         let reach = rmax;
         // stems stand in the neck of the vase (inside its opening, spread on a ring) and only fan out above the rim; the bouquet is also kept in front of the patterned plate
@@ -9933,12 +9962,12 @@ function makeObject0(kind, seed, depthAvail, ctx) {
             const p0 = new T.Vector3(bx, H - 24, bz), p1 = new T.Vector3(bx, H + 5, bz);
             const mid = new T.Vector3(bx + (tip.x - bx) * 0.5, H + (tip.y - H) * 0.5, bz + (tip.z - bz) * 0.5);
             const curve = new T.CatmullRomCurve3([p0, p1, mid, tip]);
-            add(new T.TubeGeometry(curve, 24, fs.k === 'wheat' ? 0.9 : 1.3, 6), sm3, 0, 0, 0);
+            add(new T.TubeGeometry(curve, 64, fs.k === 'wheat' ? 0.9 : 1.3, 12), sm3, 0, 0, 0);
             const hg = hd.g; hg.position.copy(tip); hg.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), curve.getTangent(1)); g.add(hg);
             if (fs.k !== 'wheat') for (let q = 0; q < 2; q++) {                                      // leaves on the stalk, above the rim
                 const u = 0.55 + q * 0.18 + rnd() * 0.06, pt = curve.getPoint(u), lg = new T.Group(); lg.position.copy(pt);
                 lg.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), curve.getTangent(u)); g.add(lg);
-                const sd = q ? 1 : -1, lf = new T.Mesh(new T.SphereGeometry(1, 10, 6), sm3); lf.scale.set(4.5, 16, 0.8); lf.position.set(6 * sd, 13, 0); lf.rotation.z = -0.5 * sd; lf.castShadow = true; lg.add(lf);
+                const sd = q ? 1 : -1, lf = new T.Mesh(leafGeo(fs.k === 'tulip' ? 46 : 32, fs.k === 'tulip' ? 5.5 : 4.5), sm3Leaf); lf.position.set(1 * sd, 0, 0); lf.rotation.z = -0.42 * sd; lf.rotation.y = sd * 0.4; lf.castShadow = true; lg.add(lf);
             }
             reach = Math.max(reach, Math.hypot(tip.x, tip.z) + hd.rad);
         }
