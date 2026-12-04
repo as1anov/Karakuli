@@ -2456,16 +2456,19 @@ service cloud.firestore {
         // Shelf depth (the horizontal foot between the two bend lines), set on the canvas: 120 mm by default, 60..300 mm. The sheet keeps its size:
         // a deeper foot takes its length from the front face, so the tail, the bend lines and the profile follow the depth.
         const SHELF_DEPTH_DEF = 120, SHELF_DEPTH_MIN = 60, SHELF_DEPTH_MAX = 300, SHELF_WALL_FACE = 12, SHELF_RETURN_LIP = 15;
-        function shelfDepth() { const d = shelfOpts && shelfOpts.depth; return Number.isFinite(d) ? Math.max(SHELF_DEPTH_MIN, Math.min(SHELF_DEPTH_MAX, Math.round(d))) : SHELF_DEPTH_DEF; }
+        // Towel pocket: at least 400 x 80 mm, always at the bottom of the foot, 10 mm from the lower bend line; so it needs a foot of at least 100 mm
+        const SHELF_SLOT_H = 80, SHELF_SLOT_GAP = 10, SHELF_TOWEL_DEPTH_MIN = SHELF_SLOT_H + 2 * SHELF_SLOT_GAP;
+        function shelfDepthMin() { return (shelfOpts && shelfOpts.towel) ? SHELF_TOWEL_DEPTH_MIN : SHELF_DEPTH_MIN; }   // with the towel pocket on, the foot never gets shallower than the pocket needs
+        function shelfDepth() { const d = shelfOpts && shelfOpts.depth; return Number.isFinite(d) ? Math.max(shelfDepthMin(), Math.min(SHELF_DEPTH_MAX, Math.round(d))) : Math.max(shelfDepthMin(), SHELF_DEPTH_DEF); }
         // The sheet grows (or shrinks) at the bottom only: the pattern, the PATTERN END line and the first bend stay where they are. The sheet is centred on the canvas origin
         // at the default depth, so a different depth moves its centre by half the change (sheetCy, in canvas px); every place that needs the sheet's top uses it.
         function sheetCy() { return (activeProductKey === 'shelf' && isPaperVisible) ? (shelfDepth() - SHELF_DEPTH_DEF) / 2 * (LINE_WEIGHT / 12) : 0; }
         function setShelfDepth(want) {
-            const cur = shelfDepth(), d = Math.max(SHELF_DEPTH_MIN, Math.min(SHELF_DEPTH_MAX, Math.round(want), cur + Math.floor(PAPER_MAX_MM - paperHeightMm)));
+            const cur = shelfDepth(), d = Math.max(shelfDepthMin(), Math.min(SHELF_DEPTH_MAX, Math.round(want), cur + Math.floor(PAPER_MAX_MM - paperHeightMm)));
             if (d === cur) return false;
             paperHeightMm = +(paperHeightMm + d - cur).toFixed(2); shelfOpts.depth = d; invalidateGeometryCache(); return true;
         }
-        function shelfSlotY() { return SHELF_WALL_FACE + 30 + (shelfDepth() - SHELF_DEPTH_MIN) * 50 / 60; }   // towel pocket centre below the anchor: 92 mm at the default depth, always inside the foot
+        function shelfSlotY() { return SHELF_WALL_FACE + shelfDepth() - SHELF_SLOT_GAP - SHELF_SLOT_H / 2; }   // towel pocket centre below the anchor: its lower edge is always SHELF_SLOT_GAP above the lower bend line
         Object.defineProperties(PRODUCTS.shelf, {
             tail: { get() { return SHELF_WALL_FACE + shelfDepth() + SHELF_RETURN_LIP; }, enumerable: true, configurable: true },
             folds: { get() { return [0, SHELF_WALL_FACE, SHELF_WALL_FACE + shelfDepth()]; }, enumerable: true, configurable: true },
@@ -2862,7 +2865,7 @@ service cloud.firestore {
         // the bend line, so the 13 mm fingers between the slots bend out on their own and become the hooks. The closed end of a slot
         // and the free end of a finger are full half-circles (R 6.5); the outer slots stay 25 mm from the side edges.
         const SHELF_NOTCH_DEPTH = 25, SHELF_NOTCH_W = 13, SHELF_NOTCH_R = 6.5, SHELF_HOOK_EDGE = 25,
-             SHELF_SLOT_H = 50, SHELF_HOOK_MAX = 6, SHELF_HOOK_MARGIN = 40, SHELF_HOOK_PITCH = 26, SHELF_TOWEL_MAX = 400, SHELF_TOWEL_MIN = 120, SHELF_SLOT_Y = 92, SHELF_CORNER = 7.5;
+             SHELF_HOOK_MAX = 6, SHELF_HOOK_MARGIN = 40, SHELF_HOOK_PITCH = 26, SHELF_TOWEL_MAX = 600, SHELF_TOWEL_MIN = 400, SHELF_CORNER = 7.5;
         // phone, zoomed out (the background dots are not drawn yet): no leaders, arrows or labels, they would pile on each other
         function shelfFar() { return ((window.matchMedia && matchMedia('(pointer: coarse)').matches) || window.innerWidth < 768) && zoom < 0.395; }
         // slot centres (mm from the left edge) of a full row whose middle is at c, kept SHELF_HOOK_EDGE from both side edges
@@ -2874,13 +2877,24 @@ service cloud.firestore {
         function shelfDefaultHooks() { return shelfHooksAt(Infinity); }   // at the right end: the last slot 25 mm from the right edge
         // With the key hooks on, the towel pocket may not share their stretch of the shelf: it keeps to the part of the sheet left or right of the
         // hook row (SHELF_HOOK_MARGIN clear of the outer slots), on the side its centre is on; when that side is too short for it, the other side.
+        // The grey (switched-off) hooks count too: the pocket never touches them, so a row that is off is taken at its default place.
+        function shelfTowelSides(h) {
+            const W = paperWidthMm, M = SHELF_HOOK_MARGIN;
+            if (!h || !h.length) h = shelfDefaultHooks();
+            const a = Math.min(...h) - SHELF_NOTCH_W / 2 - M, b = Math.max(...h) + SHELF_NOTCH_W / 2 + M;
+            return { left: { lo: M, hi: a }, right: { lo: b, hi: W - M }, mid: (a + b) / 2 };
+        }
         function shelfTowelZone(cxWant) {
-            const W = paperWidthMm, M = SHELF_HOOK_MARGIN, h = shelfOpts.hooks;
-            if (!h.length) return { lo: M, hi: Math.max(W - M, Math.max(...shelfDefaultHooks()) + SHELF_NOTCH_W / 2) };   // nothing on yet: the pocket's right edge may line up with the (grey) hooks' right edge
-            const a = Math.min(...h) - SHELF_NOTCH_W / 2 - M, b = Math.max(...h) + SHELF_NOTCH_W / 2 + M, mid = (a + b) / 2;
-            const left = { lo: M, hi: a }, right = { lo: b, hi: W - M }, room = z => z.hi - z.lo;
-            const pref = cxWant < mid ? left : right, other = pref === left ? right : left;
+            const S = shelfTowelSides(shelfOpts.hooks), left = S.left, right = S.right, room = z => z.hi - z.lo;
+            const pref = cxWant < S.mid ? left : right, other = pref === left ? right : left;
             return room(pref) >= SHELF_TOWEL_MIN ? pref : room(other) >= SHELF_TOWEL_MIN ? other : (room(pref) >= room(other) ? pref : other);
+        }
+        // Can a towel pocket be added? null = yes, else why not. A row of hooks that is on may be slid aside to make room (the caller does it).
+        function shelfTowelBlock() {
+            if (shelfDepth() < SHELF_TOWEL_DEPTH_MIN) return 'Towel pocket needs a shelf depth of at least ' + SHELF_TOWEL_DEPTH_MIN / 10 + ' cm';
+            const fits = h => { const S = shelfTowelSides(h); return Math.max(S.left.hi - S.left.lo, S.right.hi - S.right.lo) >= SHELF_TOWEL_MIN; };
+            if (fits(shelfOpts.hooks) || fits(null)) return null;
+            return 'Shelf is too narrow for a ' + SHELF_TOWEL_MIN / 10 + ' cm pocket beside the key hooks';
         }
         function shelfTowel() {   // pocket centre / length in mm (defaults: centred, 40 cm)
             const want = shelfOpts.tx == null ? paperWidthMm : shelfOpts.tx, Z = shelfTowelZone(want);
@@ -3058,7 +3072,8 @@ service cloud.firestore {
                 const a = shelfAnim && shelfAnim.key === h.key ? Math.min(1, (now - shelfAnim.t0) / 700) : 1;
                 const path = shelfFeatPath(h.key, F);
                 ctx.save();
-                if (!on) { ctx.fillStyle = '#2b2b2b'; ctx.fill(path); }   // off: the shape in dark grey; on: the real cut keeps the sheet's own edge
+                const blocked = h.key === 'towel' && !on && !!shelfTowelBlock();   // no pocket possible (foot too shallow, sheet too narrow): no grey shape, a dimmed +
+                if (!on && !blocked) { ctx.fillStyle = '#2b2b2b'; ctx.fill(path); }   // off: the shape in dark grey; on: the real cut keeps the sheet's own edge
                 ctx.restore();
                 // no standing arrows: a small arrow shows up for a moment after activation (a hint that the part can be slid), or when the stop is hit
                 if (on && !far) {
@@ -3076,7 +3091,7 @@ service cloud.firestore {
                 if (isFarOutOnMobile()) return;   // the + icons come and go together with the pattern-end / bend-line marks
                 const mine = shelfAnim && shelfAnim.key === h.key, ease = a < 1 ? 1 - Math.pow(1 - a, 3) : 1;
                 const base = on ? Math.PI / 4 : 0, ang = mine ? (on ? ease : 1 - ease) * Math.PI / 4 : base;
-                ctx.save(); ctx.translate(P.x, P.y);
+                ctx.save(); if (blocked) ctx.globalAlpha = 0.4; ctx.translate(P.x, P.y);
                 const pop = a < 1 ? 1 + 0.25 * Math.sin(a * Math.PI) : 1;
                 ctx.scale(pop, pop);
                 ctx.beginPath(); ctx.arc(0, 0, 12 * u, 0, Math.PI * 2);
@@ -3089,7 +3104,7 @@ service cloud.firestore {
                     ctx.save(); ctx.strokeStyle = ink; ctx.globalAlpha = 1 - a; ctx.lineWidth = 2 * u;
                     ctx.beginPath(); ctx.arc(P.x, P.y, (12 + 26 * a) * u, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
                 }
-                if (!far && zoom >= 0.2) { ctx.fillStyle = ink; ctx.font = `600 ${12 * u}px system-ui, sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(h.label, P.x + 19 * u, P.y); }
+                if (!far && zoom >= 0.2) { ctx.save(); if (blocked) ctx.globalAlpha = 0.4; ctx.fillStyle = ink; ctx.font = `600 ${12 * u}px system-ui, sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(h.label, P.x + 19 * u, P.y); ctx.restore(); }
             });
             ctx.restore();
             if (shelfAnim && now - shelfAnim.t0 >= 700) shelfAnim = null;
@@ -3124,12 +3139,14 @@ service cloud.firestore {
             const v = await appDialog({ title: 'Shelf depth, mm', input: String(shelfDepth()), ok: 'Set' });
             if (v == null) return;
             const n = parseFloat(String(v).replace(',', '.')); if (!Number.isFinite(n)) return;
-            setShelfDepth(n); showActionHint(`Depth ${shelfDepth()} mm`, true); redraw(); try { scheduleProjectSave(); } catch (er) {}
+            setShelfDepth(n); showActionHint(shelfOpts.towel && n < SHELF_TOWEL_DEPTH_MIN ? `Depth ${shelfDepth()} mm: the towel pocket needs at least ${SHELF_TOWEL_DEPTH_MIN / 10} cm` : `Depth ${shelfDepth()} mm`, true); redraw(); try { scheduleProjectSave(); } catch (er) {}
         }
         function shelfDepthMove(cy) {   // the number sits in the middle of the foot, so the foot grows by twice the pointer's way down
             const D = shelfDrag; if (!D || D.kind !== 'depth') return;
             const MM = LINE_WEIGHT / 12; if (Math.abs(cy - D.y0) > 6) D.moved = true;
-            setShelfDepth(D.d0 + 2 * (cy - D.y0) / zoom / MM);
+            const want = D.d0 + 2 * (cy - D.y0) / zoom / MM;
+            if (shelfOpts.towel && want < SHELF_TOWEL_DEPTH_MIN) { if (!D.hintT || performance.now() - D.hintT > 1500) { D.hintT = performance.now(); showActionHint('Towel pocket needs a depth of at least ' + SHELF_TOWEL_DEPTH_MIN / 10 + ' cm'); } }
+            setShelfDepth(want);
         }
         function shelfHintHit(cx, cy) {
             if (isViewOnly || isTimelapseUIOpen || isExporting || !isPaperVisible || templateKind() !== 'product' || activeProductKey !== 'shelf') return null;
@@ -3159,7 +3176,17 @@ service cloud.firestore {
         function toggleShelfOpt(key) {
             if (key === 'hooks') {
                 shelfOpts.hooks = shelfOpts.hooks.length ? [] : shelfDefaultHooks();
-            } else { if (!shelfOpts.towel) shelfOpts.tx = shelfTowel().cx; else shelfOpts.tx = null; shelfOpts.towel = !shelfOpts.towel; }
+            } else {
+                if (!shelfOpts.towel) {
+                    const why = shelfTowelBlock();
+                    if (why) { showActionHint(why); return; }
+                    const S = shelfTowelSides(shelfOpts.hooks);
+                    if (shelfOpts.hooks.length && Math.max(S.left.hi - S.left.lo, S.right.hi - S.right.lo) < SHELF_TOWEL_MIN) shelfOpts.hooks = shelfDefaultHooks();   // no room beside the row where it stands: it slides to its end
+                    shelfOpts.tx = shelfTowel().cx;
+                } else shelfOpts.tx = null;
+                shelfOpts.towel = !shelfOpts.towel;
+            }
+            if (key === 'hooks' && shelfOpts.towel && !shelfOpts.hooks.length) { const T = shelfTowel(); shelfOpts.tx = T.cx; shelfOpts.tl = T.len; }   // the hooks went grey, back to their own place: the pocket stays clear of it
             if (shelfOpts.towel && shelfOpts.hooks.length) { const T = shelfTowel(); shelfOpts.tl = T.len; shelfOpts.tx = T.Z.hi <= Math.min(...shelfOpts.hooks) ? T.Z.lo + T.len / 2 : T.cx; }   // both on: the pocket moves off the hooks' stretch, to the far end of its side (as far from the hooks as it goes)
             shelfAnim = { key, t0: performance.now() };
             const nowOn = key === 'hooks' ? shelfOpts.hooks.length > 0 : shelfOpts.towel;
@@ -3191,8 +3218,8 @@ service cloud.firestore {
                 if (D.kind === 'towelM') {
                     // the pocket may go to either side of the hook row: it follows the pointer within a side and, past the middle of the row, jumps to
                     // the other one; where that side is shorter than the pocket, the pocket shortens to fit (down to its minimum) and gets its length back on return
-                    const want = mm - D.grab, len0 = D.len0 || (D.len0 = Math.max(T.len, Math.min(SHELF_TOWEL_MAX, shelfOpts.tl || T.len))), h = shelfOpts.hooks;
-                    const zones = h.length ? [{ lo: M, hi: Math.min(...h) - SHELF_NOTCH_W / 2 - M }, { lo: Math.max(...h) + SHELF_NOTCH_W / 2 + M, hi: W - M }] : [{ lo: M, hi: W - M }];
+                    const want = mm - D.grab, len0 = D.len0 || (D.len0 = Math.max(T.len, Math.min(SHELF_TOWEL_MAX, shelfOpts.tl || T.len))), h = shelfOpts.hooks.length ? shelfOpts.hooks : shelfDefaultHooks();   // the grey row counts as well
+                    const zones = [{ lo: M, hi: Math.min(...h) - SHELF_NOTCH_W / 2 - M }, { lo: Math.max(...h) + SHELF_NOTCH_W / 2 + M, hi: W - M }];
                     let best = null;
                     for (const z of zones) {
                         const len = Math.min(len0, z.hi - z.lo); if (len < SHELF_TOWEL_MIN) continue;
@@ -3480,6 +3507,7 @@ service cloud.firestore {
             isPaperVisible = true;
             if (!isResizingOnly || activeProductKey !== selectedPresetKey) { shelfOpts = { hooks: [], towel: false }; holeOff.clear(); plateHoleOn.clear(); plateBolts = true; }
             activeProductKey = selectedPresetKey;
+            if (activeProductKey === 'shelf' && shelfOpts.towel && shelfTowelBlock()) shelfOpts.towel = false;   // a sheet too narrow for the pocket loses it
             closeNewCanvasModal();
             if (!isResizingOnly) {
                 if (shouldCreateProject) { activeProjectId = null; projectShare = { edit: null, view: null }; currentProjectTitle = 'Karakuli #0000'; updateCurrentProjectUI(); }
@@ -12001,7 +12029,7 @@ setInterval(() => {
         if (m.t && +m.t !== V().S.t) { V().S.t = +m.t; geo = true; }
         if (activeProductKey === 'shelf') {
             if ('hooks' in m && !!shelfOpts.hooks.length !== !!m.hooks) { shelfOpts.hooks = m.hooks ? shelfDefaultHooks() : []; geo = true; }
-            if ('towel' in m && shelfOpts.towel !== !!m.towel) { shelfOpts.towel = !!m.towel; shelfOpts.tx = m.towel ? shelfTowel().cx : null; shelfOpts.tl = null; geo = true; }
+            if ('towel' in m && shelfOpts.towel !== !!m.towel && (!m.towel || !shelfTowelBlock())) { shelfOpts.towel = !!m.towel; shelfOpts.tx = m.towel ? shelfTowel().cx : null; shelfOpts.tl = null; geo = true; }
             if (shelfOpts.towel && shelfOpts.hooks.length) { const T = shelfTowel(); shelfOpts.tx = T.cx; shelfOpts.tl = T.len; }
         }
         V().ensureSel();
