@@ -2475,7 +2475,7 @@ service cloud.firestore {
         };
         // Shelf depth (the horizontal foot between the two bend lines), set on the canvas: 120 mm by default, 60..300 mm. The sheet keeps its size:
         // a deeper foot takes its length from the front face, so the tail, the bend lines and the profile follow the depth.
-        const SHELF_DEPTH_DEF = 120, SHELF_DEPTH_MIN = 60, SHELF_DEPTH_MAX = 180, SHELF_WALL_FACE = 12, SHELF_RETURN_LIP = 15;
+        const SHELF_BOOK_DEPTH_MIN = 120, SHELF_DEPTH_DEF = 120, SHELF_DEPTH_MIN = 60, SHELF_DEPTH_MAX = 180, SHELF_WALL_FACE = 12, SHELF_RETURN_LIP = 15;
         // Towel pocket: at least 400 x 80 mm, always at the bottom of the foot, 10 mm from the lower bend line; so it needs a foot of at least 100 mm
         const SHELF_SLOT_H = 80, SHELF_SLOT_GAP = 10, SHELF_TOWEL_DEPTH_MIN = SHELF_SLOT_H + 2 * SHELF_SLOT_GAP;
         function shelfDepthMin() { return (shelfOpts && shelfOpts.towel) ? SHELF_TOWEL_DEPTH_MIN : SHELF_DEPTH_MIN; }   // with the towel pocket on, the foot never gets shallower than the pocket needs
@@ -9818,7 +9818,7 @@ function smoothCurve(ctrl, per) {
     const P = [ctrl[0], ...ctrl, ctrl[ctrl.length - 1]], out = [];
     for (let i = 1; i < P.length - 2; i++) for (let k = 0; k < per; k++) {
         const u = k / per, u2 = u * u, u3 = u2 * u, f = (a, b, c, d) => 0.5 * ((2 * b) + (-a + c) * u + (2 * a - 5 * b + 4 * c - d) * u2 + (-a + 3 * b - 3 * c + d) * u3);
-        out.push([Math.max(0, f(P[i - 1][0], P[i][0], P[i + 1][0], P[i + 2][0])), f(P[i - 1][1], P[i][1], P[i + 1][1], P[i + 2][1])]);
+        out.push([Math.max(0, f(P[i - 1][0], P[i][0], P[i + 1][0], P[i + 2][0])), Math.max(0, f(P[i - 1][1], P[i][1], P[i + 1][1], P[i + 2][1]))]);   // never below the base: the curve overshot by up to 2.3 mm, through the 2 mm sheet
     }
     out.push(ctrl[ctrl.length - 1]); return out;
 }
@@ -9896,7 +9896,12 @@ function flowerHead(kind, cols, sc, rnd) {
 
 // one object, base centred on the origin: { g, w (x extent), d (z extent) }
 function makeObject(kind, seed, depthAvail, ctx) {
-    const o = makeObject0(kind, seed, depthAvail, ctx); o.g.userData.seed = seed; o.g.userData.kind = kind; return o;   // the seed tells which object is which when one is added
+    const o = makeObject0(kind, seed, depthAvail, ctx);
+    if (!o.at && !['towel', 'umbrella', 'keys', 'jacket'].includes(kind)) {   // a thing that stands: nothing of it may go below the surface it stands on
+        o.g.updateMatrixWorld(true); const lo = new T.Box3().setFromObject(o.g).min.y;
+        if (lo < 0) o.g.children.forEach(c => { c.position.y -= lo; });
+    }
+    o.g.userData.seed = seed; o.g.userData.kind = kind; return o;   // the seed tells which object is which when one is added
 }
 function makeObject0(kind, seed, depthAvail, ctx) {
     const g = new T.Group();
@@ -10083,6 +10088,7 @@ function syncShelfTowel(on) {
 function placeObjects() {
     // on the shelf the towel is an object of the list that hangs through the pocket (only one, and only while the pocket is on)
     let tw = null;
+    if (R && modelInfo().key === 'shelf' && shelfDepth() < SHELF_BOOK_DEPTH_MIN) S.objs = S.objs.filter(q => q.k !== 'book');   // a shallow shelf holds no books
     if (R && modelInfo().key === 'shelf') { const t = S.objs.find(q => q.k === 'towel'); if (t) { S.objs = S.objs.filter(q => q !== t); if (shelfOpts.towel) tw = t; } }
     placeObjectsK();
     if (tw) S.objs.push(tw);
@@ -10258,6 +10264,7 @@ function stepSpawn(dt) {
 // Does one more thing of this kind still fit on the product? (the Objects icons go grey when not)
 function objFits(k) {
     try {
+        if (k === 'book' && modelInfo().key === 'shelf' && shelfDepth() < SHELF_BOOK_DEPTH_MIN) return false;   // books need a foot of at least 12 cm
         if (k === 'towel' && R && R.support && R.support.type !== 'hooks' && modelInfo().key === 'shelf') return !!shelfOpts.towel && !S.objs.some(q => q.k === 'towel');   // the pocket's towel: one only
         if (k === 'keys' && !(R && R.support && R.support.type === 'hooks')) return !!R && (R.keysFree || 0) > 0 && !!R.support && !!R.support.keySpots;
         const rm = R && R.room, sup = R && R.support; if (!rm || !sup) return true;
