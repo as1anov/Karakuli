@@ -4380,6 +4380,13 @@ service cloud.firestore {
             else { eraserBtn.classList.remove('active'); if (!actionTimeout) indicator.classList.remove('visible'); }
         }
 
+        // The eraser is a tool of its own: choosing any other button of the toolbar (or the side menu) puts it away
+        document.addEventListener('click', e => {
+            if (!isEraserActive || !e.target.closest) return;
+            const b = e.target.closest('#main-toolbar .control-btn, #main-toolbar .mode-header, #edge-tab');
+            if (!b || b.id === 'eraser-btn') return;
+            isEraserActive = false; try { updateModeUI(); redraw(); } catch (er) {}
+        }, true);
         function tbMode() { if (document.body.classList.contains('v3d-open')) { window.close3D && window.close3D(); return; } toggleMode(); }
 
         function toggleMode() { 
