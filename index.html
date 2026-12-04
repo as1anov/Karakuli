@@ -3098,29 +3098,33 @@ service cloud.firestore {
             if (shelfAnim || shelfHint || (shelfDrag && shelfDrag.bump && now - shelfDrag.bump < 540)) requestAnimationFrame(() => redraw());
         }
         // what lies under a pointer: 'hooks' / 'towel' (the + icons) or a drag kind { drag }
-        // The depth dimension: a vertical line left of the sheet between the two BEND LINE labels, with a round handle in the middle (drag down = deeper; the sheet grows at the bottom).
+        // The depth dimension: a vertical line left of the sheet between the two BEND LINE labels, with the number and the handle on the lower end (drag the lower end up or down; the sheet grows at the bottom).
         // Tapping the number types the depth in.
+        let shelfDepthTW = 52;   // width of the number part of the pill, in screen px (measured when drawn)
         function shelfDepthHandle() {
             if (isViewOnly || isFarOutOnMobile() || zoom < 0.2 || templateKind() !== 'product' || activeProductKey !== 'shelf') return null;
             const MM = LINE_WEIGHT / 12, wPx = paperWidthMm * MM, hPx = paperHeightMm * MM, G = productGeom('shelf', paperWidthMm, paperHeightMm), u = 1 / zoom;
             const yU = -hPx / 2 + sheetCy() + G.folds[1] * MM, yL = -hPx / 2 + sheetCy() + G.folds[2] * MM;
-            return { x: -wPx / 2 - 40 * u, y: (yU + yL) / 2, yU, yL, u };
+            return { x: -wPx / 2 - 40 * u, y: yL - 24 * u, yU, yL, u };   // the pill sits on the lower end of the line, just above the lower BEND LINE label
         }
         function drawShelfDepth() {
             const H = shelfDepthHandle(); if (!H) return;
-            const ctx = drawingContext, u = H.u, dark = currentTheme === 'dark', ink = dark ? '#9a9a9a' : '#4a4a4a', active = shelfDrag && shelfDrag.kind === 'depth';
+            const ctx = drawingContext, u = H.u, dark = currentTheme === 'dark', ink = dark ? '#9a9a9a' : '#4a4a4a', on = dark ? '#111' : '#f2f2f2', active = shelfDrag && shelfDrag.kind === 'depth';
             ctx.save();
-            ctx.strokeStyle = ink; ctx.lineWidth = 1.4 * u; ctx.lineCap = 'butt'; ctx.setLineDash([]); ctx.globalAlpha = 0.5;   // the line itself is half transparent
-            const a = H.yU + 14 * u, b = H.yL - 14 * u;
-            ctx.beginPath(); ctx.moveTo(H.x, a); ctx.lineTo(H.x, H.y - 15 * u); ctx.moveTo(H.x, H.y + 15 * u); ctx.lineTo(H.x, b);
-            ctx.moveTo(H.x - 5 * u, a); ctx.lineTo(H.x + 5 * u, a); ctx.moveTo(H.x - 5 * u, b); ctx.lineTo(H.x + 5 * u, b); ctx.stroke();
+            // the line: half transparent, no end caps
+            ctx.strokeStyle = ink; ctx.lineWidth = 1.4 * u; ctx.lineCap = 'butt'; ctx.setLineDash([]); ctx.globalAlpha = 0.5;
+            ctx.beginPath(); ctx.moveTo(H.x, H.yU + 14 * u); ctx.lineTo(H.x, H.y); ctx.stroke();
             ctx.globalAlpha = 1;
-            ctx.beginPath(); ctx.arc(H.x, H.y, (active ? 15 : 13) * u, 0, Math.PI * 2); ctx.fillStyle = ink; ctx.fill();
-            ctx.strokeStyle = dark ? '#111' : '#f2f2f2'; ctx.lineWidth = 2 * u; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            // the pill: the number and the handle together
+            const txt = `${shelfDepth()} mm`;
+            ctx.font = `600 ${12 * u}px system-ui, sans-serif`; shelfDepthTW = ctx.measureText(txt).width / u + 18;
+            const r = (active ? 15 : 13) * u, x1 = H.x + 13 * u, x0 = H.x + 13 * u - shelfDepthTW * u - 26 * u;
+            ctx.beginPath(); ctx.moveTo(x0 + r, H.y - r); ctx.lineTo(x1 - r, H.y - r); ctx.arc(x1 - r, H.y, r, -Math.PI / 2, Math.PI / 2); ctx.lineTo(x0 + r, H.y + r); ctx.arc(x0 + r, H.y, r, Math.PI / 2, Math.PI * 1.5); ctx.closePath();
+            ctx.fillStyle = ink; ctx.fill();
+            ctx.fillStyle = on; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, x0 + 13 * u + (shelfDepthTW * u) / 2, H.y + 0.5 * u);
+            ctx.strokeStyle = on; ctx.lineWidth = 2 * u; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
             ctx.beginPath(); ctx.moveTo(H.x, H.y - 6 * u); ctx.lineTo(H.x - 3.5 * u, H.y - 2.5 * u); ctx.moveTo(H.x, H.y - 6 * u); ctx.lineTo(H.x + 3.5 * u, H.y - 2.5 * u);
             ctx.moveTo(H.x, H.y + 6 * u); ctx.lineTo(H.x - 3.5 * u, H.y + 2.5 * u); ctx.moveTo(H.x, H.y + 6 * u); ctx.lineTo(H.x + 3.5 * u, H.y + 2.5 * u); ctx.stroke();
-            ctx.fillStyle = ink; ctx.font = `600 ${12 * u}px system-ui, sans-serif`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-            ctx.fillText(`${shelfDepth()} mm`, H.x - 20 * u, H.y);
             ctx.restore();
         }
         async function shelfDepthPrompt() {
@@ -3129,10 +3133,10 @@ service cloud.firestore {
             const n = parseFloat(String(v).replace(',', '.')); if (!Number.isFinite(n)) return;
             setShelfDepth(n); showActionHint(`Depth ${shelfDepth()} mm`, true); redraw(); try { scheduleProjectSave(); } catch (er) {}
         }
-        function shelfDepthMove(cy) {   // the handle sits in the middle of the foot, so the foot grows by twice the pointer's way down
+        function shelfDepthMove(cy) {   // the pill sits on the lower end of the line: the lower bend follows the pointer one to one
             const D = shelfDrag; if (!D || D.kind !== 'depth') return;
             const MM = LINE_WEIGHT / 12; if (Math.abs(cy - D.y0) > 6) D.moved = true;
-            setShelfDepth(D.d0 + 2 * (cy - D.y0) / zoom / MM);
+            setShelfDepth(D.d0 + (cy - D.y0) / zoom / MM);
         }
         function shelfHintHit(cx, cy) {
             if (isViewOnly || isTimelapseUIOpen || isExporting || !isPaperVisible || templateKind() !== 'product' || activeProductKey !== 'shelf') return null;
@@ -3140,11 +3144,7 @@ service cloud.firestore {
             const far = shelfFar();
             const wx = (cx - offsetX) / zoom, wy = (cy - offsetY) / zoom, u = 1 / zoom, pad = Math.max(0, 14 - 7 * zoom) * u;
             const dh = shelfDepthHandle();
-            if (dh) {
-                if (Math.hypot(wx - dh.x, wy - dh.y) <= 22 * u) return { drag: 'depth' };
-                const tw = (String(shelfDepth()).length * 8 + 34) * u;   // the number: a tap on it opens the field, a drag on it still changes the depth
-                if (wx >= dh.x - 20 * u - tw && wx <= dh.x - 14 * u && Math.abs(wy - dh.y) <= 14 * u) return { drag: 'depth', num: true };
-            }
+            if (dh && wy >= dh.y - 16 * u && wy <= dh.y + 16 * u && wx >= dh.x + 13 * u - shelfDepthTW * u - 26 * u - 4 * u && wx <= dh.x + 13 * u + 4 * u) return { drag: 'depth', num: wx < dh.x - 14 * u };   // a tap on the number part types the depth in; a drag anywhere on the pill changes it
             for (const h of (isFarOutOnMobile() ? [] : SHELF_HINTS)) {
                 const P = shelfHintPos(h.key), r = 16 * u, lw = (h.label.length * 7.5 + 40) * u;
                 if (wx >= P.x - r && wx <= P.x + r + lw && Math.abs(wy - P.y) <= r) return h.key;
