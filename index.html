@@ -9879,7 +9879,7 @@ function flowerHead(kind, cols, sc, rnd) {
         const pet = objMaterial(cols[0], { roughness: 0.55, side: T.DoubleSide }), pet2 = objMaterial(cols[1], { roughness: 0.55, side: T.DoubleSide });
         const Ht = 30 * sc;
         for (let layer = 0; layer < 2; layer++) for (let i = 0; i < 3; i++) {
-            const m = new T.Mesh(tulipPetalGeo(Ht * (layer ? 0.96 : 1), (layer ? 7.2 : 8.2) * sc, layer ? 0.035 : 0, rnd), layer ? pet2 : pet);
+            const m = new T.Mesh(tulipPetalGeo(Ht * (layer ? 0.96 : 1), (layer ? 7.6 : 8.2) * sc, layer ? 0.09 : 0, rnd), layer ? pet2 : pet);
             m.rotation.y = (i + layer * 0.5) / 3 * Math.PI * 2 + 0.3; m.castShadow = m.receiveShadow = true; g.add(m);
         }
         const base = new T.Mesh(new T.SphereGeometry(1, 24, 16), objMaterial('#3f6b3a', { roughness: 0.7 })); base.scale.set(2.6 * sc, 3 * sc, 2.6 * sc); base.position.y = 0.6 * sc; g.add(base);
