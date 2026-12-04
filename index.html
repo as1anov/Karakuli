@@ -3041,6 +3041,10 @@ service cloud.firestore {
 
         // ---- Shelf options in the drawing view: a dark-grey line + a round "+" with the name of the feature.
         // Tap the "+" : a ring ripples out, the plus turns, the new edge is traced; tap again to take the feature away.
+        // One redraw per screen frame, however many asks come in: every draw used to queue its own next frame, so while an animation ran each
+        // pointer move started one more chain of redraws, and a drag right after switching an option piled up dozens of full redraws per frame
+        let _rnf = false;
+        function redrawNextFrame() { if (_rnf) return; _rnf = true; requestAnimationFrame(() => { _rnf = false; redraw(); }); }
         const SHELF_HINTS = [{ key: 'hooks', label: 'Key hooks' }, { key: 'towel', label: 'Towel pocket' }];
         let shelfAnim = null, shelfDrag = null, shelfHint = null, shelfTap = null;
         function shelfHintPos(key) {
@@ -3135,7 +3139,7 @@ service cloud.firestore {
             if (shelfAnim && now - shelfAnim.t0 >= 700) shelfAnim = null;
             // frames are requested only while a short animation runs (an endless loop made phones crawl)
             if (shelfHint && now - shelfHint.t0 >= 1800) shelfHint = null;
-            if (shelfAnim || shelfHint || (shelfDrag && shelfDrag.bump && now - shelfDrag.bump < 540)) requestAnimationFrame(() => redraw());
+            if (shelfAnim || shelfHint || (shelfDrag && shelfDrag.bump && now - shelfDrag.bump < 540)) redrawNextFrame();
         }
         // what lies under a pointer: 'hooks' / 'towel' (the + icons) or a drag kind { drag }
         // The depth dimension: a vertical line left of the sheet between the two BEND LINE labels, with the number in the middle (drag the number down = deeper; the sheet grows at the bottom).
@@ -6730,7 +6734,7 @@ const PS = window.__playSvg;
             window.addEventListener('pointermove', (e0) => {
                 if (shelfTap && e0.pointerId === shelfTap.id && Math.hypot(e0.clientX - shelfTap.x, e0.clientY - shelfTap.y) > 10) shelfTap = null;
                 if (!shelfDrag || e0.pointerId !== shelfDrag.id) return;
-                e0.stopImmediatePropagation(); if (shelfDrag.kind === 'depth') shelfDepthMove(adj(e0).clientY); else shelfDragMove(adj(e0).clientX); redraw();
+                e0.stopImmediatePropagation(); if (shelfDrag.kind === 'depth') shelfDepthMove(adj(e0).clientY); else shelfDragMove(adj(e0).clientX); redrawNextFrame();   // pointer moves come faster than frames on phones
             }, true);
             const shelfDragEnd = (e0) => {
                 if (shelfTap && e0.pointerId === shelfTap.id) { const t = shelfTap; shelfTap = null; activePointers.delete(e0.pointerId); if (e0.type === 'pointerup' && performance.now() - t.t < 700) toggleShelfOpt(t.key); return; }
