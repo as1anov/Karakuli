@@ -3145,7 +3145,6 @@ service cloud.firestore {
             const D = shelfDrag; if (!D || D.kind !== 'depth') return;
             const MM = LINE_WEIGHT / 12; if (Math.abs(cy - D.y0) > 6) D.moved = true;
             const want = D.d0 + 2 * (cy - D.y0) / zoom / MM;
-            if (shelfOpts.towel && want < SHELF_TOWEL_DEPTH_MIN) { if (!D.hintT || performance.now() - D.hintT > 1500) { D.hintT = performance.now(); showActionHint('Towel pocket needs a depth of at least ' + SHELF_TOWEL_DEPTH_MIN / 10 + ' cm'); } }
             setShelfDepth(want);
         }
         function shelfHintHit(cx, cy) {
