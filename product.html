@@ -46,6 +46,13 @@ button { font: inherit; color: inherit; }
 .nav a.link { text-decoration: none; font-size: 13px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; padding: 6px 0; background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size .4s var(--ease-out); }
 .nav a.link:hover, .nav a.link[aria-current] { background-size: 100% 1px; }
 
+/* hide-on-scroll */
+.nav { transition: transform .3s var(--ease-out); will-change: transform; }
+.nav-hidden .nav { transform: translateY(-100%); }
+.view { transition: top .3s var(--ease-out), height .3s var(--ease-out); }
+.nav-hidden .view { top: 20px; height: calc(100vh - 20px); height: calc(100svh - 20px); }
+@media (prefers-reduced-motion: reduce) { .nav, .view { transition: none; } }
+
 /* ---------- the page: the piece on the left (it stays while the options scroll), the choices on the right ---------- */
 .pp { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(360px, 1fr); gap: clamp(24px, 3vw, 48px); padding: 20px var(--pad) 72px; }
 .view { position: sticky; top: calc(var(--nav-h) + 20px); align-self: start; height: calc(100vh - var(--nav-h) - 20px); height: calc(100svh - var(--nav-h) - 20px); display: flex; flex-direction: column; padding-bottom: 24px; }
@@ -520,6 +527,23 @@ if (box && 'IntersectionObserver' in window) {
   }, { rootMargin: '600px 0px' });
   io.observe(box);
 }
+</script>
+<script>
+/* the top menu slides away while scrolling down and comes back on any scroll up (and at the very top) */
+(function(){
+  var nav=document.querySelector('.nav'); if(!nav) return;
+  var root=document.documentElement, last=window.scrollY, ticking=false;
+  function set(h){ root.classList.toggle('nav-hidden',h); }
+  function run(){
+    ticking=false; var y=Math.max(0,window.scrollY), d=y-last;
+    if(y<80) set(false);
+    else if(d>6) set(true);
+    else if(d<-6) set(false);
+    if(Math.abs(d)>6||y<80) last=y;
+  }
+  addEventListener('scroll',function(){ if(!ticking){ ticking=true; requestAnimationFrame(run); } },{passive:true});
+  nav.addEventListener('focusin',function(){ set(false); });
+})();
 </script>
 </body>
 </html>

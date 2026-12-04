@@ -48,6 +48,11 @@ button { font: inherit; color: inherit; }
 .nav a.link { text-decoration: none; font-size: 13px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; padding: 6px 0; background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size .4s var(--ease-out); }
 .nav a.link:hover { background-size: 100% 1px; }
 
+/* hide-on-scroll */
+.nav { transition: transform .3s var(--ease-out); will-change: transform; }
+.nav-hidden .nav { transform: translateY(-100%); }
+@media (prefers-reduced-motion: reduce) { .nav, .view { transition: none; } }
+
 /* ---------- the pattern story: a pinned stage ---------- */
 .scrolly { position: relative; height: 470vh; background: var(--ink); color: var(--paper); }
 .stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
@@ -689,6 +694,23 @@ function startFooter() {
   new IntersectionObserver(es => { on = es.some(e => e.isIntersecting); wake(); }).observe(box);
   document.addEventListener('visibilitychange', wake);
 }
+</script>
+<script>
+/* the top menu slides away while scrolling down and comes back on any scroll up (and at the very top) */
+(function(){
+  var nav=document.querySelector('.nav'); if(!nav) return;
+  var root=document.documentElement, last=window.scrollY, ticking=false;
+  function set(h){ root.classList.toggle('nav-hidden',h); }
+  function run(){
+    ticking=false; var y=Math.max(0,window.scrollY), d=y-last;
+    if(y<80) set(false);
+    else if(d>6) set(true);
+    else if(d<-6) set(false);
+    if(Math.abs(d)>6||y<80) last=y;
+  }
+  addEventListener('scroll',function(){ if(!ticking){ ticking=true; requestAnimationFrame(run); } },{passive:true});
+  nav.addEventListener('focusin',function(){ set(false); });
+})();
 </script>
 </body>
 </html>
