@@ -3506,6 +3506,7 @@ service cloud.firestore {
             isPaperVisible = true;
             if (!isResizingOnly || activeProductKey !== selectedPresetKey) { shelfOpts = { hooks: [], towel: false }; holeOff.clear(); plateHoleOn.clear(); plateBolts = true; }
             activeProductKey = selectedPresetKey;
+            if (activeProductKey === 'shelf') { shelfOpts.depth = undefined; invalidateGeometryCache(); }   // a size from the window is for the default foot (12 cm)
             if (activeProductKey === 'shelf' && shelfOpts.towel && shelfTowelBlock()) shelfOpts.towel = false;   // a sheet too narrow for the pocket loses it
             closeNewCanvasModal();
             if (!isResizingOnly) {
