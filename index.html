@@ -2998,6 +2998,8 @@ service cloud.firestore {
 
         // Bend lines: dashed red, over the whole width of the sheet, always ABOVE the pattern (drawn after it),
         // each labelled on the left, outside the sheet: PATTERN END (where the pattern stops) or BEND LINE (a fold).
+        // one type for every label on the canvas (bend lines, depth, shelf options): the site's font, 11 px, semibold
+        function canvasFont() { return `600 ${11 / zoom}px 'Google Sans', 'Google Sans Flex', 'Helvetica Neue', Arial, sans-serif`; }
         function drawBendLines() {
             if (templateKind() !== 'product') return;
             const MM = LINE_WEIGHT / 12, wPx = paperWidthMm * MM, hPx = paperHeightMm * MM;
@@ -3007,12 +3009,13 @@ service cloud.firestore {
             // dashed, one unbroken run from the left edge to the right edge (also across the gaps between the hooks)
             ctx.save();
             stroke(RED); strokeWeight(0.8 / zoom); noFill(); ctx.lineCap = 'butt';
-            ctx.setLineDash([8 / zoom, 6 / zoom]);
-            marks.forEach(m => { const y = -hPx / 2 + sheetCy() + m.y * MM; line(-wPx / 2, y, wPx / 2, y); });
+            // the pattern end is a solid line, the bend lines are dashed; each starts 8 px left of the sheet, where its label ends
+            marks.forEach(m => { const y = -hPx / 2 + sheetCy() + m.y * MM; ctx.setLineDash(m.label === 'PATTERN END' ? [] : [6 / zoom, 4 / zoom]); line(-wPx / 2 - 8 / zoom, y, wPx / 2, y); });
             ctx.restore();
             if (zoom < 0.2) { pop(); return; }   // below 20% zoom the labels are left out (every device)
-            noStroke(); fill(RED); textAlign(RIGHT, CENTER); textSize(9 / zoom); textStyle(NORMAL);
-            marks.forEach(m => { const y = -hPx / 2 + sheetCy() + m.y * MM; text(m.label, -wPx / 2 - 8 / zoom, y); });
+            ctx.save(); ctx.fillStyle = RED; ctx.font = canvasFont(); ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+            marks.forEach(m => { const y = -hPx / 2 + sheetCy() + m.y * MM; ctx.fillText(m.label.charAt(0) + m.label.slice(1).toLowerCase(), -wPx / 2 - 16 / zoom, y); });
+            ctx.restore();
             pop();
         }
 
@@ -3023,8 +3026,8 @@ service cloud.firestore {
         function shelfHintPos(key) {
             const F = shelfFeat(); if (!F) return null;
             const u = 1 / zoom;
-            if (key === 'hooks') return { x: F.R + 34 * u, y: F.B - 8 * F.MM, F };
-            return { x: F.R + 34 * u, y: F.slot.cy, F };
+            if (key === 'hooks') return { x: F.R + 30 * u, y: F.B - F.notches[0].d / 2, F };   // centred on the hook notches
+            return { x: F.R + 30 * u, y: F.slot.cy, F };
         }
         function shelfNotchPath(n, B) {   // one hook notch: rounded inner corners
             const p = new Path2D(), hw = n.hw, r = n.r, d = n.d;
@@ -3084,7 +3087,7 @@ service cloud.firestore {
                         else { ax = F.slot.cx; ay = F.slot.cy; }
                         ctx.save(); if (!bump && hint) ctx.globalAlpha = hint.alpha;
                         drawShelfGrip(ctx, ax, ay, u * 1.25, false, ink, dark, 0, bump || { dx: hint.dx * u, warn: false });
-                        if (h.key === 'towel') { const s = F.slot; ctx.globalAlpha = 1; ctx.fillStyle = onSheet; ctx.font = `600 ${12 * u}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText((s.hl * 2 / F.MM / 10).toFixed(1).replace(/\.0$/, '') + ' cm × ' + SHELF_SLOT_H / 10 + ' cm', s.cx, s.cy - s.hh - 6 * u); }
+                        if (h.key === 'towel') { const s = F.slot; ctx.globalAlpha = 1; ctx.fillStyle = onSheet; ctx.font = canvasFont(); ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText((s.hl * 2 / F.MM / 10).toFixed(1).replace(/\.0$/, '') + ' cm × ' + SHELF_SLOT_H / 10 + ' cm', s.cx, s.cy - s.hh - 6 * u); }
                         ctx.restore();
                     }
                 }
@@ -3094,17 +3097,17 @@ service cloud.firestore {
                 ctx.save(); if (blocked) ctx.globalAlpha = 0.4; ctx.translate(P.x, P.y);
                 const pop = a < 1 ? 1 + 0.25 * Math.sin(a * Math.PI) : 1;
                 ctx.scale(pop, pop);
-                ctx.beginPath(); ctx.arc(0, 0, 12 * u, 0, Math.PI * 2);
+                ctx.beginPath(); ctx.arc(0, 0, 10 * u, 0, Math.PI * 2);
                 ctx.fillStyle = on ? ink : (dark ? '#2a2a2a' : '#e4e4e4'); ctx.fill();
-                if (zoom >= 0.3) { ctx.strokeStyle = ink; ctx.lineWidth = 1.6 * u; ctx.stroke(); }   // no ring round the + when far out
-                ctx.rotate(ang); ctx.strokeStyle = on ? (dark ? '#111' : '#f2f2f2') : ink; ctx.lineWidth = 2 * u; ctx.lineCap = 'round';
-                ctx.beginPath(); ctx.moveTo(-5 * u, 0); ctx.lineTo(5 * u, 0); ctx.moveTo(0, -5 * u); ctx.lineTo(0, 5 * u); ctx.stroke();
+                if (zoom >= 0.3) { ctx.strokeStyle = ink; ctx.lineWidth = 1.5 * u; ctx.stroke(); }   // no ring round the + when far out
+                ctx.rotate(ang); ctx.strokeStyle = on ? (dark ? '#111' : '#f2f2f2') : ink; ctx.lineWidth = 1.5 * u; ctx.lineCap = 'round';
+                ctx.beginPath(); ctx.moveTo(-4 * u, 0); ctx.lineTo(4 * u, 0); ctx.moveTo(0, -4 * u); ctx.lineTo(0, 4 * u); ctx.stroke();
                 ctx.restore();
                 if (a < 1) {
                     ctx.save(); ctx.strokeStyle = ink; ctx.globalAlpha = 1 - a; ctx.lineWidth = 2 * u;
-                    ctx.beginPath(); ctx.arc(P.x, P.y, (12 + 26 * a) * u, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+                    ctx.beginPath(); ctx.arc(P.x, P.y, (10 + 26 * a) * u, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
                 }
-                if (!far && zoom >= 0.2) { ctx.save(); if (blocked) ctx.globalAlpha = 0.4; ctx.fillStyle = ink; ctx.font = `600 ${12 * u}px system-ui, sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(h.label, P.x + 19 * u, P.y); ctx.restore(); }
+                if (!far && zoom >= 0.2) { ctx.save(); if (blocked) ctx.globalAlpha = 0.4; ctx.fillStyle = ink; ctx.font = canvasFont(); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(h.label, P.x + 18 * u, P.y); ctx.restore(); }
             });
             ctx.restore();
             if (shelfAnim && now - shelfAnim.t0 >= 700) shelfAnim = null;
@@ -3127,7 +3130,7 @@ service cloud.firestore {
             const ctx = drawingContext, u = H.u, dark = currentTheme === 'dark', ink = dark ? '#d8d8d8' : '#111', line = dark ? '#9a9a9a' : '#4a4a4a';
             ctx.save();
             const txt = `${shelfDepth()} mm`;
-            ctx.font = `700 ${13 * u}px system-ui, sans-serif`; shelfDepthTW = ctx.measureText(txt).width / u;
+            ctx.font = canvasFont(); shelfDepthTW = ctx.measureText(txt).width / u;
             // the line: half transparent, no end caps, broken around the number
             ctx.strokeStyle = line; ctx.lineWidth = 1.4 * u; ctx.lineCap = 'butt'; ctx.setLineDash([]); ctx.globalAlpha = 0.5;
             ctx.beginPath(); ctx.moveTo(H.x, H.yU + 14 * u); ctx.lineTo(H.x, H.y - 12 * u); ctx.moveTo(H.x, H.y + 12 * u); ctx.lineTo(H.x, H.yL - 14 * u); ctx.stroke();
