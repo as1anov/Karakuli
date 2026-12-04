@@ -2905,6 +2905,7 @@ service cloud.firestore {
             return { left: { lo: M, hi: a }, right: { lo: b, hi: W - M }, mid: (a + b) / 2 };
         }
         function shelfTowelZone(cxWant) {
+            if (!shelfOpts.towel) return { lo: SHELF_HOOK_MARGIN, hi: paperWidthMm - SHELF_HOOK_MARGIN };   // the grey (switched-off) pocket stands still at the right end: the hooks being moved never push it
             const S = shelfTowelSides(shelfOpts.hooks), left = S.left, right = S.right, room = z => z.hi - z.lo;
             const pref = cxWant < S.mid ? left : right, other = pref === left ? right : left;
             return room(pref) >= SHELF_TOWEL_MIN ? pref : room(other) >= SHELF_TOWEL_MIN ? other : (room(pref) >= room(other) ? pref : other);
