@@ -3026,7 +3026,7 @@ service cloud.firestore {
         function shelfHintPos(key) {
             const F = shelfFeat(); if (!F) return null;
             const u = 1 / zoom;
-            if (key === 'hooks') return { x: F.R + 30 * u, y: F.B - F.notches[0].d / 2, F };   // centred on the hook notches
+            if (key === 'hooks') return { x: F.R + 30 * u, y: F.B - SHELF_RETURN_LIP * F.MM, F };   // on the lower bend line, so the icon sits on the dashed line
             return { x: F.R + 30 * u, y: F.slot.cy, F };
         }
         function shelfNotchPath(n, B) {   // one hook notch: rounded inner corners
