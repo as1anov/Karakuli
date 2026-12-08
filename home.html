@@ -315,7 +315,7 @@ const calmScroll = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const P = { hero: [0.02, 0.11], morph: [0.03, 0.52], text: [0.44, 0.74], fall: [0.70, 0.94], rest: 0.6 };
 if (matchMedia('(min-width: 821px)').matches) P.fall = [0.68, 0.95];   // wide screens: a longer scroll, so the pieces fall slowly and are still in view while Shop comes up
 {   // the story is four screens long: 200vh more scroll, all of it inside the text window (the pattern stays gathered meanwhile), the rest keeps its pace
-  const wide = matchMedia('(min-width: 821px)').matches, sp0 = wide ? 580 : 370, E = 200, t0 = P.text[0] + 0.05, t1 = P.text[1] - 0.03;
+  const wide = matchMedia('(min-width: 821px)').matches, sp0 = wide ? 580 : 370, E = 320, t0 = P.text[0] + 0.05, t1 = P.text[1] - 0.03;
   const m = q => (q * sp0 + (q >= t1 ? E : q > t0 ? (q - t0) / (t1 - t0) * E : 0)) / (sp0 + E);
   ['hero', 'morph', 'text', 'fall'].forEach(k => P[k] = P[k].map(m)); P.rest = m(t0);
 }
@@ -349,7 +349,7 @@ function textAt(p) {
   put(hero, 'opacity', h.toFixed(3)); put(hero, 'transform', `translate3d(0,${((1 - h) * -24).toFixed(1)}px,0)`); put(cue, 'opacity', h.toFixed(3));
   // the story is one text: it fades in, and when it is taller than its place it rolls up slowly with the scroll, then fades out
   const a = P.text[0], b = P.text[1], f = (b - a) * 0.1, el = story;
-  const fin = seg(p, a, a + f), fout = 1 - seg(p, b - f, b), o = Math.min(fin, fout), k = seg(p, Math.max(a + f, P.rest), b - f * 1.2);   // the roll starts where About lands: the heading is in view first
+  const fin = seg(p, a, a + f), fout = 1 - seg(p, b - f, b), o = Math.min(fin, fout), k = seg(p, Math.max(a + f, P.rest), b - f - (b - a) * 0.22);   // after the roll the text stands still for a while (the link under it can be reached) before it fades; the roll starts where About lands: the heading is in view first
   put(el, 'opacity', o.toFixed(3)); put(el, 'visibility', o > 0.01 ? 'visible' : 'hidden'); put(el, 'pointerEvents', o > 0.5 ? 'auto' : 'none');
   const m = storyM || measureStory(), roll = m.centred ? m.d - 2 * m.d * k : -m.d * k;
   put(el, 'translate', `0 ${(roll + (1 - fin) * 28 - (1 - fout) * 28).toFixed(1)}px`);
