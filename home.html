@@ -68,7 +68,7 @@ button { font: inherit; color: inherit; }
 .cue i { width: 1px; height: 40px; background: linear-gradient(var(--saffron), transparent); animation: cue 2.2s var(--ease-out) infinite; transform-origin: top; }
 @keyframes cue { 0% { transform: scaleY(0); } 55% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(1); opacity: 0; } }
 
-.chapters { position: absolute; top: 0; right: 0; width: 50%; height: 100%; }
+.chapters { position: absolute; top: 0; right: 0; width: 50%; height: 100%; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(transparent, #000 7%, #000 93%, transparent); }
 .chapter { position: absolute; left: 0; right: var(--pad); top: 50%; transform: translateY(-50%); max-width: 520px; opacity: 0; will-change: opacity, transform; }
 .chapter h2 { margin: 0 0 18px; font-weight: 500; font-size: clamp(28px, 3.4vw, 48px); line-height: 1.08; letter-spacing: -0.015em; }
 .chapter p { margin: 0 0 12px; color: var(--ink-2); font-size: clamp(15px, 1.15vw, 17px); }
@@ -217,16 +217,13 @@ button { font: inherit; color: inherit; }
           <h2>The story of a path.</h2>
           <p class="lead">My name is Eldar. Karakuli is a unique pattern of my own that I&rsquo;ve been creating and refining for more than ten years.</p>
           <p>It all began in 2013, when I fell for Eastern calligraphy and lettering. The first lines were soft and uneven. Over time they found their own rules: only horizontal, vertical and diagonal paths, circles where they meet, and diamonds that came from Eastern ornament.</p>
-        </section>
-        <section class="chapter" id="story2">
+
           <p>A big push came from the architecture of our region, where geometric patterns are carved right into stone. In carpets and shebeke I found what I was looking for in my own lines: strict order that still feels alive, a design with no beginning and no end. My ideas and this heritage turned out to speak the same language.</p>
           <p class="lead">From afar the pattern looks like a maze or a city seen from above, and everyone finds their own path in it.</p>
-        </section>
-        <section class="chapter" id="story3">
+
           <p>The first patterns were born on paper. Then I began digitising them and cutting them on CNC machines, first in wood and later in steel.</p>
           <p>To draw anywhere, I built my own editor. Now I add lines on the metro, at a caf&eacute; table, by the sea or even on the go, and it saves me a lot of time.</p>
-        </section>
-        <section class="chapter" id="story4">
+
           <p>In the editor you can try drawing a pattern of your own and see how it sits on a shelf or a hanger. And so that you can really play with my pattern, I turned it into games &mdash; you&rsquo;ll find them in Play.</p>
           <p class="lead">This is only the beginning: new products are coming, and I can&rsquo;t wait to show them to you.</p>
           <a class="drawings-btn" href="/drawings">See the original drawings <span aria-hidden="true">&rarr;</span></a>
@@ -337,21 +334,25 @@ document.querySelector('[data-jump="about"]').addEventListener('click', e => {
 });
 
 // the text on the stage follows the scroll (it is there even when 3D fails)
-const hero = $('hero'), cue = $('cue'), prog = $('prog'), story = $('story'), stories = ['story', 'story2', 'story3', 'story4'].map($);
+const hero = $('hero'), cue = $('cue'), prog = $('prog'), story = $('story'), stories = [story], storyBox = $('about');
 const styled = new Map();
 const put = (el, k, v) => { const key = el.id + k; if (styled.get(key) !== v) { styled.set(key, v); el.style[k] = v; } };   // touch the page only when a value really changes
+let storyM = null;   // the text's height against its place, measured once (and again on resize)
+function measureStory() {
+  const H = story.offsetHeight, B = storyBox.clientHeight, centred = getComputedStyle(story).transform !== 'none';
+  return (storyM = { centred, d: Math.max(0, centred ? H / 2 - 0.42 * B : H - 0.84 * B) });
+}
+addEventListener('resize', () => { storyM = null; });
+document.fonts && document.fonts.ready.then(() => { storyM = null; });
 function textAt(p) {
   const h = 1 - seg(p, P.hero[0], P.hero[1]);
   put(hero, 'opacity', h.toFixed(3)); put(hero, 'transform', `translate3d(0,${((1 - h) * -24).toFixed(1)}px,0)`); put(cue, 'opacity', h.toFixed(3));
-  // the story in four parts, one after another: each fades in, stays a while, and gives way to the next
-  const a = P.text[0], b = P.text[1], n = stories.length, w = (b - a) / n, f = w * 0.16;
-  stories.forEach((el, i) => {
-    const s0 = a + i * w, s1 = s0 + w;
-    const fin = seg(p, s0, s0 + f), fout = 1 - seg(p, s1 - f, s1), o = Math.min(fin, fout);
-    put(el, 'opacity', o.toFixed(3)); put(el, 'visibility', o > 0.01 ? 'visible' : 'hidden');
-    put(el, 'pointerEvents', o > 0.5 ? 'auto' : 'none');
-    put(el, 'translate', `0 ${((1 - fin) * 28 - (1 - fout) * 28).toFixed(1)}px`);
-  });
+  // the story is one text: it fades in, and when it is taller than its place it rolls up slowly with the scroll, then fades out
+  const a = P.text[0], b = P.text[1], f = (b - a) * 0.1, el = story;
+  const fin = seg(p, a, a + f), fout = 1 - seg(p, b - f, b), o = Math.min(fin, fout), k = seg(p, a + f * 0.6, b - f * 1.2);
+  put(el, 'opacity', o.toFixed(3)); put(el, 'visibility', o > 0.01 ? 'visible' : 'hidden'); put(el, 'pointerEvents', o > 0.5 ? 'auto' : 'none');
+  const m = storyM || measureStory(), roll = m.centred ? m.d - 2 * m.d * k : -m.d * k;
+  put(el, 'translate', `0 ${(roll + (1 - fin) * 28 - (1 - fout) * 28).toFixed(1)}px`);
   put(prog, 'transform', `scaleX(${p.toFixed(4)})`);
 }
 

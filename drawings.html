@@ -69,7 +69,17 @@ a { color: inherit; }
   .edge.r { right: 0; background: linear-gradient(-90deg, rgba(17,17,17,.55), transparent); }
   .edge.on { opacity: 1; }
 }
-@media not ((hover: hover) and (pointer: fine)) { .edge { display: none; } }
+@media not ((hover: hover) and (pointer: fine)) {
+  .edge { display: none; }
+  /* touch: the works in the middle of the screen, one under another; between two: a thin line, a small diamond, a thin line */
+  .track { margin: 0 auto; padding: 40px var(--pad) 96px; gap: 0; align-items: center; max-width: 720px; }
+  .track::before, .item .mark { display: none; }
+  .item { width: 100%; display: flex; flex-direction: column; align-items: center; }
+  .item .sheet { width: 100%; max-height: 78svh; max-width: calc(78svh * var(--ar)); }
+  .item + .item::before { content: ''; display: block; width: 1px; height: 104px; margin: 0 auto;
+    background: linear-gradient(#5a5955, #5a5955) top / 1px 44px no-repeat, linear-gradient(#5a5955, #5a5955) bottom / 1px 44px no-repeat; }
+  .item + .item::after { content: ''; position: absolute; top: 48px; left: 50%; width: 7px; height: 7px; margin-left: -3.5px; background: var(--ink-2); transform: rotate(45deg); }
+}
 </style>
 </head>
 <body>
