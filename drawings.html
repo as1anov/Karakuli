@@ -37,7 +37,7 @@ a { color: inherit; }
 /* each drawing as a sheet of paper */
 .sheet { margin: 0; }
 .sheet img { display: block; width: 100%; height: 100%; object-fit: cover; background: #1c1c1b; box-shadow: 0 1px 2px rgba(0,0,0,.5), 0 18px 40px -12px rgba(0,0,0,.7); }
-.year { font-size: 13px; font-weight: 500; letter-spacing: 0.06em; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.year { display: block; min-height: 20px; line-height: 20px; font-size: 13px; font-weight: 500; letter-spacing: 0.06em; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .year.new { color: var(--saffron); }
 
 /* ---------- touch screens (phones, iPad): a column, scrolled by the finger, the timeline down the left ---------- */
@@ -58,7 +58,7 @@ a { color: inherit; }
   .row { flex: 1; min-height: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
   .row::-webkit-scrollbar { display: none; }
   .track { flex-direction: row; align-items: flex-end; gap: clamp(40px, 5vw, 80px); height: 100%; max-width: none; width: max-content; padding: 28px 30vw 0 var(--pad); }
-  .track::before { left: 0; right: 0; top: auto; bottom: 46px; width: auto; height: 1px; }
+  .track::before { left: 0; right: 0; top: auto; bottom: 47px; width: auto; height: 1px; }
   .item { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
   .item .sheet { height: calc(100% - 92px); aspect-ratio: var(--ar); max-height: 900px; }
   .item .mark { position: static; width: auto; height: 92px; flex-direction: column; justify-content: flex-end; padding-bottom: 14px; gap: 10px; }
