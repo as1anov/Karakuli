@@ -349,10 +349,10 @@ function textAt(p) {
   put(hero, 'opacity', h.toFixed(3)); put(hero, 'transform', `translate3d(0,${((1 - h) * -24).toFixed(1)}px,0)`); put(cue, 'opacity', h.toFixed(3));
   // the story is one text: it fades in, and when it is taller than its place it rolls up slowly with the scroll, then fades out
   const a = P.text[0], b = P.text[1], f = (b - a) * 0.1, el = story;
-  const fin = seg(p, a, a + f), fout = 1 - seg(p, b - f, b), o = Math.min(fin, fout), k = seg(p, P.rest, b - f - (b - a) * 0.22);   // after the roll the text stands still for a while (the link under it can be reached) before it fades; the roll starts where About lands: the heading is in view first
+  const fin = seg(p, a, P.rest), fout = 1 - seg(p, b - f, b), o = Math.min(fin, fout), k = seg(p, P.rest, b - f - (b - a) * 0.22);   // after the roll the text stands still for a while (the link under it can be reached) before it fades; the roll starts where About lands: the heading is in view first
   put(el, 'opacity', o.toFixed(3)); put(el, 'visibility', o > 0.01 ? 'visible' : 'hidden'); put(el, 'pointerEvents', o > 0.5 ? 'auto' : 'none');
   const m = storyM || measureStory(), roll = m.centred ? m.d - 2 * m.d * k : -m.d * k;
-  put(el, 'translate', `0 ${(roll + (1 - fin) * 28 - (1 - fout) * 28).toFixed(1)}px`);
+  put(el, 'translate', `0 ${roll.toFixed(1)}px`);   // only the roll moves the text, at one steady speed: the fades add no slide
   put(prog, 'transform', `scaleX(${p.toFixed(4)})`);
 }
 
