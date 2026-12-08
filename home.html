@@ -150,7 +150,7 @@ button { font: inherit; color: inherit; }
 /* an upright screen (phones, and iPads held upright): the gathered pattern stands above, the story under it */
 @media (max-width: 820px), (orientation: portrait) {
   .chapters { width: 100%; top: auto; bottom: 0; height: 54%; }
-  .chapter { left: var(--pad); right: var(--pad); top: 8%; transform: none; max-width: 640px; }
+  .chapter { left: var(--pad); right: var(--pad); top: 15%; transform: none; max-width: 640px; }
   .chapter h2 { font-size: 28px; margin-bottom: 12px; }
   .chapter p { font-size: 15px; }
 }
@@ -340,7 +340,7 @@ const put = (el, k, v) => { const key = el.id + k; if (styled.get(key) !== v) { 
 let storyM = null;   // the text's height against its place, measured once (and again on resize)
 function measureStory() {
   const H = story.offsetHeight, B = storyBox.clientHeight, centred = getComputedStyle(story).transform !== 'none';
-  return (storyM = { centred, d: Math.max(0, centred ? H / 2 - 0.42 * B : H - 0.84 * B) });
+  return (storyM = { centred, d: Math.max(0, centred ? H / 2 - 0.42 * B : (parseFloat(getComputedStyle(story).top) || 0) + H - 0.92 * B) });   // the text ends where it ended before, however low it starts
 }
 addEventListener('resize', () => { storyM = null; });
 document.fonts && document.fonts.ready.then(() => { storyM = null; });
