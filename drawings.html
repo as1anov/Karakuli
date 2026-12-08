@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Karakuli — original drawings</title>
+<meta name="description" content="Original Karakuli drawings by Eldar, year by year: how the pattern found its way from free lines to its own rules.">
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink: #111111; --paper: #F4F3EF; --saffron: #F2C230;
+  --ink-2: #B5B3AC; --ink-line: #2E2E2C;
+  --font: 'Google Sans', 'Helvetica Neue', Arial, sans-serif;
+  --pad: clamp(20px, 4vw, 56px);
+  --nav: 64px;
+}
+* { box-sizing: border-box; }
+html { background: var(--ink); -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--ink); color: var(--paper); font: 400 16px/1.55 var(--font); -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--saffron); outline-offset: 3px; border-radius: 4px; }
+
+.nav { position: fixed; inset: 0 0 auto 0; z-index: 20; height: var(--nav); display: flex; align-items: center; justify-content: space-between; padding: 0 var(--pad); background: var(--ink); }
+.brand { font-weight: 700; letter-spacing: 0.06em; text-decoration: none; font-size: 15px; }
+.back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; text-decoration: none; font-size: 13px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-2); }
+.back:hover { color: var(--paper); }
+
+.intro { padding: calc(var(--nav) + 24px) var(--pad) 0; }
+.intro h1 { margin: 0 0 6px; font-weight: 500; font-size: clamp(28px, 3.4vw, 44px); line-height: 1.08; letter-spacing: -0.015em; }
+.intro p { margin: 0; color: var(--ink-2); font-size: 15px; max-width: 34em; }
+
+/* each drawing as a sheet of paper */
+.sheet { margin: 0; }
+.sheet img { display: block; width: 100%; height: 100%; object-fit: cover; background: #1c1c1b; box-shadow: 0 1px 2px rgba(0,0,0,.5), 0 18px 40px -12px rgba(0,0,0,.7); }
+.year { font-size: 13px; font-weight: 500; letter-spacing: 0.06em; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.year.new { color: var(--saffron); }
+
+/* ---------- touch screens (phones, iPad): a column, scrolled by the finger, the timeline down the left ---------- */
+.track { list-style: none; margin: 0; padding: 32px var(--pad) 80px calc(var(--pad) + 56px); position: relative; display: flex; flex-direction: column; gap: 48px; max-width: 760px; }
+.track::before { content: ''; position: absolute; left: calc(var(--pad) + 14px); top: 32px; bottom: 80px; width: 1px; background: var(--ink-line); }
+.item { position: relative; }
+.item .sheet { aspect-ratio: var(--ar); }
+.item .mark { position: absolute; left: -56px; top: 0; width: 48px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.item .mark::before { content: ''; width: 7px; height: 7px; margin-left: 11px; border-radius: 50%; background: var(--ink-2); }
+.item .mark.new::before { background: var(--saffron); }
+.item .mark .year { writing-mode: vertical-rl; transform: rotate(180deg); margin-left: 6px; }
+
+/* ---------- mouse screens: one long row; the pointer near an edge glides it slowly that way ---------- */
+@media (hover: hover) and (pointer: fine) {
+  html, body { height: 100%; overflow: hidden; }
+  body { display: flex; flex-direction: column; }
+  .intro { flex: none; }
+  .row { flex: 1; min-height: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .row::-webkit-scrollbar { display: none; }
+  .track { flex-direction: row; align-items: flex-end; gap: clamp(40px, 5vw, 80px); height: 100%; max-width: none; width: max-content; padding: 28px 30vw 0 var(--pad); }
+  .track::before { left: 0; right: 0; top: auto; bottom: 46px; width: auto; height: 1px; }
+  .item { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
+  .item .sheet { height: calc(100% - 92px); aspect-ratio: var(--ar); max-height: 900px; }
+  .item .mark { position: static; width: auto; height: 92px; flex-direction: column; justify-content: flex-end; padding-bottom: 14px; gap: 10px; }
+  .item .mark::before { margin: 0; order: 0; }
+  .item .mark .year { writing-mode: horizontal-tb; transform: none; margin: 0; }
+  .edge { position: fixed; top: var(--nav); bottom: 0; width: 18vw; pointer-events: none; opacity: 0; transition: opacity .4s; }
+  .edge.l { left: 0; background: linear-gradient(90deg, rgba(17,17,17,.55), transparent); }
+  .edge.r { right: 0; background: linear-gradient(-90deg, rgba(17,17,17,.55), transparent); }
+  .edge.on { opacity: 1; }
+}
+@media not ((hover: hover) and (pointer: fine)) { .edge { display: none; } }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <a class="brand" href="/">KARAKULI</a>
+  <a class="back" href="/#about"><span aria-hidden="true">&larr;</span> Back to the story</a>
+</header>
+
+<section class="intro">
+  <h1>Original drawings</h1>
+  <p>How the pattern found its way, year by year.</p>
+</section>
+
+<div class="row" id="row">
+  <ol class="track" id="track"></ol>
+</div>
+<div class="edge l" id="edgeL" aria-hidden="true"></div>
+<div class="edge r" id="edgeR" aria-hidden="true"></div>
+
+<script>
+// The drawings, oldest first. year: the year it was drawn (null until known: the mark then shows no year)
+const DRAWINGS = [
+  ['1', 1001, 1600, null], ['2', 1600, 1600, null], ['3', 1200, 1600, null], ['4', 1600, 1600, null], ['5', 720, 1280, null],
+  ['6', 1600, 1600, null], ['7', 1600, 1600, null], ['7_1', 1600, 899, null], ['8', 900, 1600, null], ['9', 750, 1334, null],
+  ['10', 720, 1280, null], ['11', 900, 1600, null], ['12', 1279, 1600, null], ['13', 1003, 1600, null], ['14', 1600, 1600, null],
+  ['15', 911, 1600, null], ['16', 914, 1600, null], ['17', 1067, 1600, null], ['18', 900, 1600, null], ['19', 1279, 1600, null],
+  ['20', 1179, 1292, null], ['21', 896, 1195, null]
+];
+const track = document.getElementById('track');
+let prev;
+track.innerHTML = DRAWINGS.map(([n, w, h, y], i) => {
+  const isNew = y != null && y !== prev; prev = y;
+  return `<li class="item" style="--ar:${w} / ${h}">
+    <figure class="sheet"><img src="/assets/drawings/${n}.jpg" width="${w}" height="${h}" alt="Karakuli drawing${y ? ', ' + y : ''}" loading="${i < 4 ? 'eager' : 'lazy'}" decoding="async"></figure>
+    <div class="mark${isNew ? ' new' : ''}"><span class="year${isNew ? ' new' : ''}">${y != null ? (isNew ? y : '') : ''}</span></div>
+  </li>`;
+}).join('');
+
+// Mouse screens: the pointer in the left or right fifth of the screen glides the row that way, slowly, faster nearer the edge.
+// The wheel scrolls it too, and the arrow keys step through it.
+if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+  const row = document.getElementById('row'), eL = document.getElementById('edgeL'), eR = document.getElementById('edgeR');
+  const ZONE = 0.2, MAX = 9;   // the edge zone (share of the width), the top speed in px a frame
+  let want = 0, v = 0, raf = 0;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const loop = () => {
+    v += (want - v) * 0.06;   // eases in and out: no jolt when the pointer enters or leaves a zone
+    if (Math.abs(v) < 0.02 && want === 0) { v = 0; raf = 0; return; }
+    row.scrollLeft += v;
+    raf = requestAnimationFrame(loop);
+  };
+  const go = () => { if (!raf) raf = requestAnimationFrame(loop); };
+  const showEdges = () => {
+    eL.classList.toggle('on', want < 0 && row.scrollLeft > 0);
+    eR.classList.toggle('on', want > 0 && row.scrollLeft < row.scrollWidth - row.clientWidth - 1);
+  };
+  addEventListener('mousemove', e => {
+    if (e.clientY < 64) { want = 0; showEdges(); return; }   // not over the bar at the top
+    const x = e.clientX / innerWidth;
+    const k = x < ZONE ? -(1 - x / ZONE) : x > 1 - ZONE ? (x - (1 - ZONE)) / ZONE : 0;
+    want = reduce ? 0 : Math.sign(k) * k * k * MAX; showEdges(); go();
+  });
+  document.addEventListener('mouseleave', () => { want = 0; showEdges(); });
+  addEventListener('blur', () => { want = 0; showEdges(); });
+  row.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); row.scrollLeft += e.deltaY; } }, { passive: false });
+  addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); row.scrollBy({ left: (e.key === 'ArrowRight' ? 1 : -1) * innerWidth * 0.5, behavior: reduce ? 'auto' : 'smooth' }); }
+  });
+}
+</script>
+</body>
+</html>

@@ -2,6 +2,7 @@
   "routes": [
     { "src": "/", "dest": "/home.html" },
     { "src": "/editor/?", "dest": "/index.html" },
+    { "src": "/drawings/?", "dest": "/drawings.html" },
     { "src": "/shop/(shelf|hanger|magazine)/?", "dest": "/product.html" },
     { "handle": "filesystem" },
     { "src": "/.*", "status": 404, "dest": "/404.html" }

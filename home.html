@@ -54,7 +54,7 @@ button { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) { .nav, .view { transition: none; } }
 
 /* ---------- the pattern story: a pinned stage ---------- */
-.scrolly { position: relative; height: 470vh; background: var(--ink); color: var(--paper); }
+.scrolly { position: relative; height: 670vh; background: var(--ink); color: var(--paper); }
 .stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
 #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; transform: translateZ(0); }
 .fallback { position: absolute; inset: 0; display: none; place-items: center; padding: 12vh var(--pad); }
@@ -73,6 +73,9 @@ button { font: inherit; color: inherit; }
 .chapter h2 { margin: 0 0 18px; font-weight: 500; font-size: clamp(28px, 3.4vw, 48px); line-height: 1.08; letter-spacing: -0.015em; }
 .chapter p { margin: 0 0 12px; color: var(--ink-2); font-size: clamp(15px, 1.15vw, 17px); }
 .chapter p.lead { color: var(--paper); font-size: clamp(17px, 1.4vw, 21px); }
+.drawings-btn { display: inline-flex; align-items: center; gap: 10px; margin-top: 14px; min-height: 44px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--ink-line); color: var(--paper); font-size: 15px; font-weight: 500; text-decoration: none; transition: background .2s, border-color .2s; }
+.drawings-btn:hover { background: rgba(255,255,255,.06); border-color: var(--saffron); }
+.drawings-btn span { transition: transform .2s; } .drawings-btn:hover span { transform: translateX(3px); }
 .progress { position: absolute; left: var(--pad); right: var(--pad); bottom: 16px; height: 2px; background: var(--ink-line); }
 .progress i { display: block; height: 100%; width: 100%; transform: scaleX(0); transform-origin: 0 50%; background: var(--saffron); }
 
@@ -175,7 +178,7 @@ button { font: inherit; color: inherit; }
   .contact .sub { margin: 0 0 22px; font-size: 17px; }
   .contact .ways { margin: 0; }
   .contact .foot { margin-top: clamp(24px, 4vh, 40px); padding-top: 16px; }
-  .scrolly { height: 680vh; }
+  .scrolly { height: 880vh; }
   .shop { padding-top: clamp(96px, 14vh, 140px); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -211,9 +214,22 @@ button { font: inherit; color: inherit; }
 
       <div class="chapters" id="about">
         <section class="chapter" id="story">
-          <h2>The geometry of choice.</h2>
-          <p>Geometry carved into the stone of old Azerbaijani walls. Carpets with a rhythm that has neither beginning nor end. Shebeke, where a precise lattice transforms light into a pattern. This is where Karakuli comes from.</p>
-          <p>It began with free-flowing lines drawn by hand. Page by page, they gradually found their order while retaining their liveliness. Let your eyes wander through it like a maze. Some will notice a diamond, others a circle, while some will follow a line and discover something no one else has.</p>
+          <h2>The story of a path.</h2>
+          <p class="lead">My name is Eldar. Karakuli is a unique pattern of my own that I&rsquo;ve been creating and refining for more than ten years.</p>
+          <p>It all began in 2013, when I fell for Eastern calligraphy and lettering. The first lines were soft and uneven. Over time they found their own rules: only horizontal, vertical and diagonal paths, circles where they meet, and diamonds that came from Eastern ornament.</p>
+        </section>
+        <section class="chapter" id="story2">
+          <p>A big push came from the architecture of our region, where geometric patterns are carved right into stone. In carpets and shebeke I found what I was looking for in my own lines: strict order that still feels alive, a design with no beginning and no end. My ideas and this heritage turned out to speak the same language.</p>
+          <p class="lead">From afar the pattern looks like a maze or a city seen from above, and everyone finds their own path in it.</p>
+        </section>
+        <section class="chapter" id="story3">
+          <p>The first patterns were born on paper. Then I began digitising them and cutting them on CNC machines, first in wood and later in steel.</p>
+          <p>To draw anywhere, I built my own editor. Now I add lines on the metro, at a caf&eacute; table, by the sea or even on the go, and it saves me a lot of time.</p>
+        </section>
+        <section class="chapter" id="story4">
+          <p>In the editor you can try drawing a pattern of your own and see how it sits on a shelf or a hanger. And so that you can really play with my pattern, I turned it into games &mdash; you&rsquo;ll find them in Play.</p>
+          <p class="lead">This is only the beginning: new products are coming, and I can&rsquo;t wait to show them to you.</p>
+          <a class="drawings-btn" href="/drawings">See the original drawings <span aria-hidden="true">&rarr;</span></a>
         </section>
       </div>
 
@@ -301,6 +317,11 @@ const calmScroll = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // the pattern comes together by 0.52 and stays whole until the fall begins (the hold): that is where the page 'magnetises' the scroll
 const P = { hero: [0.02, 0.11], morph: [0.03, 0.52], text: [0.44, 0.74], fall: [0.70, 0.94], rest: 0.6 };
 if (matchMedia('(min-width: 821px)').matches) P.fall = [0.68, 0.95];   // wide screens: a longer scroll, so the pieces fall slowly and are still in view while Shop comes up
+{   // the story is four screens long: 200vh more scroll, all of it inside the text window (the pattern stays gathered meanwhile), the rest keeps its pace
+  const wide = matchMedia('(min-width: 821px)').matches, sp0 = wide ? 580 : 370, E = 200, t0 = P.text[0] + 0.05, t1 = P.text[1] - 0.03;
+  const m = q => (q * sp0 + (q >= t1 ? E : q > t0 ? (q - t0) / (t1 - t0) * E : 0)) / (sp0 + E);
+  ['hero', 'morph', 'text', 'fall'].forEach(k => P[k] = P[k].map(m)); P.rest = m(t0);
+}
 const clamp01 = v => Math.max(0, Math.min(1, v)), seg = (v, a, b) => clamp01((v - a) / (b - a));
 const smooth = t => t * t * (3 - 2 * t);
 const ease = t => { const c = t * t * (3 - 2 * t); return c * 0.85 + t * 0.15; };   // a gentler middle than soft(), and a soft start: no jerk when a piece sets off
@@ -316,15 +337,21 @@ document.querySelector('[data-jump="about"]').addEventListener('click', e => {
 });
 
 // the text on the stage follows the scroll (it is there even when 3D fails)
-const hero = $('hero'), cue = $('cue'), prog = $('prog'), story = $('story');
+const hero = $('hero'), cue = $('cue'), prog = $('prog'), story = $('story'), stories = ['story', 'story2', 'story3', 'story4'].map($);
 const styled = new Map();
 const put = (el, k, v) => { const key = el.id + k; if (styled.get(key) !== v) { styled.set(key, v); el.style[k] = v; } };   // touch the page only when a value really changes
 function textAt(p) {
   const h = 1 - seg(p, P.hero[0], P.hero[1]);
   put(hero, 'opacity', h.toFixed(3)); put(hero, 'transform', `translate3d(0,${((1 - h) * -24).toFixed(1)}px,0)`); put(cue, 'opacity', h.toFixed(3));
-  const fin = seg(p, P.text[0], P.text[0] + 0.05), fout = 1 - seg(p, P.text[1] - 0.03, P.text[1] + 0.02), o = Math.min(fin, fout);
-  put(story, 'opacity', o.toFixed(3)); put(story, 'visibility', o > 0.01 ? 'visible' : 'hidden');
-  put(story, 'translate', `0 ${((1 - fin) * 28 - (1 - fout) * 28).toFixed(1)}px`);
+  // the story in four parts, one after another: each fades in, stays a while, and gives way to the next
+  const a = P.text[0], b = P.text[1], n = stories.length, w = (b - a) / n, f = w * 0.16;
+  stories.forEach((el, i) => {
+    const s0 = a + i * w, s1 = s0 + w;
+    const fin = seg(p, s0, s0 + f), fout = 1 - seg(p, s1 - f, s1), o = Math.min(fin, fout);
+    put(el, 'opacity', o.toFixed(3)); put(el, 'visibility', o > 0.01 ? 'visible' : 'hidden');
+    put(el, 'pointerEvents', o > 0.5 ? 'auto' : 'none');
+    put(el, 'translate', `0 ${((1 - fin) * 28 - (1 - fout) * 28).toFixed(1)}px`);
+  });
   put(prog, 'transform', `scaleX(${p.toFixed(4)})`);
 }
 
