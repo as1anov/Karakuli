@@ -545,7 +545,7 @@ function startScene() {
     heroScale = 1.1 * Math.min(vw * (narrow ? (wpx >= 600 ? 0.86 : 0.94) : 0.8) / A.W, vh * (narrow ? 0.34 : 0.46) / A.H);   // the pattern sits in the upper part, the headline has the lower part
     heroY = vh * (narrow ? 0.1 : 0.13);
     const cw = B.W + B.w, ch = B.H + B.w;
-    if (narrow) { L.s = Math.min(vw * 0.8 / cw, vh * 0.34 / ch); L.x = 0; L.y = vh * 0.21; }
+    if (narrow) { L.s = Math.min(vw * 0.8 / cw, vh * 0.34 / ch); L.x = 0; L.y = vh * 0.28; }
     else { L.s = Math.min(vw * 0.32 / cw, vh * 0.7 / ch); L.x = -vw * 0.21; L.y = -vh * 0.01; }
   }
   layout(); addEventListener('resize', layout);
