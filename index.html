@@ -3577,10 +3577,20 @@ service cloud.firestore {
             if (PRODUCTS[selectedPresetKey]) { const n = normalizeProductSize(selectedPresetKey, w, h); w = n.w; h = n.h; }
             if (SHAPES[selectedPresetKey]) h = w;
             const shouldCreateProject = !isResizingOnly && createProjectOnReset;
-            // Hanger, fewer or more hooks: the sheet grows or shrinks about its middle, so the drawing is moved to keep each hook's pattern
-            // on its own hook, counted from the left (7 -> 6: the first six stay where they are, what was on the seventh is past the right edge)
-            if (isResizingOnly && activeProductKey === 'hanger' && selectedPresetKey === 'hanger' && (segments.length || Object.keys(specialElements).length)) {
-                const n0 = hooksFromWidth(paperWidthMm), n1 = hooksFromWidth(w), half = Math.round(PRODUCTS.hanger.hooks.pitch * (LINE_WEIGHT / 12) / STEP) / 2, dx = Math.round((n0 - n1) * half);
+            const hookN0 = activeProductKey === 'hanger' ? hooksFromWidth(paperWidthMm) : 0;
+            paperWidthMm = PRODUCTS[selectedPresetKey] ? w : +w.toFixed(2);
+            paperHeightMm = +h.toFixed(2);
+            isPaperVisible = true;
+            if (!isResizingOnly || activeProductKey !== selectedPresetKey) { shelfOpts = { hooks: [], towel: false }; holeOff.clear(); plateHoleOn.clear(); plateBolts = true; }
+            activeProductKey = selectedPresetKey;
+            // Hanger, a hook added or taken away: it happens at the right end. The sheet keeps its left end, and the drawing is set so its
+            // first arm stands on the first hook (this also puts right a drawing that an older version left half a hook out of place)
+            if (isResizingOnly && hookN0 && activeProductKey === 'hanger' && (segments.length || Object.keys(specialElements).length)) {
+                const bands = hookBands(), y0 = bands && bands.length ? armZone(bands[0]).y0 - 0.6 : null;
+                const armXs = y0 == null ? [] : segments.filter(sg => sg.p1.x === sg.p2.x && sg.p1.y >= y0 && sg.p2.y >= y0).map(sg => sg.p1.x);
+                const half = Math.round(PRODUCTS.hanger.hooks.pitch * (LINE_WEIGHT / 12) / STEP) / 2;
+                let dx = Math.round((hookN0 - hooksFromWidth(paperWidthMm)) * half);
+                if (armXs.length && bands && bands.length) dx = Math.round((bands[0].lo + bands[0].hi) / 2) - Math.min(...armXs);
                 if (dx) {
                     saveState();
                     segments = segments.map(sg => ({ ...sg, p1: { ...sg.p1, x: sg.p1.x + dx }, p2: { ...sg.p2, x: sg.p2.x + dx } }));
@@ -3588,11 +3598,6 @@ service cloud.firestore {
                     curI += dx; invalidateGeometryCache(); setTimeout(() => { try { captureState(true); } catch (e) { } }, 0);
                 }
             }
-            paperWidthMm = PRODUCTS[selectedPresetKey] ? w : +w.toFixed(2);
-            paperHeightMm = +h.toFixed(2);
-            isPaperVisible = true;
-            if (!isResizingOnly || activeProductKey !== selectedPresetKey) { shelfOpts = { hooks: [], towel: false }; holeOff.clear(); plateHoleOn.clear(); plateBolts = true; }
-            activeProductKey = selectedPresetKey;
             if (activeProductKey === 'shelf') { shelfOpts.depth = undefined; invalidateGeometryCache(); }   // a size from the window is for the default foot (12 cm)
             if (activeProductKey === 'shelf' && shelfOpts.towel && shelfTowelBlock()) shelfOpts.towel = false;   // a sheet too narrow for the pocket loses it
             closeNewCanvasModal();
