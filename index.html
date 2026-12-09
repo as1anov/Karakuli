@@ -7120,6 +7120,11 @@ const PS = window.__playSvg;
             const steps = tlPrep.steps;
             let ok = !L.mid && !mid && L.frame >= 0 && frame > L.frame;
             for (let i = L.frame; ok && i < frame; i++) if (!steps[i] || !steps[i].pure) ok = false;
+            // a ring taken away (or turned into a diamond) leaves its hole cut in the picture: then the picture is made again
+            if (ok && holeR > 0) {
+                const goneNode = (fa, fb) => { const ea = fa.specialElements || {}, eb = fb.specialElements || {}; for (const id in ea) if (ea[id] && ea[id].isNode && !(eb[id] && eb[id].isNode)) return true; return false; };
+                for (let i = L.frame; ok && i < frame; i++) if (goneNode(tlHistory[i], tlHistory[i + 1])) ok = false;
+            }
             if (ok) { for (let i = L.frame; i < frame; i++) if (steps[i].segs.length) tlLayerStroke(c2, steps[i].segs); }
             else {
                 c2.save(); c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, L.cv.width, L.cv.height); c2.restore();
