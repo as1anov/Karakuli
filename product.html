@@ -33,7 +33,7 @@
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; background: var(--ink); }   /* pulled past the top (menu) or the foot (Contact): dark, like both ends of the page */
-body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.55 var(--font); -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: var(--ink); color: var(--ink); font: 400 16px/1.55 var(--font); -webkit-font-smoothing: antialiased; }
 ::selection { background: var(--saffron); color: var(--ink); }
 a { color: inherit; }
 button { font: inherit; color: inherit; }
@@ -54,7 +54,7 @@ button { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) { .nav, .view { transition: none; } }
 
 /* ---------- the page: the piece on the left (it stays while the options scroll), the choices on the right ---------- */
-.pp { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(360px, 1fr); gap: clamp(24px, 3vw, 48px); padding: 20px var(--pad) 72px; }
+.pp { background: var(--paper); display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(360px, 1fr); gap: clamp(24px, 3vw, 48px); padding: 20px var(--pad) 72px; }
 .view { position: sticky; top: calc(var(--nav-h) + 20px); align-self: start; height: calc(100vh - var(--nav-h) - 20px); height: calc(100svh - var(--nav-h) - 20px); display: flex; flex-direction: column; padding-bottom: 24px; }
 .stage { position: relative; flex: 1; min-height: 0; border-radius: var(--r-lg); overflow: hidden; background: var(--wall); }
 .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; transition: opacity .8s var(--ease-out); }
