@@ -3577,6 +3577,17 @@ service cloud.firestore {
             if (PRODUCTS[selectedPresetKey]) { const n = normalizeProductSize(selectedPresetKey, w, h); w = n.w; h = n.h; }
             if (SHAPES[selectedPresetKey]) h = w;
             const shouldCreateProject = !isResizingOnly && createProjectOnReset;
+            // Hanger, fewer or more hooks: the sheet grows or shrinks about its middle, so the drawing is moved to keep each hook's pattern
+            // on its own hook, counted from the left (7 -> 6: the first six stay where they are, what was on the seventh is past the right edge)
+            if (isResizingOnly && activeProductKey === 'hanger' && selectedPresetKey === 'hanger' && (segments.length || Object.keys(specialElements).length)) {
+                const n0 = hooksFromWidth(paperWidthMm), n1 = hooksFromWidth(w), half = Math.round(PRODUCTS.hanger.hooks.pitch * (LINE_WEIGHT / 12) / STEP) / 2, dx = Math.round((n0 - n1) * half);
+                if (dx) {
+                    saveState();
+                    segments = segments.map(sg => ({ ...sg, p1: { ...sg.p1, x: sg.p1.x + dx }, p2: { ...sg.p2, x: sg.p2.x + dx } }));
+                    const sp = {}; for (const id in specialElements) { const c = id.indexOf(','); sp[(+id.slice(0, c) + dx) + id.slice(c)] = specialElements[id]; } specialElements = sp;
+                    curI += dx; invalidateGeometryCache(); setTimeout(() => { try { captureState(true); } catch (e) { } }, 0);
+                }
+            }
             paperWidthMm = PRODUCTS[selectedPresetKey] ? w : +w.toFixed(2);
             paperHeightMm = +h.toFixed(2);
             isPaperVisible = true;
