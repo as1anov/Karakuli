@@ -318,6 +318,7 @@ if (matchMedia('(min-width: 821px)').matches) P.fall = [0.68, 0.95];   // wide s
   const wide = matchMedia('(min-width: 821px)').matches, sp0 = wide ? 580 : 370, E = 320, t0 = P.text[0] + 0.05, t1 = P.text[1] - 0.03;
   const m = q => (q * sp0 + (q >= t1 ? E : q > t0 ? (q - t0) / (t1 - t0) * E : 0)) / (sp0 + E);
   ['hero', 'morph', 'text', 'fall'].forEach(k => P[k] = P[k].map(m)); P.rest = m(t0);
+  P.morph[1] = Math.min(P.morph[1], P.rest);   // the pattern is whole by the place About lands on, however one gets there
 }
 const clamp01 = v => Math.max(0, Math.min(1, v)), seg = (v, a, b) => clamp01((v - a) / (b - a));
 const smooth = t => t * t * (3 - 2 * t);
