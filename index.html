@@ -17,7 +17,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@300..800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.4.0/p5.min.js"></script>
     <style>
         @media (inverted-colors: inverted) { html, body, canvas, img, video, svg { filter: none !important; -webkit-filter: none !important; } }   /* Smart Invert must not flip the app's own theme */
@@ -40,7 +40,7 @@
             --draw-cursor-color: #404040; 
             --active-key-color: #000000;
             --border-radius: 12px;
-            --main-font: 'Google Sans', 'Google Sans Flex', 'Helvetica Neue', Arial, sans-serif;
+            --main-font: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
             --tb: 40px;
             --tbar-bg: #e9e8e8;   /* every toolbar / floating panel */
             --btn-on: #a7a9ac;    /* a selected button */
@@ -3021,7 +3021,7 @@ service cloud.firestore {
         // Bend lines: dashed red, over the whole width of the sheet, always ABOVE the pattern (drawn after it),
         // each labelled on the left, outside the sheet: PATTERN END (where the pattern stops) or BEND LINE (a fold).
         // one type for every label on the canvas (bend lines, depth, shelf options): the site's font, 11 px, semibold
-        function canvasFont() { return `600 ${11 / zoom}px 'Google Sans', 'Google Sans Flex', 'Helvetica Neue', Arial, sans-serif`; }
+        function canvasFont() { return `600 ${11 / zoom}px 'Archivo', 'Helvetica Neue', Arial, sans-serif`; }
         function drawBendLines() {
             if (templateKind() !== 'product') return;
             const MM = LINE_WEIGHT / 12, wPx = paperWidthMm * MM, hPx = paperHeightMm * MM;
@@ -4646,7 +4646,7 @@ service cloud.firestore {
             caps: { W: ['#5aa9ff', '#1f6fe0'], S: ['#4fe0a0', '#139b63'], L: ['#ff7a95', '#e0284f'] },
             text: '#f3f6fb', dim: 'rgba(205, 216, 236, 0.62)', accent: '#6fd3ff', gold: '#ffd36b', red: '#ff5f7a'
         };
-        const BW_FONT_FACE = '"Google Sans Flex", "Google Sans", system-ui, -apple-system, sans-serif';
+        const BW_FONT_FACE = '"Archivo", system-ui, -apple-system, sans-serif';
 
         // ---------- sound: short synth effects on Web Audio ----------
         const BWS = {
@@ -6121,7 +6121,7 @@ service cloud.firestore {
                 <div id="im-msg"><b id="im-m1"></b><span id="im-m2"></span></div>`;
             document.body.appendChild(el);
             const st = document.createElement('style'); st.id = 'im-style';
-            st.textContent = `#im-root{position:fixed;inset:0;z-index:5000;background:#dbe7f5;touch-action:none;-webkit-user-select:none;user-select:none;font-family:"Google Sans Flex","Google Sans",system-ui,-apple-system,sans-serif;color:#14233f}
+            st.textContent = `#im-root{position:fixed;inset:0;z-index:5000;background:#dbe7f5;touch-action:none;-webkit-user-select:none;user-select:none;font-family:"Archivo",system-ui,-apple-system,sans-serif;color:#14233f}
                 #im-cv{position:absolute;inset:0;width:100%;height:100%;display:block}
                 #im-frost{position:absolute;inset:0;pointer-events:none;-webkit-backdrop-filter:blur(1.2px) saturate(.88) brightness(1.03);backdrop-filter:blur(1.2px) saturate(.88) brightness(1.03);background:rgba(225,240,255,.06);
                   -webkit-mask-image:linear-gradient(to right,#000,rgba(0,0,0,.5) 3%,transparent 8%,transparent 92%,rgba(0,0,0,.5) 97%,#000),linear-gradient(to bottom,#000,rgba(0,0,0,.5) 2%,transparent 5%,transparent 95%,rgba(0,0,0,.5) 98%,#000);
@@ -6206,7 +6206,7 @@ service cloud.firestore {
         function imSnowText(txt) {
             const L = txt === 'Tap to START' ? ['Tap', 'to', 'START'] : [txt], LH = 0.98;
             const dpr = Math.min(2, devicePixelRatio || 1) * 1.5, cw = Math.min(innerWidth - 24, 520), fs = 100, tmp = document.createElement('canvas'), tc = tmp.getContext('2d');
-            tc.font = `900 ${fs}px "Google Sans Flex","Google Sans",system-ui,-apple-system,sans-serif`; const tw = Math.max(...L.map(t => tc.measureText(t).width));
+            tc.font = `900 ${fs}px "Archivo",system-ui,-apple-system,sans-serif`; const tw = Math.max(...L.map(t => tc.measureText(t).width));
             const k = Math.min(cw * 0.92 / tw, L.length > 1 ? 1.25 : 9, (innerHeight * 0.6) / (fs * LH * L.length)) * (L.length > 1 ? 0.6 : 1), h = Math.ceil(fs * k * (LH * L.length + 0.5));
             const cv = document.createElement('canvas'); cv.width = Math.round(cw * dpr); cv.height = Math.round(h * dpr); cv.style.width = cw + 'px'; cv.style.height = h + 'px';
             const c = cv.getContext('2d'); c.scale(dpr, dpr); c.font = tc.font; c.textAlign = 'center'; c.textBaseline = 'middle'; c.save(); c.translate(cw / 2, h / 2); c.scale(k, k);
@@ -6447,7 +6447,7 @@ service cloud.firestore {
                 if (f.e) { if (f.t > f.life) return false; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += lw * 10 * dt; c.save(); c.globalAlpha = Math.max(0, Math.min(1, (f.life - f.t) / 0.4)); c.font = `${Math.round(lw * s * f.sz)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; c.fillStyle = '#000'; c.shadowColor = 'transparent'; c.shadowBlur = 0; c.textAlign = 'center'; c.textBaseline = 'middle'; c.translate(ox + f.x * s, oy + f.y * s); c.rotate(f.rot * Math.max(0, f.t)); c.fillText(f.e, 0, 0); c.restore(); return true; }
                 if (f.p) { const L = f.life || 0.7; if (f.t > L) return false; f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= 0.92; f.vy *= 0.92; c.fillStyle = f.h != null ? `hsla(${f.h},95%,58%,${Math.max(0, 1 - f.t / L)})` : f.gold ? `rgba(255,214,107,${1 - f.t / L})` : f.tele ? `rgba(196,176,255,${1 - f.t / L})` : `rgba(255,255,255,${1 - f.t / L})`; c.beginPath(); c.arc(ox + f.x * s, oy + f.y * s, Math.max(1.2, lw * s * (f.h != null ? 0.05 : 0.035)), 0, 6.283); c.fill(); return true; }
                 if (f.t > 1.1) return false;
-                c.save(); c.globalAlpha = Math.min(1, (1.1 - f.t) / 0.4); c.fillStyle = f.gold ? '#ffd36b' : '#eaf4ff'; c.font = `700 ${Math.round((f.gold ? 34 : 36) * (1 + 0.25 * Math.max(0, 1 - f.t * 6)))}px "Google Sans Flex","Google Sans",system-ui,sans-serif`; c.textAlign = 'center';
+                c.save(); c.globalAlpha = Math.min(1, (1.1 - f.t) / 0.4); c.fillStyle = f.gold ? '#ffd36b' : '#eaf4ff'; c.font = `700 ${Math.round((f.gold ? 34 : 36) * (1 + 0.25 * Math.max(0, 1 - f.t * 6)))}px "Archivo",system-ui,sans-serif`; c.textAlign = 'center';
                 c.shadowColor = 'rgba(0,0,0,0.6)'; c.shadowBlur = 6; c.fillText(f.s, ox + f.x * s, oy + f.y * s - lw * s * 0.4 - f.t * 70); c.restore(); return true;
             });
             // a soft blue dusk at the edges so the lights glow
