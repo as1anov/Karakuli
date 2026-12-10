@@ -422,9 +422,9 @@ void main(){
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       sx.drawImage(cv, fi * F, 0, F, F);
     }
-    if (fi < N) requestAnimationFrame(drawSome); else finish();
+    if (fi < N) setTimeout(drawSome, 16); else finish();
   };
-  requestAnimationFrame(drawSome);
+  setTimeout(drawSome, 0);
   function finish() {
   // The strip is slid one frame at a time. Not with steps(), which some phones run on the busy page thread (so the turn hung while the
   // 3D view loaded), but with a held keyframe per frame and an instant jump between them: a plain linear transform, run by the compositor.

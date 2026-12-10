@@ -12217,7 +12217,7 @@ setInterval(() => {
         if (q.has('mat')) setState({ mat: q.get('mat'), color: q.get('color') || null, t: +q.get('t') || undefined, hooks: q.get('hooks') === '1', towel: q.get('towel') === '1' });
         await window.open3D();
         for (let i = 0; i < 300 && !(V() && V().R && V().R.model); i++) await new Promise(r => setTimeout(r, 100));
-        for (let i = 0; i < 3; i++) await new Promise(r => requestAnimationFrame(() => r()));   // the model is really on screen (its first, slowest frames are drawn) before the shop drops its loader
+        for (let i = 0; i < 3; i++) await new Promise(r => { requestAnimationFrame(() => r()); setTimeout(r, 1500); });   // the model is really on screen (its first, slowest frames are drawn) before the shop drops its loader
         live = true;
         post({ k3d: 'ready', product: activeProductKey });
     }
