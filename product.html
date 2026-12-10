@@ -360,6 +360,7 @@ $('pd-order').onsubmit = e => {
 /* Diamond loader: a slightly rounded octahedron, ray-marched in WebGL with soft light. CSS faces stay as a fallback. */
 (function () {
   const gem = document.getElementById('pill'); if (!gem) return;
+  return;   /* the loader is the CSS 3D diamond: a plain linear turn runs on the compositor and keeps turning while the 3D view loads. The pre-rendered strip below (stepped frames) stalled on phones. */
   const cv = gem.querySelector('canvas');
   const gl = cv && cv.getContext('webgl', { premultipliedAlpha: false, alpha: true, antialias: false, preserveDrawingBuffer: true });
   if (!gl) return;
