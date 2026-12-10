@@ -68,12 +68,16 @@ button { font: inherit; color: inherit; }
 .gem.off { opacity: 0; }
 .stage.live .gem { left: calc(100% - 34px); top: 34px; transform: scale(.45); }
 .gem b { position: absolute; left: 0; top: 0; transform-style: preserve-3d; animation: gemturn 2.6s linear infinite; }
-.gem i { position: absolute; left: -19.2px; width: 38.4px; height: 33.28px; backface-visibility: hidden; overflow: hidden; background: #eef1f4; animation: gemshade 2.6s linear infinite; }   /* the face's own colour is the bright rim: its edges and corners catch the light */
-.gem i::before { content: ""; position: absolute; inset: 0; background: var(--c); }
-.gem i.u::before { clip-path: polygon(50% 7%, 95.5% 97%, 4.5% 97%); background-image: linear-gradient(to bottom, rgba(255,255,255,.35), rgba(255,255,255,0) 70%); }
-.gem i.d::before { clip-path: polygon(4.5% 3%, 95.5% 3%, 50% 93%); background-image: linear-gradient(to bottom, rgba(0,0,0,0) 30%, rgba(0,0,0,.18)); }
-.gem i::after { content: ""; position: absolute; top: -20%; bottom: -20%; left: -60%; width: 40%; background: linear-gradient(100deg, rgba(255,255,255,0), rgba(255,255,255,.75) 50%, rgba(255,255,255,0)); animation: gemglint 2.6s linear infinite; animation-delay: inherit; }   /* a line of light runs across each face as it turns to the viewer */
-@keyframes gemglint { 0%, 55% { transform: translateX(0); } 85%, 100% { transform: translateX(450%); } }
+.gem i { position: absolute; left: -19.2px; width: 38.4px; height: 33.28px; backface-visibility: hidden; overflow: hidden; background: var(--c); animation: gemshade 2.6s linear infinite; }
+.gem i.u { background-image: linear-gradient(to bottom, rgba(255,255,255,.35), rgba(255,255,255,0) 70%); }
+.gem i.d { background-image: linear-gradient(to bottom, rgba(0,0,0,0) 30%, rgba(0,0,0,.18)); }
+/* steel: the room is reflected in each face as bands of light and dark that slide across it while it turns, with one sharp bright streak */
+.gem i::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 400%; mix-blend-mode: soft-light;
+  background: linear-gradient(90deg, rgba(0,0,0,.55) 0%, rgba(255,255,255,.2) 9%, rgba(0,0,0,.35) 17%, rgba(255,255,255,.95) 24%, #fff 25%, rgba(255,255,255,.95) 26%, rgba(0,0,0,.4) 33%, rgba(255,255,255,.3) 41%, rgba(0,0,0,.5) 50%,
+    rgba(0,0,0,.55) 50%, rgba(255,255,255,.2) 59%, rgba(0,0,0,.35) 67%, rgba(255,255,255,.95) 74%, #fff 75%, rgba(255,255,255,.95) 76%, rgba(0,0,0,.4) 83%, rgba(255,255,255,.3) 91%, rgba(0,0,0,.5) 100%);
+  animation: gemsheen 2.6s linear infinite; animation-delay: inherit; }
+.gem i.u::after { background-color: transparent; }
+@keyframes gemsheen { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 .gem canvas { display: none; }
 .gemv { position: absolute; left: -45px; top: -45px; width: 90px; height: 90px; overflow: hidden; }
 .gemv div { width: 2160px; height: 90px; background-size: 100% 100%; will-change: transform; animation: gemstrip .8s steps(24) infinite; }
