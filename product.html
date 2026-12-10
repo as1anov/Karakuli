@@ -68,31 +68,25 @@ button { font: inherit; color: inherit; }
 .gem.off { opacity: 0; }
 .stage.live .gem { left: calc(100% - 34px); top: 34px; transform: scale(.45); }
 .gem b { position: absolute; left: 0; top: 0; transform-style: preserve-3d; animation: gemturn 2.6s linear infinite; }
-.gem i { position: absolute; left: -19.2px; width: 38.4px; height: 33.28px; backface-visibility: hidden; overflow: hidden; background: var(--c); animation: gemshade 2.6s linear infinite; }
+.gem i { position: absolute; left: -24px; width: 48px; height: 41.6px; backface-visibility: hidden; animation: gemshade 2.6s linear infinite; }
 .gem i.u { background-image: linear-gradient(to bottom, rgba(255,255,255,.35), rgba(255,255,255,0) 70%); }
 .gem i.d { background-image: linear-gradient(to bottom, rgba(0,0,0,0) 30%, rgba(0,0,0,.18)); }
-/* steel: the room is reflected in each face as bands of light and dark that slide across it while it turns, with one sharp bright streak */
-.gem i::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 400%; mix-blend-mode: soft-light;
-  background: linear-gradient(90deg, rgba(0,0,0,.55) 0%, rgba(255,255,255,.2) 9%, rgba(0,0,0,.35) 17%, rgba(255,255,255,.95) 24%, #fff 25%, rgba(255,255,255,.95) 26%, rgba(0,0,0,.4) 33%, rgba(255,255,255,.3) 41%, rgba(0,0,0,.5) 50%,
-    rgba(0,0,0,.55) 50%, rgba(255,255,255,.2) 59%, rgba(0,0,0,.35) 67%, rgba(255,255,255,.95) 74%, #fff 75%, rgba(255,255,255,.95) 76%, rgba(0,0,0,.4) 83%, rgba(255,255,255,.3) 91%, rgba(0,0,0,.5) 100%);
-  animation: gemsheen 2.6s linear infinite; animation-delay: inherit; }
-.gem i.u::after { background-color: transparent; }
-@keyframes gemsheen { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 .gem canvas { display: none; }
 .gemv { position: absolute; left: -45px; top: -45px; width: 90px; height: 90px; overflow: hidden; }
 .gemv div { width: 2160px; height: 90px; background-size: 100% 100%; will-change: transform; animation: gemstrip .8s steps(24) infinite; }
 @keyframes gemstrip { to { transform: translateX(-2160px); } }
 .gem.gl b { display: none; }
-.gem i.u { top: -33.28px; transform-origin: 50% 100%; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.gem i.u { top: -41.6px; transform-origin: 50% 100%; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .gem i.d { top: 0; transform-origin: 50% 0; clip-path: polygon(0 0, 100% 0, 50% 100%); }
-.gem i.u:nth-child(1) { transform: rotateY(45deg) translateZ(19.2px) rotateX(35.26deg); --c: #b8bbbf; animation-delay: -0.000s; }
-.gem i.u:nth-child(2) { transform: rotateY(135deg) translateZ(19.2px) rotateX(35.26deg); --c: #b8bbbf; animation-delay: -0.650s; }
-.gem i.u:nth-child(3) { transform: rotateY(225deg) translateZ(19.2px) rotateX(35.26deg); --c: #b8bbbf; animation-delay: -1.300s; }
-.gem i.u:nth-child(4) { transform: rotateY(315deg) translateZ(19.2px) rotateX(35.26deg); --c: #b8bbbf; animation-delay: -1.950s; }
-.gem i.d:nth-child(5) { transform: rotateY(45deg) translateZ(19.2px) rotateX(-35.26deg); --c: #8f9297; animation-delay: -0.000s; }
-.gem i.d:nth-child(6) { transform: rotateY(135deg) translateZ(19.2px) rotateX(-35.26deg); --c: #8f9297; animation-delay: -0.650s; }
-.gem i.d:nth-child(7) { transform: rotateY(225deg) translateZ(19.2px) rotateX(-35.26deg); --c: #8f9297; animation-delay: -1.300s; }
-.gem i.d:nth-child(8) { transform: rotateY(315deg) translateZ(19.2px) rotateX(-35.26deg); --c: #8f9297; animation-delay: -1.950s; }
+.gem i.u:nth-child(1) { transform: rotateY(45deg) translateZ(24px) rotateX(35.26deg); background: #b8bbbf; animation-delay: -0.000s; }
+.gem i.u:nth-child(2) { transform: rotateY(135deg) translateZ(24px) rotateX(35.26deg); background: #b8bbbf; animation-delay: -0.650s; }
+.gem i.u:nth-child(3) { transform: rotateY(225deg) translateZ(24px) rotateX(35.26deg); background: #b8bbbf; animation-delay: -1.300s; }
+.gem i.u:nth-child(4) { transform: rotateY(315deg) translateZ(24px) rotateX(35.26deg); background: #b8bbbf; animation-delay: -1.950s; }
+.gem i.d:nth-child(5) { transform: rotateY(45deg) translateZ(24px) rotateX(-35.26deg); background: #8f9297; animation-delay: -0.000s; }
+.gem i.d:nth-child(6) { transform: rotateY(135deg) translateZ(24px) rotateX(-35.26deg); background: #8f9297; animation-delay: -0.650s; }
+.gem i.d:nth-child(7) { transform: rotateY(225deg) translateZ(24px) rotateX(-35.26deg); background: #8f9297; animation-delay: -1.300s; }
+.gem i.d:nth-child(8) { transform: rotateY(315deg) translateZ(24px) rotateX(-35.26deg); background: #8f9297; animation-delay: -1.950s; }
+@keyframes gemturn { from { transform: rotateY(0deg); } to { transform: rotateY(360deg); } }
 @keyframes gemshade { 0% { filter: brightness(1.25); } 25% { filter: brightness(.72); } 50% { filter: brightness(.55); } 75% { filter: brightness(.9); } 100% { filter: brightness(1.25); } }
 .cams { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: flex; flex-wrap: nowrap; justify-content: center; gap: 4px; max-width: calc(100% - 16px); transition: opacity .3s; }
 .stage:not(.live) .cams { opacity: 0; pointer-events: none; }
@@ -366,7 +360,6 @@ $('pd-order').onsubmit = e => {
 /* Diamond loader: a slightly rounded octahedron, ray-marched in WebGL with soft light. CSS faces stay as a fallback. */
 (function () {
   const gem = document.getElementById('pill'); if (!gem) return;
-  return;   /* the loader is the CSS 3D diamond: a plain linear turn runs on the compositor and keeps turning while the 3D view loads. The pre-rendered strip below (stepped frames) stalled on phones. */
   const cv = gem.querySelector('canvas');
   const gl = cv && cv.getContext('webgl', { premultipliedAlpha: false, alpha: true, antialias: false, preserveDrawingBuffer: true });
   if (!gl) return;
