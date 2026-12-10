@@ -407,18 +407,25 @@ void main(){
   const la = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(la); gl.vertexAttribPointer(la, 2, gl.FLOAT, false, 0, 0);
   const uR = gl.getUniformLocation(pr, 'R'), uT = gl.getUniformLocation(pr, 'T');
   /* Pre-render a quarter turn (the octahedron repeats every 90 degrees) into a sprite strip, then play it with a CSS transform animation, which runs off the main thread and cannot stutter while the 3D scene loads. */
-  const N = 24, F = 180, S = 360;
+  const N = 24, F = 230, S = 230;   // 76.5 css px at 3x: sharp on every phone, and far less work than before
   cv.width = cv.height = S;
   gl.viewport(0, 0, S, S);
   gl.uniform2f(uR, S, S);
   const sp = document.createElement('canvas'); sp.width = F * N; sp.height = F;
   const sx = sp.getContext('2d'); sx.imageSmoothingQuality = 'high';
-  for (let i = 0; i < N; i++) {
-    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.uniform1f(uT, i / N * Math.PI / 2);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    sx.drawImage(cv, i * F, 0, F, F);
-  }
+  // the frames are drawn a few per animation frame, so the page (and the CSS diamond turning meanwhile) never stalls on them
+  let fi = 0;
+  const drawSome = () => {
+    for (let k = 0; k < 3 && fi < N; k++, fi++) {
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniform1f(uT, fi / N * Math.PI / 2);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      sx.drawImage(cv, fi * F, 0, F, F);
+    }
+    if (fi < N) requestAnimationFrame(drawSome); else finish();
+  };
+  requestAnimationFrame(drawSome);
+  function finish() {
   // The strip is slid one frame at a time. Not with steps(), which some phones run on the busy page thread (so the turn hung while the
   // 3D view loaded), but with a held keyframe per frame and an instant jump between them: a plain linear transform, run by the compositor.
   const W = 76.5, kf = [];
@@ -436,6 +443,7 @@ void main(){
     };
     Promise.race([img.decode ? img.decode().catch(() => {}) : Promise.resolve(), new Promise(r => setTimeout(r, 700))]).then(show);   // decoded first, so the first turn does not hitch
   });
+  }
 })();
 </script>
 <script type="module">
