@@ -72,6 +72,8 @@ button { font: inherit; color: inherit; }
 .gem i.u { background-image: linear-gradient(to bottom, rgba(255,255,255,.35), rgba(255,255,255,0) 70%); }
 .gem i.d { background-image: linear-gradient(to bottom, rgba(0,0,0,0) 30%, rgba(0,0,0,.18)); }
 .gem canvas { display: none; }
+.gem.live3 canvas { display: block; position: absolute; left: -38.25px; top: -38.25px; width: 76.5px; height: 76.5px; }
+.gem.live3 b, .gem.live3 .gemv { display: none; }
 .gemv { position: absolute; left: -38.25px; top: -38.25px; width: 76.5px; height: 76.5px; overflow: hidden; }
 .gemv div { width: 1836px; height: 76.5px; background-size: 100% 100%; will-change: transform; animation: gemstrip .8s linear infinite; }
 .gem > b { scale: .85; }
@@ -360,9 +362,7 @@ $('pd-order').onsubmit = e => {
 /* Diamond loader: a slightly rounded octahedron, ray-marched in WebGL with soft light. CSS faces stay as a fallback. */
 (function () {
   const gem = document.getElementById('pill'); if (!gem) return;
-  const cv = gem.querySelector('canvas');
-  const gl = cv && cv.getContext('webgl', { premultipliedAlpha: false, alpha: true, antialias: false, preserveDrawingBuffer: true });
-  if (!gl) return;
+  let cv = gem.querySelector('canvas'); if (!cv) return;
   const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
   const FS = `precision highp float;
 uniform vec2 R;uniform float T;
@@ -397,6 +397,39 @@ void main(){
  col*=vec3(.93,.95,1.);
  col=col/(1.+.15*col);
  gl_FragColor=vec4(col,1.);}`;
+  /* Best: the diamond is drawn live, frame by frame, in a worker (OffscreenCanvas). The worker does not share the page's thread, so the
+     turn stays smooth at the screen's own rate while the page builds the 3D view, on computer, iPad and phone alike. */
+  if (cv.transferControlToOffscreen && typeof OffscreenCanvas !== 'undefined' && window.Worker) {
+    const W_SRC = `let gl,pr,uR,uT,run=true,t0=0,cvs;
+const VS=${JSON.stringify(VS)},FS=${JSON.stringify(FS)};
+const raf=self.requestAnimationFrame?f=>self.requestAnimationFrame(f):f=>setTimeout(()=>f(performance.now()),16);
+function sh(t,src){const o=gl.createShader(t);gl.shaderSource(o,src);gl.compileShader(o);return gl.getShaderParameter(o,gl.COMPILE_STATUS)?o:null;}
+function frame(now){if(!run)return;if(!t0)t0=now;gl.uniform1f(uT,((now-t0)/800)*Math.PI/2);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3);raf(frame);}
+onmessage=e=>{const m=e.data;
+ if(m.canvas){cvs=m.canvas;gl=cvs.getContext('webgl',{premultipliedAlpha:false,alpha:true,antialias:false});if(!gl){postMessage('fail');return;}
+  const v=sh(gl.VERTEX_SHADER,VS),f=sh(gl.FRAGMENT_SHADER,FS);if(!v||!f){postMessage('fail');return;}
+  pr=gl.createProgram();gl.attachShader(pr,v);gl.attachShader(pr,f);gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS)){postMessage('fail');return;}
+  gl.useProgram(pr);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  const la=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(la);gl.vertexAttribPointer(la,2,gl.FLOAT,false,0,0);
+  uR=gl.getUniformLocation(pr,'R');uT=gl.getUniformLocation(pr,'T');cvs.width=cvs.height=m.size;gl.viewport(0,0,m.size,m.size);gl.uniform2f(uR,m.size,m.size);
+  postMessage('ok');raf(frame);}
+ else if('run' in m){const was=run;run=m.run;if(run&&!was)raf(frame);}};`;
+    try {
+      const wk = new Worker(URL.createObjectURL(new Blob([W_SRC], { type: 'text/javascript' })));
+      const size = Math.round(76.5 * Math.min(3, Math.max(2, devicePixelRatio || 1)));
+      const off = cv.transferControlToOffscreen();
+      wk.onmessage = e => { if (e.data === 'ok') gem.classList.add('live3'); };
+      wk.onerror = () => {};
+      wk.postMessage({ canvas: off, size }, [off]);
+      // drawing only while the diamond can be seen
+      const sync = () => wk.postMessage({ run: !gem.classList.contains('off') && !document.hidden });
+      new MutationObserver(sync).observe(gem, { attributes: true, attributeFilter: ['class'] });
+      document.addEventListener('visibilitychange', sync);
+      return;
+    } catch (e) { /* fall through to the pre-rendered strip on a fresh canvas */ const c2 = document.createElement('canvas'); c2.setAttribute('aria-hidden', 'true'); cv.replaceWith(c2); cv = c2; }
+  }
+  const gl = cv.getContext('webgl', { premultipliedAlpha: false, alpha: true, antialias: false, preserveDrawingBuffer: true });
+  if (!gl) return;
   function sh(type, src) { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); return gl.getShaderParameter(o, gl.COMPILE_STATUS) ? o : null; }
   const v = sh(gl.VERTEX_SHADER, VS), f = sh(gl.FRAGMENT_SHADER, FS); if (!v || !f) return;
   const pr = gl.createProgram(); gl.attachShader(pr, v); gl.attachShader(pr, f); gl.linkProgram(pr);
@@ -419,7 +452,7 @@ void main(){
     for (let k = 0; k < 3 && fi < N; k++, fi++) {
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.uniform1f(uT, fi / N * Math.PI / 2);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.drawArrays(gl.TRIANGLES, 0, 3); gl.finish();   // finished before it is copied: some phones copied a still empty frame
       sx.drawImage(cv, fi * F, 0, F, F);
     }
     if (fi < N) setTimeout(drawSome, 16); else finish();
