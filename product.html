@@ -425,7 +425,8 @@ void main(){
     urls.push(fc.toDataURL('image/png'));
   }
   // shown only once every frame is decoded, so the first turn does not hitch; until then the CSS diamond turns
-  Promise.all(urls.map(u => { const im = new Image(); im.src = u; return im.decode ? im.decode().catch(() => {}) : Promise.resolve(); })).then(() => {
+  const decoded = Promise.all(urls.map(u => { const im = new Image(); im.src = u; return im.decode ? im.decode().catch(() => {}) : Promise.resolve(); }));
+  Promise.race([decoded, new Promise(r => setTimeout(r, 700))]).then(() => {   // decode() can wait forever in some browsers: never hold the frames back for long
     const box = document.createElement('div'); box.className = 'gemv';
     urls.forEach((u, i) => { const d = document.createElement('div'); d.style.backgroundImage = 'url(' + u + ')'; d.style.animationDelay = (-(N - i) / N * 0.8).toFixed(4) + 's'; box.appendChild(d); });
     gem.insertBefore(box, gem.firstChild); gem.classList.add('gl');
