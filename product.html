@@ -72,11 +72,8 @@ button { font: inherit; color: inherit; }
 .gem i.u { background-image: linear-gradient(to bottom, rgba(255,255,255,.35), rgba(255,255,255,0) 70%); }
 .gem i.d { background-image: linear-gradient(to bottom, rgba(0,0,0,0) 30%, rgba(0,0,0,.18)); }
 .gem canvas { display: none; }
-.gemv { position: absolute; left: -38.25px; top: -38.25px; width: 76.5px; height: 76.5px; }
-/* the 24 pre-rendered frames lie on top of each other and each is shown for its 1/24 of the turn by an opacity step: opacity runs on the
-   compositor in every browser, so the turn never stops while the page is busy loading the 3D view (a stepped slide of one long strip did) */
-.gemv div { position: absolute; inset: 0; background-size: 100% 100%; opacity: 0; will-change: opacity; animation: gemframe .8s linear infinite; }
-@keyframes gemframe { 0%, 4.35% { opacity: 1; } 4.36%, 100% { opacity: 0; } }   /* a hair longer than 1/24, so two frames overlap for an instant and there is never a gap */
+.gemv { position: absolute; left: -38.25px; top: -38.25px; width: 76.5px; height: 76.5px; overflow: hidden; }
+.gemv div { width: 1836px; height: 76.5px; background-size: 100% 100%; will-change: transform; animation: gemstrip .8s linear infinite; }
 .gem > b { scale: .85; }
 .gem.gl b { display: none; }
 .gem i.u { top: -41.6px; transform-origin: 50% 100%; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
@@ -414,22 +411,30 @@ void main(){
   cv.width = cv.height = S;
   gl.viewport(0, 0, S, S);
   gl.uniform2f(uR, S, S);
-  // each frame is its own small picture: one long strip used by 24 layers made the phone keep 24 copies of it, and it dropped them
-  const urls = [];
+  const sp = document.createElement('canvas'); sp.width = F * N; sp.height = F;
+  const sx = sp.getContext('2d'); sx.imageSmoothingQuality = 'high';
   for (let i = 0; i < N; i++) {
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform1f(uT, i / N * Math.PI / 2);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    const fc = document.createElement('canvas'); fc.width = fc.height = F;
-    const fx = fc.getContext('2d'); fx.imageSmoothingQuality = 'high'; fx.drawImage(cv, 0, 0, F, F);
-    urls.push(fc.toDataURL('image/png'));
+    sx.drawImage(cv, i * F, 0, F, F);
   }
-  // shown only once every frame is decoded, so the first turn does not hitch; until then the CSS diamond turns
-  const decoded = Promise.all(urls.map(u => { const im = new Image(); im.src = u; return im.decode ? im.decode().catch(() => {}) : Promise.resolve(); }));
-  Promise.race([decoded, new Promise(r => setTimeout(r, 700))]).then(() => {   // decode() can wait forever in some browsers: never hold the frames back for long
-    const box = document.createElement('div'); box.className = 'gemv';
-    urls.forEach((u, i) => { const d = document.createElement('div'); d.style.backgroundImage = 'url(' + u + ')'; d.style.animationDelay = (-(N - i) / N * 0.8).toFixed(4) + 's'; box.appendChild(d); });
-    gem.insertBefore(box, gem.firstChild); gem.classList.add('gl');
+  // The strip is slid one frame at a time. Not with steps(), which some phones run on the busy page thread (so the turn hung while the
+  // 3D view loaded), but with a held keyframe per frame and an instant jump between them: a plain linear transform, run by the compositor.
+  const W = 76.5, kf = [];
+  for (let i = 0; i < N; i++) { const a = (i / N * 100).toFixed(3), b = ((i + 1) / N * 100 - 0.001).toFixed(3); kf.push(`${a}%, ${b}% { transform: translateX(${(-i * W).toFixed(2)}px); }`); }
+  kf.push(`100% { transform: translateX(${(-(N - 1) * W).toFixed(2)}px); }`);
+  const st = document.createElement('style'); st.textContent = `@keyframes gemstrip { ${kf.join(' ')} }`; document.head.appendChild(st);
+  sp.toBlob(blob => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob), img = new Image(); img.src = url;
+    const show = () => {
+      const box = document.createElement('div'), strip = document.createElement('div');
+      box.className = 'gemv'; strip.style.backgroundImage = 'url(' + url + ')';
+      box.appendChild(strip); gem.insertBefore(box, gem.firstChild);
+      gem.classList.add('gl');
+    };
+    Promise.race([img.decode ? img.decode().catch(() => {}) : Promise.resolve(), new Promise(r => setTimeout(r, 700))]).then(show);   // decoded first, so the first turn does not hitch
   });
 })();
 </script>
