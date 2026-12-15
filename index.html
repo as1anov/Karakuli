@@ -8160,7 +8160,7 @@ const PS = window.__playSvg;
                 const size0 = parseFloat(t.getAttribute('font-size') || t.parentNode.getAttribute('font-size')) || 3, sc0 = scaleOf(t), dim = !!t.closest('#annotations');
                 const size = Math.max(size0, (dim ? PLOT.minDim : PLOT.minText) / sc0);   // large enough for a pen: dimension figures at least 4 mm, other text 2.5 mm
                 const x = parseFloat(t.getAttribute('x')) || 0, y = parseFloat(t.getAttribute('y')) || 0, tr = t.getAttribute('transform');
-                const p = el('path', { d: plotTextD(t.textContent, size, t.getAttribute('text-anchor'), dim ? 0 : ubWidth(t.textContent, size0, parseInt(t.getAttribute('font-weight')) || 400) * (t.textContent.length > 40 ? 1 : 1.3)), transform: `${tr ? tr + ' ' : ''}translate(${x} ${y})` });
+                const p = el('path', { d: plotTextD(t.textContent, size, t.getAttribute('text-anchor'), dim ? 0 : ubWidth(t.textContent, size0, parseInt(t.getAttribute('font-weight')) || 400) * (t.textContent.length > 40 ? 1 : 1.2)), transform: `${tr ? tr + ' ' : ''}translate(${x} ${y})` });
                 t.replaceWith(p);
             });
             [...svg.querySelectorAll('line[stroke-dasharray]')].forEach(l => {
