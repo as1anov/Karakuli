@@ -8163,6 +8163,8 @@ const PS = window.__playSvg;
                 const p = el('path', { d: plotTextD(t.textContent, size, t.getAttribute('text-anchor'), dim ? 0 : ubWidth(t.textContent, size0, parseInt(t.getAttribute('font-weight')) || 400) * (t.textContent.length > 40 ? 1 : 1.2)), transform: `${tr ? tr + ' ' : ''}translate(${x} ${y})` });
                 t.replaceWith(p);
             });
+            // dimension arrowheads 20 % larger for the pen
+            [...svg.querySelectorAll('#annotations path')].forEach(p => { const tr = p.getAttribute('transform'); if (/^M0 0L/.test(p.getAttribute('d') || '') && tr && /rotate/.test(tr)) p.setAttribute('transform', tr + ' scale(1.2)'); });
             [...svg.querySelectorAll('line[stroke-dasharray]')].forEach(l => {
                 const [on, off] = l.getAttribute('stroke-dasharray').split(/[ ,]+/).map(Number), x1 = +l.getAttribute('x1'), y1 = +l.getAttribute('y1'), x2 = +l.getAttribute('x2'), y2 = +l.getAttribute('y2');
                 const len = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / len, uy = (y2 - y1) / len; let d = '';
