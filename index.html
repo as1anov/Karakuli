@@ -7880,7 +7880,9 @@ const PS = window.__playSvg;
             const k = LINE_WEIGHT / 12;               // px per mm
             const W = paperWidthMm, H = paperHeightMm;
             const G = productGeom(activeProductKey, W, H);
-            const pad = { l: 78 * k, t: 24 * k, r: 40 * k, b: 12 * k };
+            // the pen-plotter file writes the figures larger (PLOT.minDim on paper): there the vertical dimensions stand further out
+            const gA = window.__plotSc ? (PLOT.minDim + 3) / window.__plotSc : 0, c1 = Math.max(12, gA), c2 = c1 + Math.max(16, gA);
+            const pad = { l: 78 * k, t: 24 * k, r: Math.max(40, c2 + 12) * k, b: 12 * k };
             const fs = 4.2 * k;                       // text height
             const fmt = v => String(+v.toFixed(1));
             const uniq = a => [...new Set(a.map(v => +v.toFixed(2)))].sort((p, q) => p - q);
@@ -7917,8 +7919,8 @@ const PS = window.__playSvg;
                     });
                     // right: chain of the bend / pattern-end levels, then overall height
                     const ys = uniq([0, ...G.marks.map(m => m.y), H]);
-                    for (let i = 0; i < ys.length - 1; i++) o += dimV(ys[i], ys[i + 1], W + 12, W, fmt(ys[i + 1] - ys[i]));
-                    o += dimV(0, H, W + 28, W, fmt(H));
+                    for (let i = 0; i < ys.length - 1; i++) o += dimV(ys[i], ys[i + 1], W + c1, W, fmt(ys[i + 1] - ys[i]));
+                    o += dimV(0, H, W + c2, W, fmt(H));
                     // top: overall width
                     o += dimH(0, W, -12, 0, fmt(W));
                     return `<g id="annotations" font-family="${DRAWING_FONT}" fill="#000">${o}</g>`;
@@ -8125,7 +8127,11 @@ const PS = window.__playSvg;
             const V = window.__v3d;
             if (!V || !V.rasterMask || !V.maskGroups) throw new Error('plotter: no contour tracer');
             let info, raw; ubKeepText = true;
-            try { info = buildDrawingSheet('', true); raw = info && info.makeSheet(info.sw + 'mm', info.sh + 'mm'); } finally { ubKeepText = false; }
+            try {   // twice: the larger figures move the vertical dimensions out by an amount that depends on the scale of the sheet
+                info = buildDrawingSheet('', true);
+                for (let n = 0; info && n < 3 && window.__plotSc !== info.sc; n++) { window.__plotSc = info.sc; info = buildDrawingSheet('', true); }
+                raw = info && info.makeSheet(info.sw + 'mm', info.sh + 'mm');
+            } finally { ubKeepText = false; window.__plotSc = 0; }
             if (!info) return null;
             const { px, py, sc, k, pad } = info;
             const doc = new DOMParser().parseFromString(raw, 'image/svg+xml'), svg = doc.documentElement, NS = 'http://www.w3.org/2000/svg';
