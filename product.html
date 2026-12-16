@@ -135,6 +135,7 @@ button { font: inherit; color: inherit; }
 .swatches button { width: 34px; height: 34px; border-radius: 999px; border: 1px solid rgba(17,17,17,.15); cursor: pointer; padding: 0; position: relative; }
 .swatches button.on::after { content: ''; position: absolute; inset: -5px; border-radius: 999px; border: 2px solid var(--ink); }
 .swatches.off { opacity: .35; }
+@media (max-width: 900px) { .swatches { flex-wrap: nowrap; gap: 8px; } .swatches button { flex: 1 1 0; width: auto; min-width: 0; max-width: 34px; height: auto; aspect-ratio: 1; } }
 .size { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .size label { display: flex; align-items: center; gap: 8px; padding: 0 14px; height: 48px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--white); font-size: 13px; color: var(--muted); }
 .size input { width: 100%; min-width: 0; border: 0; outline: 0; background: none; font: 500 17px var(--font); color: var(--ink); text-align: right; }
