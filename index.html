@@ -8005,7 +8005,8 @@ const PS = window.__playSvg;
         // Product PNG = an engineering drawing sheet: frame, the annotated flat pattern (same drawing as the SVG,
         // scaled to fit a standard A-format) and a title block at the bottom right.
         function buildDrawingSheet(css, solidHoles) {
-            const r = buildExportSVG(css, solidHoles);
+            const keepT = ubKeepText; ubKeepText = true;   // the text stays text until the whole sheet is put together
+            let r; try { r = buildExportSVG(css, solidHoles); } finally { ubKeepText = keepT; }
             if (!r) return null;
             const k = LINE_WEIGHT / 12;
             const cw = r.svgWidth / k, ch = r.svgHeight / k;           // content size in mm
@@ -8075,10 +8076,11 @@ const PS = window.__playSvg;
             ];
             tb += `<rect x="${bx}" y="${by + R + 28}" width="${BLOCK_W}" height="${BLOCK_H - R - 28}" ${ln} stroke-width="0.25"/>`;
             notes.forEach((n, i) => { tb += `<text x="${bx + 2}" y="${by + R + 32 + i * 3.7}" font-size="2.1" fill="#000">${esc(n)}</text>`; });
-            const makeSheet = (pw, ph) => ubPaths(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${sw} ${sh}" width="${pw}" height="${ph}" font-family="${DRAWING_FONT}" text-rendering="geometricPrecision">`
+            const makeSheet = (pw, ph) => techSheet(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${sw} ${sh}" width="${pw}" height="${ph}" font-family="${DRAWING_FONT}" text-rendering="geometricPrecision">`
                 + `<rect width="${sw}" height="${sh}" fill="#fff"/>`
                 + `<rect x="${ix}" y="${iy}" width="${iw}" height="${ih}" ${ln} stroke-width="0.7"/>`
                 + content + `<g id="title-block">${tb}</g></svg>`);
+            function techSheet(t) { return ubKeepText ? t : techTextPaths(t); }
             return { makeSheet, sw, sh, px, py, sc, k, pad: r.pad, over: r.over };
         }
 
@@ -8129,6 +8131,19 @@ const PS = window.__playSvg;
                 open.length = 0; next.forEach(n => open.push(n));
             }
             return chains.map(c => c.pts.map(back));
+        }
+        // The drawing sheet (PNG and SVG) is lettered in the same technical single-stroke font as the plotter file: every <text> becomes a stroked path.
+        // A text with a letter the font does not have (Cyrillic) keeps the outlines of the drawing font.
+        function techTextPaths(svg) {
+            const unesc = t => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&amp;/g, '&');
+            return svg.replace(/<text\b([^>]*)>([^<]*)<\/text>/g, (m, attrs, raw) => {
+                const txt = unesc(raw);
+                if ([...txt].some(ch => !PLOT_FONT[ch])) { const keep = ubKeepText; ubKeepText = false; try { return ubPaths(m); } finally { ubKeepText = keep; } }
+                const at = n => { const q = attrs.match(new RegExp('(?:^|\\s)' + n + '="([^"]*)"')); return q ? q[1] : null; };
+                const size = parseFloat(at('font-size')) || 3, wt = parseInt(at('font-weight')) || 400, x = parseFloat(at('x')) || 0, y = parseFloat(at('y')) || 0, tr = at('transform');
+                const d = plotTextD(txt, size, at('text-anchor'), ubWidth(txt, size, wt) * 1.2);
+                return `<path d="${d}" transform="${tr ? tr + ' ' : ''}translate(${x} ${y})" fill="none" stroke="${at('fill') || '#000'}" stroke-width="${+(size * (wt >= 600 ? 0.115 : 0.085)).toFixed(3)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+            });
         }
         async function buildPlotterSVG() {
             const V = window.__v3d;
