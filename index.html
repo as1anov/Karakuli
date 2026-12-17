@@ -7920,7 +7920,7 @@ const PS = window.__playSvg;
                     });
                     // right: chain of the bend / pattern-end levels, then overall height
                     const ys = uniq([0, ...G.marks.map(m => m.y), H]);
-                    for (let i = 0; i < ys.length - 1; i++) o += dimV(ys[i], ys[i + 1], W + c1, W, fmt(ys[i + 1] - ys[i]));
+                    for (let i = 0; G.marks.length && i < ys.length - 1; i++) o += dimV(ys[i], ys[i + 1], W + c1, W, fmt(ys[i + 1] - ys[i]));
                     o += dimV(0, H, W + c2, W, fmt(H));
                     // top: overall width
                     o += dimH(0, W, -12, 0, fmt(W));
@@ -8079,7 +8079,7 @@ const PS = window.__playSvg;
                 + `<rect width="${sw}" height="${sh}" fill="#fff"/>`
                 + `<rect x="${ix}" y="${iy}" width="${iw}" height="${ih}" ${ln} stroke-width="0.7"/>`
                 + content + `<g id="title-block">${tb}</g></svg>`);
-            return { makeSheet, sw, sh, px, py, sc, k, pad: r.pad };
+            return { makeSheet, sw, sh, px, py, sc, k, pad: r.pad, over: r.over };
         }
 
 
@@ -8144,7 +8144,8 @@ const PS = window.__playSvg;
             const doc = new DOMParser().parseFromString(raw, 'image/svg+xml'), svg = doc.documentElement, NS = 'http://www.w3.org/2000/svg';
             const el = (n, a) => { const e = doc.createElementNS(NS, n); for (const key in a) e.setAttribute(key, a[key]); return e; };
             // the metal: the same contours as the DXF for the laser, in mm of the sheet
-            const mask = await V.rasterMask(paperWidthMm, paperHeightMm), ppm = mask.ppm;
+            const ov = info.over && !isPaperVisible ? info.over : null;   // a blank canvas: the window is the drawing's own extent
+            const mask = ov ? await V.rasterMask(ov.W, ov.H, { sx: ov.cx, sy: ov.cy }) : await V.rasterMask(paperWidthMm, paperHeightMm), ppm = mask.ppm;
             const toSheet = (u, v) => [px + sc * (pad.l / k + u), py + sc * (pad.t / k + v)];
             const P = (x, y) => toSheet((x - 1) / ppm, (y - 1) / ppm);
             const ring = c => { const n = Math.max(24, Math.ceil(c.r / ppm * sc * 6)); return Array.from({ length: n }, (_, i) => P(c.cx + c.r * Math.cos(2 * Math.PI * i / n), c.cy + c.r * Math.sin(2 * Math.PI * i / n))); };
@@ -8294,7 +8295,7 @@ const PS = window.__playSvg;
             // With a canvas (paper) on screen, export exactly that window and nothing outside it.
             const paperPxW = paperWidthMm * LINE_WEIGHT / 12, paperPxH = paperHeightMm * LINE_WEIGHT / 12;
             // Products also carry the manufacturing drawing (bend lines, dimensions): it needs margins around the sheet.
-            const annOver = isProduct ? null : { W: isPaperVisible ? paperWidthMm : (maxX - minX) / k0, H: isPaperVisible ? paperHeightMm : (maxY - minY) / k0, outline: isPaperVisible };
+            const annOver = isProduct ? null : { W: isPaperVisible ? paperWidthMm : (maxX - minX) / k0, H: isPaperVisible ? paperHeightMm : (maxY - minY) / k0, outline: isPaperVisible, cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 };
             const ann = maskOnly ? null : productExportAnnotations(annOver);
             const pad = ann ? ann.pad : { l: 0, t: 0, r: 0, b: 0 };
             if (isPaperVisible) {
@@ -8361,7 +8362,7 @@ const PS = window.__playSvg;
             const fontDefs = fontCss ? `<defs><style>${fontCss}</style></defs>` : '';
             let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgWidth} ${svgHeight}" width="${outW}" height="${outH}">${fontDefs}${maskTag}${clipDefs}${body}</svg>`;
             svg = ubPaths(svg);
-            return { svg, svgWidth, svgHeight, wMm: annOver ? annOver.W : paperWidthMm, hMm: annOver ? annOver.H : paperHeightMm, pad };
+            return { svg, svgWidth, svgHeight, wMm: annOver ? annOver.W : paperWidthMm, hMm: annOver ? annOver.H : paperHeightMm, pad, over: annOver };
         }
 
         // PNG of the canvas window only: render the paper area 1:1 on a temporary canvas
@@ -9330,10 +9331,10 @@ function runsOfRow(g, W, y) {
 
 // ---------------------------------------------------------------- mask of the metal (what the 2D drawing shows in black)
 // Same picture as the SVG export, painted straight onto a canvas (used when the browser refuses to rasterise the SVG).
-function paintMaskCanvas(ctx, w, h, W, H) {
+function paintMaskCanvas(ctx, w, h, W, H, ov) {   // ov: {sx, sy} = the centre of the window, for a blank canvas drawn to its own extent
     const mm = LINE_WEIGHT / 12, pw = w * mm, ph = h * mm;
     ctx.save();
-    const plate = templateKind() !== 'product', sh = plateShift();
+    const plate = templateKind() !== 'product', sh = ov || plateShift();
     ctx.scale(W / pw, H / ph); ctx.translate(pw / 2 - sh.sx, ph / 2 - sh.sy);
     ctx.fillStyle = '#000'; ctx.strokeStyle = '#000';
     const G = plate ? { patternEnd: null } : productGeom(activeProductKey, w, h);
@@ -9364,7 +9365,7 @@ function paintMaskCanvas(ctx, w, h, W, H) {
     ctx.restore(); ctx.restore();
 }
 
-async function rasterMask(w, h) {
+async function rasterMask(w, h, ov) {
     const ppm = Math.min(6, 4200 / Math.max(w, h));
     const W = Math.max(8, Math.round(w * ppm)), H = Math.max(8, Math.round(h * ppm));
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -9372,7 +9373,7 @@ async function rasterMask(w, h) {
     // The pattern is painted straight onto the canvas (the browsers tested refuse to rasterise this SVG as an image);
     // the SVG export stays as the second way, in case painting ever throws.
     let drawn = false;
-    try { ctx.clearRect(0, 0, W, H); paintMaskCanvas(ctx, w, h, W, H); drawn = true; }
+    try { ctx.clearRect(0, 0, W, H); paintMaskCanvas(ctx, w, h, W, H, ov); drawn = true; }
     catch (err) { console.warn('3D mask: direct painting failed, trying the SVG export', err); }
     for (const solid of [false, true]) {
         if (drawn) break;
