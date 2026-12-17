@@ -8141,7 +8141,7 @@ const PS = window.__playSvg;
                 if ([...txt].some(ch => !PLOT_FONT[ch])) { const keep = ubKeepText; ubKeepText = false; try { return ubPaths(m); } finally { ubKeepText = keep; } }
                 const at = n => { const q = attrs.match(new RegExp('(?:^|\\s)' + n + '="([^"]*)"')); return q ? q[1] : null; };
                 const size = parseFloat(at('font-size')) || 3, wt = parseInt(at('font-weight')) || 400, x = parseFloat(at('x')) || 0, y = parseFloat(at('y')) || 0, tr = at('transform');
-                const d = plotTextD(txt, size, at('text-anchor'), ubWidth(txt, size, wt) * 1.2);
+                const d = plotTextD(txt, size, at('text-anchor'), ubWidth(txt, size, wt) * (txt.length > 40 ? 1 : 1.2));
                 return `<path d="${d}" transform="${tr ? tr + ' ' : ''}translate(${x} ${y})" fill="none" stroke="${at('fill') || '#000'}" stroke-width="${+(size * (wt >= 600 ? 0.115 : 0.085)).toFixed(3)}" stroke-linecap="round" stroke-linejoin="round"/>`;
             });
         }
