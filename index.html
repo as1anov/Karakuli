@@ -1568,7 +1568,7 @@
             return JSON.parse(JSON.stringify({
                 title: currentProjectTitle, segments: tlLive ? tlLive.segments : segments, specialElements: tlLive ? tlLive.specialElements : specialElements, curI, curJ, lastDirection,
                 paperWidthMm, paperHeightMm, isPaperVisible, currentTheme,
-                productKey: activeProductKey, shelfOpts: { hooks: [...shelfOpts.hooks], towel: shelfOpts.towel, tx: shelfOpts.tx, tl: shelfOpts.tl, depth: shelfOpts.depth }, holeOff: [...holeOff], plateHoles: [...plateHoleOn], plateBolts,
+                productKey: activeProductKey, shelfOpts: { hooks: [...shelfOpts.hooks], towel: shelfOpts.towel, tx: shelfOpts.tx, tl: shelfOpts.tl, depth: shelfOpts.depth }, holeOff: [...holeOff], plateHoles: [...plateHoleOn], plateBolts, plateZone,
                 shareEditToken: projectShare.edit, shareViewToken: projectShare.view,
                 tlCurrentFrame, tlCaptureStride, tlCaptureCounter, ...tlPart
             }));
@@ -2033,6 +2033,7 @@
             shelfOpts = { hooks: savedHooks.length ? shelfHooksAt((Math.min(...savedHooks) + Math.max(...savedHooks)) / 2) : [], towel: !!(project.shelfOpts && project.shelfOpts.towel), tx: project.shelfOpts ? (project.shelfOpts.tx != null ? project.shelfOpts.tx : (project.shelfOpts.towel ? paperWidthMm / 2 : null)) : null, tl: project.shelfOpts ? project.shelfOpts.tl : null, depth: project.shelfOpts ? project.shelfOpts.depth : undefined };
             holeOff = new Set(Array.isArray(project.holeOff) ? project.holeOff : []);
             plateHoleOn = new Set(Array.isArray(project.plateHoles) ? project.plateHoles : []); plateBolts = project.plateBolts !== false;
+            plateZone = project.plateZone && (project.plateZone.side === 'top' || project.plateZone.side === 'bottom') && +project.plateZone.mm > 0 ? { side: project.plateZone.side, mm: +project.plateZone.mm } : null;
             if (PRODUCTS[activeProductKey]) { const n = normalizeProductSize(activeProductKey, paperWidthMm, paperHeightMm); paperWidthMm = n.w; paperHeightMm = n.h; }
             const tlLoaded = project.tlHistory || (project.tlJson ? unpackTimelapse(project.tlJson) : null);
             if (tlLoaded && tlLoaded.length) {
@@ -2535,6 +2536,58 @@ service cloud.firestore {
         let plateCache = { sig: '', out: [] };
         // The holes stand where the person marked them on the sheet (the corners, the middle of a side ...), moved only onto the drawing grid.
         // The grid is symmetrical about the middle of the sheet, so left / right and top / bottom holes mirror each other exactly.
+        // Circle: the pattern can be limited to a band that touches the bottom (or the top) of the circle. The rest is solid metal.
+        // The band is set by dragging an end of the vertical line (a round handle at each end): plateZone = { side: 'bottom' | 'top', mm } or null (the whole circle).
+        let plateZone = null;
+        function zoneInfo() {
+            if (!plateZone || templateKind() !== 'circle' || !isPaperVisible) return null;
+            const MM = LINE_WEIGHT / 12, D = paperWidthMm, mm = plateZone.mm;
+            if (!(mm > 0) || mm >= D - 0.5) return null;
+            const R = D * MM / 2;
+            return { side: plateZone.side, mm, R, MM, y: plateZone.side === 'top' ? -R + mm * MM : R - mm * MM };   // y: where the band ends, in world px
+        }
+        function zoneDrawablePath(Z) {   // the band where the pattern is allowed
+            const c = new Path2D(); c.rect(-Z.R - 2, Z.side === 'top' ? -Z.R - 2 : Z.y, 2 * Z.R + 4, Z.side === 'top' ? Z.y + Z.R + 2 : Z.R - Z.y + 2); return c;
+        }
+        function zoneGuide() {   // the vertical line with its handles, as drawn on the canvas
+            if (isViewOnly || templateKind() !== 'circle' || !isPaperVisible || isFarOutOnMobile()) return null;
+            const MM = LINE_WEIGHT / 12, R = paperWidthMm * MM / 2, u = 1 / zoom, Z = zoneInfo();
+            let a = -R, b = R, hs;
+            if (Z && Z.side === 'bottom') a = Z.y; else if (Z) b = Z.y;
+            const off = Math.min(26 * u, (b - a) / 3);
+            if (!Z) hs = [{ y: a + off, side: 'bottom', by: a }, { y: b - off, side: 'top', by: b }];
+            else if (Z.side === 'bottom') hs = [{ y: a + off, side: 'bottom', by: a }];
+            else hs = [{ y: b - off, side: 'top', by: b }];
+            return { a, b, hs, u, R, MM, mm: Z ? Z.mm : paperWidthMm, Z };
+        }
+        function drawZoneGuide() {
+            const G = zoneGuide(); if (!G) return;
+            const ctx = drawingContext, u = G.u, dark = currentTheme === 'dark', ink = dark ? '#d8d8d8' : '#111', line = dark ? '#9a9a9a' : '#4a4a4a', yM = (G.a + G.b) / 2;
+            ctx.save();
+            ctx.strokeStyle = line; ctx.lineWidth = 1.4 * u; ctx.lineCap = 'butt'; ctx.setLineDash([]); ctx.globalAlpha = 0.55;
+            ctx.beginPath(); ctx.moveTo(0, G.a); ctx.lineTo(0, yM - 14 * u); ctx.moveTo(0, yM + 14 * u); ctx.lineTo(0, G.b); ctx.stroke();
+            ctx.globalAlpha = 1;
+            ctx.font = canvasFont(); ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`${Math.round(G.mm)} mm`, 0, yM + 0.5 * u);
+            G.hs.forEach(h => {
+                ctx.beginPath(); ctx.arc(0, h.y, 14 * u, 0, Math.PI * 2); ctx.fillStyle = dark ? '#2b2b2b' : '#fff'; ctx.fill();
+                ctx.strokeStyle = ink; ctx.lineWidth = 1.5 * u; ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(-4.5 * u, h.y - 2 * u); ctx.lineTo(0, h.y - 6.5 * u); ctx.lineTo(4.5 * u, h.y - 2 * u); ctx.moveTo(-4.5 * u, h.y + 2 * u); ctx.lineTo(0, h.y + 6.5 * u); ctx.lineTo(4.5 * u, h.y + 2 * u); ctx.stroke();   // up / down
+            });
+            ctx.restore();
+        }
+        function zoneHandleHit(cx, cy) {
+            const G = zoneGuide(); if (!G || isTimelapseUIOpen || isExporting) return null;
+            const wx = (cx - offsetX) / zoom, wy = (cy - offsetY) / zoom;
+            for (const h of G.hs) if (Math.hypot(wx, wy - h.y) <= 24 * G.u) return { drag: 'zone', side: h.side, grab: h.y - h.by };
+            return null;
+        }
+        function zoneMove(cy) {
+            const D = shelfDrag; if (!D || D.kind !== 'zone') return;
+            const MM = LINE_WEIGHT / 12, R = paperWidthMm * MM / 2, by = (cy - offsetY) / zoom - D.grab;
+            const mm = Math.round((D.side === 'bottom' ? (R - by) / MM : (by + R) / MM) / 5) * 5;
+            plateZone = mm >= paperWidthMm - 2.5 ? null : { side: D.side, mm: Math.max(Math.min(20, paperWidthMm / 4), mm) };
+            showActionHint(plateZone ? `${plateZone.mm} mm` : `Ø ${Math.round(paperWidthMm)} mm`, true);
+        }
         function plateSlotKeys() { return templateKind() === 'circle' ? [0, 1, 2, 3, 4, 5, 6, 7].map(i => 'c' + i) : ['0,0', '0,1', '0,2', '1,0', '1,1', '1,2']; }
         function plateSlotSnappedMm(k) {   // where a slot really lands on the drawing grid, in mm from the sheet's corner
             const { w, h, sx, sy } = plateInfo(), MM = LINE_WEIGHT / 12;
@@ -2979,6 +3032,15 @@ service cloud.firestore {
         // The part of a product that carries no pattern (everything below PATTERN END) is solid black,
         // kept inside the template outline.
         function fillNoPatternZone() {
+            const Zc = zoneInfo();
+            if (Zc) {   // circle with a pattern band: the rest of the circle is plain metal, shown grey
+                const ctx = drawingContext;
+                push(); ctx.save(); ctx.clip(productOutlinePath());
+                noStroke(); fill(currentTheme === 'dark' ? 'rgba(255,255,255,0.14)' : '#E4E6E5'); rectMode(CORNER);
+                rect(-Zc.R, Zc.side === 'bottom' ? -Zc.R : Zc.y, 2 * Zc.R, Zc.side === 'bottom' ? Zc.y + Zc.R : Zc.R - Zc.y);
+                stroke('rgba(128,128,128,0.6)'); strokeWeight(2 / zoom); line(-Zc.R, Zc.y, Zc.R, Zc.y);
+                ctx.restore(); pop(); return;
+            }
             if (templateKind() !== 'product') return;
             const MM = LINE_WEIGHT / 12, wPx = paperWidthMm * MM, hPx = paperHeightMm * MM;
             const yMm = productGeom(activeProductKey, paperWidthMm, paperHeightMm).patternEnd;
@@ -3564,7 +3626,7 @@ service cloud.firestore {
                 if (!(await keepCurrentDrawing())) return;
                 if (shareSession) leaveSharedSession();
                 const create = createProjectOnReset;
-                isPaperVisible = false; activeProductKey = null; shelfOpts = { hooks: [], towel: false }; holeOff.clear(); plateHoleOn.clear(); plateBolts = true;
+                isPaperVisible = false; activeProductKey = null; shelfOpts = { hooks: [], towel: false }; holeOff.clear(); plateHoleOn.clear(); plateBolts = true; plateZone = null;
                 closeNewCanvasModal();
                 if (create) { activeProjectId = null; projectShare = { edit: null, view: null }; currentProjectTitle = 'Karakuli #0000'; updateCurrentProjectUI(); }
                 try { performReset({ preserveUndo: false }); } catch (err) { console.error(err); }
@@ -3581,7 +3643,7 @@ service cloud.firestore {
             paperWidthMm = PRODUCTS[selectedPresetKey] ? w : +w.toFixed(2);
             paperHeightMm = +h.toFixed(2);
             isPaperVisible = true;
-            if (!isResizingOnly || activeProductKey !== selectedPresetKey) { shelfOpts = { hooks: [], towel: false }; holeOff.clear(); plateHoleOn.clear(); plateBolts = true; }
+            if (!isResizingOnly || activeProductKey !== selectedPresetKey) { shelfOpts = { hooks: [], towel: false }; holeOff.clear(); plateHoleOn.clear(); plateBolts = true; plateZone = null; }
             activeProductKey = selectedPresetKey;
             // Hanger, a hook added or taken away: it happens at the right end. The sheet keeps its left end, and the drawing is set so its
             // first arm stands on the first hook (this also puts right a drawing that an older version left half a hook out of place)
@@ -6733,10 +6795,14 @@ const PS = window.__playSvg;
             window.addEventListener('pointerdown', (e0) => {
                 if (e0.target !== canvasElem) return;
                 if (activePointers.size >= 1) { shelfTap = null; if (shelfDrag) { shelfDrag = null; redraw(); } return; }   // pinch: leave it to the canvas
-                const e = adj(e0), k = shelfHintHit(e.clientX, e.clientY);
+                const e = adj(e0), k = (!isViewOnly && zoneHandleHit(e.clientX, e.clientY)) || shelfHintHit(e.clientX, e.clientY);
                 if (!k) return;
                 e0.preventDefault(); e0.stopImmediatePropagation();
                 activePointers.set(e0.pointerId, e); mainPointerId = -1; isPointerDrawing = false; isPanning = false;
+                if (typeof k === 'object' && k.drag === 'zone') {
+                    shelfDrag = { kind: 'zone', id: e0.pointerId, side: k.side, grab: k.grab };
+                    canvasElem.setPointerCapture?.(e0.pointerId); redraw(); return;
+                }
                 if (typeof k === 'object' && k.drag === 'depth') {
                     shelfDrag = { kind: 'depth', id: e0.pointerId, y0: e.clientY, d0: shelfDepth(), num: !!k.num, moved: false };
                     canvasElem.setPointerCapture?.(e0.pointerId); redraw(); return;
@@ -6752,7 +6818,7 @@ const PS = window.__playSvg;
             window.addEventListener('pointermove', (e0) => {
                 if (shelfTap && e0.pointerId === shelfTap.id && Math.hypot(e0.clientX - shelfTap.x, e0.clientY - shelfTap.y) > 10) shelfTap = null;
                 if (!shelfDrag || e0.pointerId !== shelfDrag.id) return;
-                e0.stopImmediatePropagation(); if (shelfDrag.kind === 'depth') shelfDepthMove(adj(e0).clientY); else shelfDragMove(adj(e0).clientX); redrawNextFrame();   // pointer moves come faster than frames on phones
+                e0.stopImmediatePropagation(); if (shelfDrag.kind === 'depth') shelfDepthMove(adj(e0).clientY); else if (shelfDrag.kind === 'zone') zoneMove(adj(e0).clientY); else shelfDragMove(adj(e0).clientX); redrawNextFrame();   // pointer moves come faster than frames on phones
             }, true);
             const shelfDragEnd = (e0) => {
                 if (shelfTap && e0.pointerId === shelfTap.id) { const t = shelfTap; shelfTap = null; activePointers.delete(e0.pointerId); if (e0.type === 'pointerup' && performance.now() - t.t < 700) toggleShelfOpt(t.key); return; }
@@ -6899,13 +6965,13 @@ const PS = window.__playSvg;
             if (clipToProduct) { push(); drawingContext.save(); drawingContext.clip(new Path2D(productOutlineD())); fillNoPatternZone(); }
             // Paper, square and circle: whatever goes past the edge of the sheet is cut off (on the canvas and in every download)
             const clipSheet = isPaperVisible && !clipToProduct && templateKind() !== 'product';
-            if (clipSheet) { push(); drawingContext.save(); drawingContext.clip(sheetPath()); }
+            if (clipSheet) { push(); drawingContext.save(); drawingContext.clip(sheetPath()); const Zg = zoneInfo(); if (Zg) drawingContext.clip(zoneDrawablePath(Zg)); }
             // On a sheet the pattern is always black (like the product), also in the dark theme.
             drawGeometry((renderTheme === 'dark' && (!isExporting || isTimelapseExport)) ? colors.geomColor : (isPaperVisible ? '#000000' : colors.geomColor));
             if (!isExporting && !isTimelapseUIOpen) drawGenMarks();
             if (clipSheet) { drawingContext.restore(); pop(); }
             if (clipToProduct) { drawingContext.restore(); pop(); }
-            if (isPaperVisible && !isExporting && !isTimelapseUIOpen) { drawBendLines(); drawShelfHints(); drawShelfDepth(); }
+            if (isPaperVisible && !isExporting && !isTimelapseUIOpen) { drawBendLines(); drawShelfHints(); drawShelfDepth(); drawZoneGuide(); }
             if (!isExporting || isTimelapseExport) drawCursor();
             pop();
             if (!isExporting) updateHookBadge();
@@ -7879,7 +7945,7 @@ const PS = window.__playSvg;
         function productExportAnnotations(over) {   // over: {W, H, outline} = the overall size of a sheet that is no product (a free canvas, a plain paper), dimensioned the same way
             const k = LINE_WEIGHT / 12;               // px per mm
             const W = over ? over.W : paperWidthMm, H = over ? over.H : paperHeightMm;
-            const G = over ? { marks: [] } : productGeom(activeProductKey, W, H);
+            const G = over ? { marks: over.marks || [] } : productGeom(activeProductKey, W, H);
             // the pen-plotter file writes the figures larger (PLOT.minDim on paper): there the vertical dimensions stand further out
             const gA = window.__plotSc ? (PLOT.minDim + 3) / window.__plotSc : 0, c1 = Math.max(12, gA), c2 = c1 + Math.max(16, gA);
             const pad = { l: 78 * k, t: 24 * k, r: Math.max(40, c2 + 12) * k, b: 12 * k };
@@ -8070,7 +8136,7 @@ const PS = window.__playSvg;
                 'General tolerances ISO 2768-m. Do not scale the drawing.',
                 'Inner bend radius = material thickness.'
             ] : [
-                'Dimensions in mm. The part is flat, no bends.',
+                'Dimensions in mm. The part is flat, no bends.' + (zoneInfo() ? ' PATTERN END: the pattern stops at the red dashed line, the rest is solid.' : ''),
                 'Deburr all edges.',
                 'General tolerances ISO 2768-m. Do not scale the drawing.'
             ];
@@ -8310,7 +8376,7 @@ const PS = window.__playSvg;
             // With a canvas (paper) on screen, export exactly that window and nothing outside it.
             const paperPxW = paperWidthMm * LINE_WEIGHT / 12, paperPxH = paperHeightMm * LINE_WEIGHT / 12;
             // Products also carry the manufacturing drawing (bend lines, dimensions): it needs margins around the sheet.
-            const annOver = isProduct ? null : { W: isPaperVisible ? paperWidthMm : (maxX - minX) / k0, H: isPaperVisible ? paperHeightMm : (maxY - minY) / k0, outline: isPaperVisible, cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 };
+            const annOver = isProduct ? null : { W: isPaperVisible ? paperWidthMm : (maxX - minX) / k0, H: isPaperVisible ? paperHeightMm : (maxY - minY) / k0, outline: isPaperVisible, marks: zoneInfo() ? [{ y: zoneInfo().side === 'bottom' ? paperHeightMm - zoneInfo().mm : zoneInfo().mm, label: 'PATTERN END' }] : [], cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 };
             const ann = maskOnly ? null : productExportAnnotations(annOver);
             const pad = ann ? ann.pad : { l: 0, t: 0, r: 0, b: 0 };
             if (isPaperVisible) {
@@ -8345,6 +8411,7 @@ const PS = window.__playSvg;
                 const peY = peMm * LINE_WEIGHT / 12 + pad.t;
                 blackFill += `<rect x="${+pad.l.toFixed(2)}" y="${+peY.toFixed(2)}" width="${+paperPxW.toFixed(2)}" height="${+(pad.t + paperPxH - peY).toFixed(2)}" fill="black"/>`;
             }
+            { const Zs = isProduct ? null : zoneInfo(); if (Zs) blackFill += `<rect x="${+pad.l.toFixed(2)}" y="${+(pad.t + (Zs.side === 'top' ? Zs.mm * k0 : 0)).toFixed(2)}" width="${+paperPxW.toFixed(2)}" height="${+((paperHeightMm - Zs.mm) * k0).toFixed(2)}" fill="black"/>`; }   // circle with a pattern band: the rest is solid
             if (svgPathData) svgContent += `<path d="${svgPathData}" fill="none" stroke="black" stroke-width="${LINE_WEIGHT}" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2" ${masks !== "" && !solidHoles ? 'mask="url(#holeMask)"' : ""}/>`;
             // Raster export: no mask (rasterised soft by some browsers) - the holes are painted as crisp white discs over the pattern.
             if (solidHoles && svgPathData && masks) svgContent += `<g>${masks.replace(/fill="black"/g, 'fill="#fff"')}</g>`;
@@ -9358,6 +9425,7 @@ function paintMaskCanvas(ctx, w, h, W, H, ov) {   // ov: {sx, sy} = the centre o
         ctx.fillRect(-pw / 2, -ph / 2 + sh.sy + G.patternEnd * mm, pw, ph);
         ctx.restore();
     }
+    { const Z = plate ? zoneInfo() : null; if (Z) { ctx.save(); ctx.clip(sheetPath()); ctx.fillRect(-pw / 2, Z.side === 'bottom' ? -ph / 2 : Z.y, pw, Z.side === 'bottom' ? Z.y + ph / 2 : ph / 2 - Z.y); ctx.restore(); } }   // circle with a pattern band: the rest is solid
     ctx.save();
     ctx.beginPath(); if (plate) ctx.rect(-1e6, -1e6, 2e6, 2e6); else ctx.rect(-pw / 2, -ph + sh.sy, pw, ph * 2); ctx.clip(); if (plate && isPaperVisible) ctx.clip(sheetPath());      // a product's pattern is cut only on the left and right
     if (!plate && PRODUCTS[activeProductKey].hooks) ctx.clip(new Path2D(productOutlineD()));   // rounded free ends of the hanger arms
