@@ -2565,7 +2565,9 @@ service cloud.firestore {
             const ctx = drawingContext, u = G.u, dark = currentTheme === 'dark', ink = dark ? '#d8d8d8' : '#111', line = dark ? '#9a9a9a' : '#4a4a4a', yM = (G.a + G.b) / 2;
             ctx.save();
             ctx.strokeStyle = line; ctx.lineWidth = 1.4 * u; ctx.lineCap = 'butt'; ctx.setLineDash([]); ctx.globalAlpha = 0.55;
+            if (G.mm > 25) {   // a band this thin has no room for the line: just the number
             ctx.beginPath(); ctx.moveTo(0, G.a + 20 * u); ctx.lineTo(0, yM - 14 * u); ctx.moveTo(0, yM + 14 * u); ctx.lineTo(0, G.b - 20 * u); ctx.stroke();
+            }
             ctx.globalAlpha = 1;
             ctx.font = canvasFont(); ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`${Math.round(G.mm)} mm`, 0, yM + 0.5 * u);
             ctx.restore();
