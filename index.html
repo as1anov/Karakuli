@@ -605,7 +605,7 @@
         .indicator-text.visible { opacity: 1; }
         /* the hint (Eraser: 25 %, Done, ...) sits at the top centre, level with the product name */
         #action-indicator { position: fixed; left: 50%; top: calc(max(20px, env(safe-area-inset-top)) + 31px); transform: translate(-50%, -50%); z-index: 490; font-size: 14px; font-weight: 600; white-space: nowrap; }
-        @media (max-width: 1039px) { #action-indicator { top: calc(max(20px, env(safe-area-inset-top)) + var(--tb) + 44px); } }
+        @media (max-width: 1039px) { #action-indicator { top: calc(max(20px, env(safe-area-inset-top)) + 18px); } }   /* level with the X */
 
         .theme-svg { width: var(--ico, 16.8px); height: var(--ico, 16.8px); stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 
@@ -3680,10 +3680,16 @@ service cloud.firestore {
             // the right, so the product itself stays exactly in the middle. Phones get a narrower strip because the screen is narrow.
             const narrow = W < 600;
             const pad = narrow ? 14 : 40, labelRoom = narrow ? Math.round(W * 0.17) : 110;
-            const z = Math.min((W - 2 * (pad + labelRoom)) / wPx, (H - 2 * pad) / hPx);
+            let topRoom = pad, botRoom = pad;
+            if (W < 1040 && templateKind() !== 'product') {   // the toolbar sits at the bottom, the title and the X at the top: keep the shape clear of both
+                const tb = document.getElementById('main-toolbar'), r = tb && tb.getBoundingClientRect();
+                botRoom = r && r.top > H / 2 ? Math.round(H - r.top + 20) : 120;
+                topRoom = 72;
+            }
+            const z = Math.min((W - 2 * (pad + labelRoom)) / wPx, (H - topRoom - botRoom) / hPx);
             zoom = Math.max(0.05, Math.min(2, z));
             offsetX = W / 2;
-            offsetY = H / 2;
+            offsetY = topRoom + (H - topRoom - botRoom) / 2;
         }
 
         function handleCanvasSizeKey(event) {
@@ -4502,7 +4508,7 @@ service cloud.firestore {
             }
             invalidateGeometryCache();
             offsetX = width / 2; offsetY = height / 2; zoom = 0.48;
-            showActionHint(preserveUndo ? 'Canvas cleared — Undo to restore' : 'New Canvas'); updateModeUI(); redraw(); captureState();
+            showActionHint(preserveUndo ? 'Canvas cleared — Undo to restore' : (templateKind() === 'circle' ? 'Create Ellipse' : templateKind() === 'square' ? 'Create Square' : 'New Canvas')); updateModeUI(); redraw(); captureState();
         }
 
         function checkCornerClick(worldX, worldY) {
@@ -7388,6 +7394,7 @@ const PS = window.__playSvg;
                 push(); translate(cI * STEP, cJ * STEP); fill(themeConfig[tlTheme].drawCursor); noStroke(); rectMode(CENTER); rotate(QUARTER_PI); rect(0, 0, 20, 20); pop();
                 return;
             } else if (isTimelapseUIOpen && !isPlayingTl) return;
+            if (!segments.length && curI === 0 && curJ === 0 && !Object.keys(specialElements).length && (templateKind() === 'circle' || templateKind() === 'square')) return;   // a fresh circle / square: no diamond over the size label
             let colors = themeConfig[currentTheme]; let finalColor = isDrawingMode ? colors.drawCursor : colors.cursorColor;
             push(); translate(curI * STEP, curJ * STEP); fill(finalColor); noStroke(); rectMode(CENTER);
             if (lastDirection && lastDirection.di !== 0 && lastDirection.dj !== 0) rect(0, 0, 20, 20); else { rotate(QUARTER_PI); rect(0, 0, 20, 20); }
