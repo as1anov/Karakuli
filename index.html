@@ -12017,7 +12017,7 @@ function updateInfo() {
     const lines = [`${+w.toFixed(1)} × ${+h.toFixed(1)} mm flat`, `${S.t} mm ${MATS[S.mat].name.toLowerCase()}`];
     { const ri = window.ralInfo(); if (ri && ri.code) lines.push(`RAL ${ri.code} ${ri.name}`); }
     if (R && R.weightKg) lines.push(`≈ ${R.weightKg.toFixed(R.weightKg < 10 ? 2 : 1)} kg`);
-    try { const nh = key === 'plate' ? holesMm().length : productGeom(key, w, h).holes.length; if (key === 'plate' && !nh) throw 0; lines.push(`${nh} ${nh === 1 ? 'mounting hole' : 'mounting holes'}`); } catch (e) {}
+    try { const nh = key === 'plate' ? holesMm().length : productGeom(key, w, h).holes.length; if ((key === 'plate' || key === 'mirror') && !nh) throw 0; lines.push(`${nh} ${nh === 1 ? 'mounting hole' : 'mounting holes'}`); } catch (e) {}
     if (P.hooks) { const n = hooksFromWidth(w); lines.push(`${n} ${n === 1 ? 'hook' : 'hooks'}`); }
     if (R && R.nBends) lines.push(`${R.nBends} ${R.nBends === 1 ? 'bend' : 'bends'}`);
     if (R && R.mask && R.mask.cutMm) lines.push(`${(R.mask.cutMm / 1000).toFixed(1)} m of cut`);
@@ -12454,7 +12454,7 @@ setInterval(() => {
         try {
             if (templateKind() === 'product') {
                 const P = PRODUCTS[activeProductKey], w = paperWidthMm, h = paperHeightMm, L = [`${+w.toFixed(1)} × ${+h.toFixed(1)} mm flat`];
-                const nh = currentHolesMm().length; L.push(`${nh} ${nh === 1 ? 'mounting hole' : 'mounting holes'}`);
+                const nh = currentHolesMm().length; if (activeProductKey === 'mirror') L[0] = `Ø${+w.toFixed(0)} mm, shelf ${MIRROR.shelf} mm`; else L.push(`${nh} ${nh === 1 ? 'mounting hole' : 'mounting holes'}`);
                 if (P.hooks) { const n = hooksFromWidth(w); L.push(`${n} ${n === 1 ? 'hook' : 'hooks'}`); }
                 let sx = 0; for (const sg of segments) sx += sg.p1.x * 3 + sg.p1.y * 5 + sg.p2.x * 7 + sg.p2.y * 11;
                 const key = [w, h, window.__v3d.S.t, segments.length, sx, currentHolesMm().length, shelfOpts.hooks.join(','), shelfOpts.towel ? shelfOpts.tx + ',' + shelfOpts.tl : 0].join('|');
