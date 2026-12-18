@@ -2473,8 +2473,27 @@ service cloud.firestore {
                       profile: { gap: WALL_GAP_MM, face: 39.4, foot: 35, lip: 17, angle: 105 } },
             magazine: { name: 'Magazine holder', def: { w: 894, h: 261.8 }, tail: 27, minFace: 120, minW: 200,
                         patternEnd: -10, folds: [0], marks: [{ off: -10, label: 'PATTERN END' }, { off: 0, label: 'BEND LINE' }], holes: { inset: 17.8, top: 69 },
-                        profile: { gap: WALL_GAP_MM, face: 0, back: WALL_GAP_MM } }
+                        profile: { gap: WALL_GAP_MM, face: 0, back: WALL_GAP_MM } },
+            // Mirror: a round mirror (Ø = width) on a 20 mm backing; the steel sheet hangs over its lower part. Flat sheet from the top: a 20 mm lip,
+            // a 150 mm shelf, then the pattern: a segment of the circle 225 mm high. Fixed size. It has no bolt holes: the steel is held by studs welded behind.
+            mirror: { name: 'Mirror', def: { w: 800, h: 395 }, fixed: true, tail: 395, minFace: 0,
+                      patternEnd: null, folds: [20, 170], marks: [{ off: 20, label: 'BEND LINE' }, { off: 170, label: 'BEND LINE' }], holes: null,
+                      profile: { gap: WALL_GAP_MM, face: 0, foot: 150, lip: 20, angle: 90 } }
         };
+        // Mirror geometry, mm. The pattern is drawn only in its window: 28 mm of solid steel stay under the shelf, 10 mm along the arc.
+        const MIRROR = { lip: 20, shelf: 150, pattern: 225, band: 28, rim: 10, backing: 20, glass: 4, glassGap: 2 };
+        // outline and pattern window of the mirror's sheet as SVG path data, for a sheet whose top-left corner is (L, T) at k px per mm
+        function mirrorPathsD(L, T, k, wMm = paperWidthMm, hMm = paperHeightMm) {
+            const f = v => +v.toFixed(2), Rm = wMm / 2, cx = L + Rm * k, cy = T + (hMm - Rm) * k, yB = MIRROR.lip + MIRROR.shelf;
+            const chord = (r, y) => Math.sqrt(Math.max(0, r * r - (y - (hMm - Rm)) ** 2));
+            const h1 = chord(Rm, yB), Rw = Rm - MIRROR.rim, yW = yB + MIRROR.band, h2 = chord(Rw, yW);
+            const outline = `M${f(L)} ${f(T)}H${f(L + wMm * k)}V${f(T + yB * k)}H${f(cx + h1 * k)}A${f(Rm * k)} ${f(Rm * k)} 0 0 1 ${f(cx - h1 * k)} ${f(T + yB * k)}H${f(L)}Z`;
+            const win = `M${f(cx + h2 * k)} ${f(T + yW * k)}A${f(Rw * k)} ${f(Rw * k)} 0 0 1 ${f(cx - h2 * k)} ${f(T + yW * k)}Z`;
+            return { outline, win };
+        }
+        function isMirror() { return templateKind() === 'product' && activeProductKey === 'mirror'; }
+        // the pattern window on the canvas (canvas px, sheet centred on the origin)
+        function mirrorWinPath() { const MM = LINE_WEIGHT / 12; return new Path2D(mirrorPathsD(-paperWidthMm * MM / 2, -paperHeightMm * MM / 2, MM).win); }
         // Shelf depth (the horizontal foot between the two bend lines), set on the canvas: 120 mm by default, 60..300 mm. The sheet keeps its size:
         // a deeper foot takes its length from the front face, so the tail, the bend lines and the profile follow the depth.
         const SHELF_BOOK_DEPTH_MIN = 120, SHELF_DEPTH_DEF = 120, SHELF_DEPTH_MIN = 60, SHELF_DEPTH_MAX = 180, SHELF_WALL_FACE = 12, SHELF_RETURN_LIP = 15;
@@ -2692,6 +2711,7 @@ service cloud.firestore {
         // Keeps a product within what can really be made: hanger width = whole number of hooks, minimum heights.
         function normalizeProductSize(key, w, h) {
             const P = PRODUCTS[key];
+            if (P.fixed) return { w: P.def.w, h: P.def.h };
             w = P.hooks ? hookWidth(hooksFromWidth(w)) : Math.max(P.minW || PAPER_MIN_MM, w);
             h = Math.max(P.tail + P.minFace, h);
             return { w: Math.min(PAPER_MAX_MM, P.hooks ? w : +w.toFixed(2)), h: Math.min(PAPER_MAX_MM, +h.toFixed(2)) };
@@ -2700,10 +2720,10 @@ service cloud.firestore {
         function productGeom(key, wMm, hMm) {
             const P = PRODUCTS[key];
             const anchor = hMm - P.tail;
-            const rows = [P.holes.top];
-            if (P.holes.bottomUp != null) rows.push(anchor - P.holes.bottomUp);
+            const rows = P.holes ? [P.holes.top] : [];
+            if (P.holes && P.holes.bottomUp != null) rows.push(anchor - P.holes.bottomUp);
             // narrow products (4 hooks or fewer) get 4 holes instead of 6
-            const xs = wMm <= 460 ? [P.holes.inset, wMm - P.holes.inset] : [P.holes.inset, wMm / 2, wMm - P.holes.inset];
+            const xs = !P.holes ? [] : wMm <= 460 ? [P.holes.inset, wMm - P.holes.inset] : [P.holes.inset, wMm / 2, wMm - P.holes.inset];
             const holes = [], slots = [];
             const off = key === activeProductKey ? holeOff : null;
             rows.forEach((y, r) => xs.forEach((x, c) => {
@@ -2838,6 +2858,15 @@ service cloud.firestore {
                     : [[0, 0, g], [sz, 0, g], [sz, sz, g], [0, sz, g]];
                 polys.push({ pts, cls: 'face' });
                 wall = [-sz * 0.08, -sz * 0.08, sz * 1.08, sz * 1.08];
+            } else if (key === 'mirror') {   // the round mirror on its backing, the steel panel over its lower part, the shelf and its lip
+                const D = dims.w, Rr = D / 2, yS = D - MIRROR.pattern, g = WALL_GAP_MM, fd = MIRROR.shelf;
+                polys.push({ pts: Array.from({ length: 64 }, (_, i) => { const t = 2 * Math.PI * i / 64; return [Rr + Rr * Math.cos(t), Rr + Rr * Math.sin(t), MIRROR.backing]; }), cls: 'face' });
+                const a0 = Math.asin((yS - Rr) / Rr), seg = [];
+                for (let i = 0; i <= 32; i++) { const t = a0 + (Math.PI - 2 * a0) * i / 32; seg.push([Rr + Rr * Math.cos(t), Rr + Rr * Math.sin(t), g]); }
+                polys.push({ pts: seg, cls: 'face' });
+                polys.push({ pts: [[0, yS, g], [D, yS, g], [D, yS, g + fd], [0, yS, g + fd]], cls: 'foot' });
+                polys.push({ pts: [[0, yS, g + fd], [D, yS, g + fd], [D, yS - MIRROR.lip, g + fd], [0, yS - MIRROR.lip, g + fd]], cls: 'foot' });
+                wall = [-40, -40, D + 40, D + 40];
             } else {
                 const P = PRODUCTS[key], pr = P.profile, w = dims.w, h = dims.h, G = productGeom(key, w, h);
                 const g = pr.gap, fb = G.anchor + pr.face;
@@ -2871,9 +2900,7 @@ service cloud.firestore {
             lines.forEach(l => { const a = at(l[0]), b = at(l[1]); g += '<line x1="' + a[0].toFixed(1) + '" y1="' + a[1].toFixed(1) + '" x2="' + b[0].toFixed(1) + '" y2="' + b[1].toFixed(1) + '" stroke="currentColor" stroke-opacity="0.55" stroke-width="0.8"/>'; });
             // opaque fill (it hides the edges behind each face) in the same colour as the tile under the sketch
             const sketch = 'style="fill:var(--modal-bg, var(--bg-color));stroke:currentColor;stroke-width:1.1;stroke-linejoin:round"';
-            polys.filter(p => p.cls === 'foot').forEach(p => { g += '<polygon points="' + pts(p.pts) + '" ' + sketch + '/>'; });
-            polys.filter(p => p.cls === 'flange').forEach(p => { g += '<polygon points="' + pts(p.pts) + '" ' + sketch + '/>'; });
-            polys.filter(p => p.cls === 'face').forEach(p => { g += '<polygon points="' + pts(p.pts) + '" ' + sketch + '/>'; });
+            (key === 'mirror' ? polys : [...polys.filter(p => p.cls === 'foot'), ...polys.filter(p => p.cls === 'flange'), ...polys.filter(p => p.cls === 'face')]).forEach(p => { g += '<polygon points="' + pts(p.pts) + '" ' + sketch + '/>'; });   // the mirror: back to front
             holes.forEach(h => { const c = at(h); g += '<ellipse cx="' + c[0].toFixed(1) + '" cy="' + c[1].toFixed(1) + '" rx="0.65" ry="0.85" fill="currentColor"/>'; });
             return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '">' + g + '</svg>';
         }
@@ -3055,6 +3082,7 @@ service cloud.firestore {
             }
             if (kind === 'square') return `M${f(L)} ${f(T)}H${f(R)}V${f(B)}H${f(L)}Z`;
             const P = PRODUCTS[activeProductKey];
+            if (activeProductKey === 'mirror') return mirrorPathsD(L, T, MM).outline;
             const G = productGeom(activeProductKey, paperWidthMm, paperHeightMm);
             if (P.hooks) {
                 // arms keep an exact 147 mm pitch; the plate ends where they begin
@@ -3091,6 +3119,11 @@ service cloud.firestore {
                 ctx.restore(); pop(); return;
             }
             if (templateKind() !== 'product') return;
+            if (activeProductKey === 'mirror') {   // everything but the pattern window is solid steel
+                const MM = LINE_WEIGHT / 12, d = mirrorPathsD(-paperWidthMm * MM / 2, -paperHeightMm * MM / 2, MM);
+                push(); noStroke(); if (currentTheme === 'dark' && !isExporting) fill('#E8E8E8'); else fill(0);
+                drawingContext.fill(new Path2D(d.outline + d.win), 'evenodd'); pop(); return;
+            }
             const MM = LINE_WEIGHT / 12, wPx = paperWidthMm * MM, hPx = paperHeightMm * MM;
             const yMm = productGeom(activeProductKey, paperWidthMm, paperHeightMm).patternEnd;
             if (yMm == null) return;   // the hanger has no filled zone: its hooks are drawn by the user
@@ -7026,9 +7059,12 @@ const PS = window.__playSvg;
             // Paper, square and circle: whatever goes past the edge of the sheet is cut off (on the canvas and in every download)
             const clipSheet = isPaperVisible && !clipToProduct && templateKind() !== 'product';
             if (clipSheet) { push(); drawingContext.save(); drawingContext.clip(sheetPath()); const Zg = zoneInfo(); if (Zg) drawingContext.clip(zoneDrawablePath(Zg)); }
+            const clipMirror = isPaperVisible && isMirror();   // the mirror: the pattern shows only in its window
+            if (clipMirror) { push(); drawingContext.save(); drawingContext.clip(mirrorWinPath()); }
             // On a sheet the pattern is always black (like the product), also in the dark theme.
             drawGeometry((renderTheme === 'dark' && (!isExporting || isTimelapseExport)) ? colors.geomColor : (isPaperVisible ? '#000000' : colors.geomColor));
             if (!isExporting && !isTimelapseUIOpen) drawGenMarks();
+            if (clipMirror) { drawingContext.restore(); pop(); }
             if (clipSheet) { drawingContext.restore(); pop(); }
             if (clipToProduct) { drawingContext.restore(); pop(); }
             if (isPaperVisible && !isExporting && !isTimelapseUIOpen) { drawBendLines(); drawShelfHints(); drawShelfDepth(); drawZoneGuide(); }
@@ -8115,6 +8151,11 @@ const PS = window.__playSvg;
                     `${PRODUCTS.magazine.tail} mm of the sheet is bent once along the bend line toward the wall and forms the pocket that supports the stack. ` +
                     `${mat} ${fix}`;
             }
+            if (key === 'mirror') {
+                return `Round wall mirror Ø${f(wMm)} mm with a shelf. The steel panel with the pattern covers the lower part of the mirror; above it ` +
+                    `the sheet is bent forward into a ${MIRROR.shelf} mm shelf with a ${MIRROR.lip} mm lip. The mirror is glued to a ${MIRROR.backing} mm backing; ` +
+                    `the panel is held on studs welded behind it. ${mat}`;
+            }
             return `Sheet-metal part. ${mat}`;
         }
         // Word-wrap by real text width (canvas metrics of the drawing font), so lines run right up to the cell's edge.
@@ -8467,6 +8508,7 @@ const PS = window.__playSvg;
                 g.forEach(s => d += ` L ${svgX(s.p2.x * STEP)} ${svgY(s.p2.y * STEP)}`);
                 svgPathData += ` ${d}`;
             });
+            if (isProduct && activeProductKey === 'mirror') { const d = mirrorPathsD(pad.l, pad.t, LINE_WEIGHT / 12); blackFill += `<path d="${d.outline}${d.win}" fill="black" fill-rule="evenodd"/>`; }
             const peMm = isProduct ? productGeom(activeProductKey, paperWidthMm, paperHeightMm).patternEnd : null;
             if (peMm != null) {
                 const peY = peMm * LINE_WEIGHT / 12 + pad.t;
@@ -9343,7 +9385,11 @@ function designPrimitives(w, h, W, H, ppm) {
         line(x1 + nx, y1 + ny, x1 - nx, y1 - ny); line(x2 + nx, y2 + ny, x2 - nx, y2 - ny);   // the butt ends
     }));
     // the outline of the product itself: straight edges, the solid zone's top edge, rounded corners, hook arms
-    if (templateKind() === 'product') {
+    if (templateKind() === 'product' && activeProductKey === 'mirror') {   // straight top and sides, the shelf line, the two arcs (outline and pattern window)
+        const L = -pw / 2, R = pw / 2, T = -ph / 2 + sh.sy, yB = T + (MIRROR.lip + MIRROR.shelf) * mm, yW = yB + MIRROR.band * mm, c = U(0, T + (h - w / 2) * mm);
+        line(L, T, R, T); line(L, T, L, yB); line(R, T, R, yB); line(L, yB, R, yB); line(L, yW, R, yW);
+        circles.push({ cx: c[0], cy: c[1], r: w / 2 * mm * sx }, { cx: c[0], cy: c[1], r: (w / 2 - MIRROR.rim) * mm * sx });
+    } else if (templateKind() === 'product') {
         const P = PRODUCTS[activeProductKey], G = productGeom(activeProductKey, w, h), L = -pw / 2, R = pw / 2, T = -ph / 2 + sh.sy, B = ph / 2 + sh.sy;
         line(L, T, L, B); line(R, T, R, B); line(L, T, R, T); if (!(shelfOpts.hooks.length && P.radius)) line(L, B, R, B);
         if (G.patternEnd != null) line(L, T + G.patternEnd * mm, R, T + G.patternEnd * mm);
@@ -9406,6 +9452,19 @@ function creaseNormals(geo, deg) {
     }
     geo.setAttribute('normal', new T.BufferAttribute(out, 3));
     return geo;
+}
+
+// The mirror's sheet is built upside down: the pattern panel is the piece that stays on the wall, so it has to come first in the chain.
+// The whole model is then turned back with a vertical flip (model.scale.y = -1).
+function flipMask(m) {
+    const { W, H } = m, g = new Uint8Array(W * H), A = new Uint8Array(W * H);
+    for (let y = 0; y < H; y++) { const a = y * W, b = (H - 1 - y) * W; g.set(m.g.subarray(b, b + W), a); A.set(m.A.subarray(b, b + W), a); }
+    const d = m.design && { circles: m.design.circles.map(c => ({ cx: c.cx, cy: H + 2 - c.cy, r: c.r })), lines: m.design.lines.map(l => ({ px: l.px, py: H + 2 - l.py, dx: l.dx, dy: -l.dy })) };
+    return Object.assign({}, m, { g, A, design: d, groups: null, flip: null });
+}
+function mirrorBends(h, t) {   // in the flipped sheet: the shelf bend 225 mm down, forward; the lip bend 150 mm further, back the other way (it stands up once turned over)
+    const ba = a => window.__sharpBend ? 0 : Math.abs(a) * (t + K_FACTOR * t);
+    return [{ y: h - MIRROR.lip - MIRROR.shelf, ang: Math.PI / 2 }, { y: h - MIRROR.lip, ang: -Math.PI / 2 }].map(b => Object.assign(b, { ba: ba(b.ang) }));
 }
 
 // Bend geometry of the sheet in the (Y up, Z towards the viewer) plane.
@@ -9486,10 +9545,11 @@ function paintMaskCanvas(ctx, w, h, W, H, ov) {   // ov: {sx, sy} = the centre o
         ctx.fillRect(-pw / 2, -ph / 2 + sh.sy + G.patternEnd * mm, pw, ph);
         ctx.restore();
     }
+    if (!plate && activeProductKey === 'mirror') { const d = mirrorPathsD(-pw / 2, -ph / 2 + sh.sy, mm, w, h); ctx.fill(new Path2D(d.outline + d.win), 'evenodd'); }
     { const Z = plate ? zoneInfo() : null; if (Z) { ctx.save(); ctx.clip(sheetPath()); ctx.fillRect(-pw / 2, Z.side === 'bottom' ? -ph / 2 : Z.y, pw, Z.side === 'bottom' ? Z.y + ph / 2 : ph / 2 - Z.y); ctx.restore(); } }   // circle with a pattern band: the rest is solid
     ctx.save();
     ctx.beginPath(); if (plate) ctx.rect(-1e6, -1e6, 2e6, 2e6); else ctx.rect(-pw / 2, -ph + sh.sy, pw, ph * 2); ctx.clip(); if (plate && isPaperVisible) ctx.clip(sheetPath());      // a product's pattern is cut only on the left and right
-    if (!plate && PRODUCTS[activeProductKey].hooks) ctx.clip(new Path2D(productOutlineD()));   // rounded free ends of the hanger arms
+    if (!plate && (PRODUCTS[activeProductKey].hooks || activeProductKey === 'mirror')) ctx.clip(new Path2D(productOutlineD()));   // rounded free ends of the hanger arms
     ctx.lineWidth = LINE_WEIGHT; ctx.lineCap = 'butt'; ctx.lineJoin = 'miter'; ctx.miterLimit = 2;
     ctx.beginPath();
     getPathGroups().forEach(g => { ctx.moveTo(g[0].p1.x * STEP, g[0].p1.y * STEP); g.forEach(sg => ctx.lineTo(sg.p2.x * STEP, sg.p2.y * STEP)); });
@@ -10627,18 +10687,19 @@ async function buildModel() {
         R.mask = await rasterMask(w, h);
         if (R.mask) R.mask.key = mkey;
     }
-    const mask = R.mask;
+    const mask = key === 'mirror' && R.mask ? (R.mask.flip || (R.mask.flip = flipMask(R.mask))) : R.mask;
     if (mask && mask.cutMm === undefined) { try { mask.cutMm = cutLengthMm(mask); } catch (e) { mask.cutMm = 0; } }
     const old = R.model ? { model: R.model, objs: R.objs, st: R.stGroup } : null;   // the old model stays on screen until the new one is ready (no blink)
     const freeOld = () => { if (!old) return; R.scene.remove(old.model); old.model.traverse(o => { if (o.geometry) o.geometry.dispose(); }); if (old.objs) R.scene.remove(old.objs); if (old.st) R.scene.remove(old.st); };
     if (old) { R.objs = null; R.stGroup = null; }
     if (!mask || mask.count < 10) { freeOld(); R.model = null; R.pieces = []; R.strips = []; return false; }
     const t = S.t, G = mask.G, ppm = mask.ppm, gap = P.profile.gap;
-    const bends = bendSpec(key, G, t);
+    const bends = key === 'mirror' ? mirrorBends(h, t) : bendSpec(key, G, t);
     const layout = layoutPieces(h, bends, ppm);
     R.nBends = layout.arcs.length;
     const model = new T.Group();
     model.position.x = -w / 2;
+    if (key === 'mirror') model.scale.y = -1;   // built upside down (see flipMask)
     R.model = model; R.layout = layout; R.pieces = []; R.strips = []; R.gap = gap; R.t = t;
     if (!old) { showLoad('Cutting the pattern…', 'Making the sheet and its bends', 65); await nextFrame(); }
     layout.pieces.forEach((pc, i) => {
@@ -10708,6 +10769,18 @@ async function buildModel() {
             m.position.set(hx, -hy, 0); model.add(m);
         });
     });
+    if (key === 'mirror') {   // the backing (20 mm, painted like the metal) and the mirror glass, glued on it; the glass goes 8 mm down behind the steel
+        const mg = new T.Group(); mg.scale.y = -1; mg.position.x = w / 2; model.add(mg);   // the two flips cancel: world coordinates, x from the centre, y up from the bottom of the circle
+        const Rm = w / 2, yS = MIRROR.pattern, yCut = yS - 8, Rg = Rm - MIRROR.glassGap;
+        const back = new T.CylinderGeometry(Rm, Rm, MIRROR.backing, 160); back.rotateX(Math.PI / 2); back.translate(0, Rm, MIRROR.backing / 2);
+        const bm = new T.Mesh(back, R.material); bm.castShadow = true; bm.receiveShadow = true; mg.add(bm);
+        const a0 = Math.asin((yCut - Rm) / Rg), sh = new T.Shape();
+        sh.moveTo(Rg * Math.cos(a0), yCut);
+        sh.absarc(0, Rm, Rg, a0, Math.PI - a0, false); sh.lineTo(Rg * Math.cos(a0), yCut);
+        const gl = new T.ExtrudeGeometry(sh, { depth: MIRROR.glass, bevelEnabled: false, curveSegments: 96 }); gl.translate(0, 0, MIRROR.backing + 1);
+        const glassMat = objMaterial('#e9eef0', { roughness: 0.02, metalness: 1 });
+        const gm = new T.Mesh(gl, glassMat); gm.receiveShadow = true; mg.add(gm);
+    }
     freeOld();
     R.scene.add(model);
     placeObjects();
