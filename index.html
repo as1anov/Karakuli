@@ -2565,7 +2565,7 @@ service cloud.firestore {
             const ctx = drawingContext, u = G.u, dark = currentTheme === 'dark', ink = dark ? '#d8d8d8' : '#111', line = dark ? '#9a9a9a' : '#4a4a4a', yM = (G.a + G.b) / 2;
             ctx.save();
             ctx.strokeStyle = line; ctx.lineWidth = 1.4 * u; ctx.lineCap = 'butt'; ctx.setLineDash([]); ctx.globalAlpha = 0.55;
-            ctx.beginPath(); ctx.moveTo(0, G.a + (G.Z && G.Z.side === 'bottom' ? 0 : 20 * u)); ctx.lineTo(0, yM - 14 * u); ctx.moveTo(0, yM + 14 * u); ctx.lineTo(0, G.b - (G.Z && G.Z.side === 'top' ? 0 : 20 * u)); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0, G.a + 20 * u); ctx.lineTo(0, yM - 14 * u); ctx.moveTo(0, yM + 14 * u); ctx.lineTo(0, G.b - 20 * u); ctx.stroke();
             ctx.globalAlpha = 1;
             ctx.font = canvasFont(); ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`${Math.round(G.mm)} mm`, 0, yM + 0.5 * u);
             ctx.restore();
@@ -2581,7 +2581,6 @@ service cloud.firestore {
             const MM = LINE_WEIGHT / 12, R = paperWidthMm * MM / 2, by = (cy - offsetY) / zoom - D.grab;
             const mm = Math.round((D.side === 'bottom' ? (R - by) / MM : (by + R) / MM) / 5) * 5;
             plateZone = mm >= paperWidthMm - 2.5 ? null : { side: D.side, mm: Math.max(Math.min(20, paperWidthMm / 4), mm) };
-            showActionHint(plateZone ? `${plateZone.mm} mm` : `Ø ${Math.round(paperWidthMm)} mm`, true);
         }
         function plateSlotKeys() { return templateKind() === 'circle' ? [0, 1, 2, 3, 4, 5, 6, 7].map(i => 'c' + i) : ['0,0', '0,1', '0,2', '1,0', '1,1', '1,2']; }
         function plateSlotSnappedMm(k) {   // where a slot really lands on the drawing grid, in mm from the sheet's corner
