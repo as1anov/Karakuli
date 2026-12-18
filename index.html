@@ -2568,17 +2568,14 @@ service cloud.firestore {
             ctx.beginPath(); ctx.moveTo(0, G.a); ctx.lineTo(0, yM - 14 * u); ctx.moveTo(0, yM + 14 * u); ctx.lineTo(0, G.b); ctx.stroke();
             ctx.globalAlpha = 1;
             ctx.font = canvasFont(); ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`${Math.round(G.mm)} mm`, 0, yM + 0.5 * u);
-            G.hs.forEach(h => {
-                ctx.beginPath(); ctx.arc(0, h.y, 14 * u, 0, Math.PI * 2); ctx.fillStyle = dark ? '#2b2b2b' : '#fff'; ctx.fill();
-                ctx.strokeStyle = ink; ctx.lineWidth = 1.5 * u; ctx.stroke();
-                ctx.beginPath(); ctx.moveTo(-4.5 * u, h.y - 2 * u); ctx.lineTo(0, h.y - 6.5 * u); ctx.lineTo(4.5 * u, h.y - 2 * u); ctx.moveTo(-4.5 * u, h.y + 2 * u); ctx.lineTo(0, h.y + 6.5 * u); ctx.lineTo(4.5 * u, h.y + 2 * u); ctx.stroke();   // up / down
-            });
+            ctx.strokeStyle = line; ctx.lineWidth = 1.6 * u; ctx.globalAlpha = 0.8;   // short end bars: the ends of the line can be dragged
+            G.hs.forEach(h => { ctx.beginPath(); ctx.moveTo(-9 * u, h.by); ctx.lineTo(9 * u, h.by); ctx.stroke(); });
             ctx.restore();
         }
         function zoneHandleHit(cx, cy) {
             const G = zoneGuide(); if (!G || isTimelapseUIOpen || isExporting) return null;
             const wx = (cx - offsetX) / zoom, wy = (cy - offsetY) / zoom;
-            for (const h of G.hs) if (Math.hypot(wx, wy - h.y) <= 24 * G.u) return { drag: 'zone', side: h.side, grab: h.y - h.by };
+            for (const h of G.hs) if (Math.abs(wx) <= 22 * G.u && Math.abs(wy - h.by) <= 44 * G.u) return { drag: 'zone', side: h.side, grab: wy - h.by };
             return null;
         }
         function zoneMove(cy) {
