@@ -604,7 +604,7 @@
         .indicator-text { font-size: 12px; font-weight: 400; color: var(--text-color); opacity: 0; transition: opacity 0.3s ease, transform 0.2s ease; letter-spacing: 0.5px; pointer-events: none; transform: translateY(3px); text-align: center; }
         .indicator-text.visible { opacity: 1; }
         /* the hint (Eraser: 25 %, Done, ...) sits at the top centre, level with the product name */
-        #action-indicator { position: fixed; left: 50%; top: calc(max(20px, env(safe-area-inset-top)) + 31px); transform: translate(-50%, -50%); z-index: 490; font-size: 14px; font-weight: 600; white-space: nowrap; }
+        #action-indicator { position: fixed; left: 50%; top: calc(max(20px, env(safe-area-inset-top)) + 18px); transform: translate(-50%, -50%); z-index: 490; font-size: 14px; font-weight: 600; white-space: nowrap; }
         @media (max-width: 1039px) { #action-indicator { top: calc(max(20px, env(safe-area-inset-top)) + 18px); } }   /* level with the X */
 
         .theme-svg { width: var(--ico, 16.8px); height: var(--ico, 16.8px); stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
@@ -3681,7 +3681,7 @@ service cloud.firestore {
             const narrow = W < 600;
             const pad = narrow ? 14 : 40, labelRoom = narrow ? Math.round(W * 0.17) : 110;
             let topRoom = pad, botRoom = pad;
-            if (W < 1040 && templateKind() !== 'product') {   // the toolbar sits at the bottom, the title and the X at the top: keep the shape clear of both
+            if (templateKind() !== 'product') {   // the toolbar sits at the bottom, the title and the X at the top: keep the shape clear of both
                 const tb = document.getElementById('main-toolbar'), r = tb && tb.getBoundingClientRect();
                 botRoom = r && r.top > H / 2 ? Math.round(H - r.top + 20) : 120;
                 topRoom = 72;
