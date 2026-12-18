@@ -3683,7 +3683,7 @@ service cloud.firestore {
             let topRoom = pad, botRoom = pad;
             if (templateKind() !== 'product') {   // the toolbar sits at the bottom, the title and the X at the top: keep the shape clear of both
                 const tb = document.getElementById('main-toolbar'), r = tb && tb.getBoundingClientRect();
-                botRoom = r && r.top > H / 2 ? Math.round(H - r.top + 20) : 120;
+                botRoom = r && r.top > H / 2 ? Math.round(H - r.top + 20) : 150;
                 topRoom = 72;
             }
             const z = Math.min((W - 2 * (pad + labelRoom)) / wPx, (H - topRoom - botRoom) / hPx);
