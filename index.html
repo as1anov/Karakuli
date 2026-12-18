@@ -2560,6 +2560,7 @@ service cloud.firestore {
             else hs = [{ y: b - off, side: 'top', by: b }];
             return { a, b, hs, u, R, MM, mm: Z ? Z.mm : paperWidthMm, Z };
         }
+        let zoneTW = 52;   // width of the number, in screen px (measured when drawn)
         function drawZoneGuide() {
             const G = zoneGuide(); if (!G) return;
             const ctx = drawingContext, u = G.u, dark = currentTheme === 'dark', ink = dark ? '#d8d8d8' : '#111', line = dark ? '#9a9a9a' : '#4a4a4a', yM = (G.a + G.b) / 2;
@@ -2569,14 +2570,66 @@ service cloud.firestore {
             ctx.beginPath(); ctx.moveTo(0, G.a + 20 * u); ctx.lineTo(0, yM - 14 * u); ctx.moveTo(0, yM + 14 * u); ctx.lineTo(0, G.b - 20 * u); ctx.stroke();
             }
             ctx.globalAlpha = 1;
-            ctx.font = canvasFont(); ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`${Math.round(G.mm)} mm`, 0, yM + 0.5 * u);
+            ctx.font = canvasFont(); ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`${Math.round(G.mm)} mm`, 0, yM + 0.5 * u); zoneTW = ctx.measureText(`${Math.round(G.mm)} mm`).width / u;
             ctx.restore();
         }
         function zoneHandleHit(cx, cy) {
             const G = zoneGuide(); if (!G || isTimelapseUIOpen || isExporting) return null;
             const wx = (cx - offsetX) / zoom, wy = (cy - offsetY) / zoom;
+            if (Math.abs(wy - (G.a + G.b) / 2) <= 16 * G.u && Math.abs(wx) <= (zoneTW / 2 + 10) * G.u) return { drag: 'znum' };   // a tap on the number types the height in
             for (const h of G.hs) if (Math.abs(wx) <= 22 * G.u && Math.abs(wy - h.by) <= 44 * G.u) return { drag: 'zone', side: h.side, grab: wy - h.by };
             return null;
+        }
+        // The height window of the circle's pattern band: the canvas follows every change at once; Cancel puts the old band back
+        function zonePrompt() {
+            const D = Math.round(paperWidthMm), z0 = plateZone ? { ...plateZone } : null, side = z0 ? z0.side : 'bottom', lo = Math.round(Math.min(20, D / 4));
+            const el = document.getElementById('app-dialog') || Object.assign(document.body.appendChild(document.createElement('div')), { id: 'app-dialog' });
+            const presets = [0.2, 0.4, 0.6, 0.8, 1].map(f => Math.round(D * f / 5) * 5).filter((v, i, a) => v >= lo && a.indexOf(v) === i);
+            el.innerHTML = `<div class="ad-card sd-card" role="dialog" aria-modal="true" aria-labelledby="sd-t">
+                <h3 id="sd-t">Pattern height</h3>
+                <div class="sd-row">
+                    <button class="sd-step" id="sd-m" aria-label="1 mm less"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 9h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+                    <label class="sd-val"><input id="sd-in" type="text" inputmode="numeric" autocomplete="off" aria-label="Height in millimetres"><span>mm</span></label>
+                    <button class="sd-step" id="sd-p" aria-label="1 mm more"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 9h10M9 4v10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+                </div>
+                <div class="sd-chips">${presets.map(v => `<button data-v="${v}">${v}</button>`).join('')}</div>
+                <div class="ad-btns"><button class="modal-btn secondary" id="sd-c">Cancel</button><button class="modal-btn primary" id="sd-ok">Set</button></div></div>`;
+            el.classList.add('show');
+            const $ = id => document.getElementById(id), inp = $('sd-in');
+            let v = z0 ? z0.mm : D;
+            const paint = typed => {
+                if (!typed) inp.value = v;
+                $('sd-m').disabled = v <= lo; $('sd-p').disabled = v >= D;
+                el.querySelectorAll('.sd-chips button').forEach(b => b.classList.toggle('on', +b.dataset.v === v));
+            };
+            const set = (n, typed) => { n = Math.round(n); if (!Number.isFinite(n)) return; v = Math.max(lo, Math.min(D, n)); plateZone = v >= D ? null : { side, mm: v }; redraw(); paint(typed); };
+            const done = keep => {
+                el.classList.remove('show'); window.removeEventListener('keydown', onKey, true);
+                if (!keep) { plateZone = z0; redraw(); return; }
+                const n = parseFloat(String(inp.value).replace(',', '.')); if (Number.isFinite(n)) set(n);
+                try { scheduleProjectSave(); } catch (er) {}
+            };
+            function onKey(e) {
+                e.stopPropagation();
+                if (e.key === 'Enter') { e.preventDefault(); done(true); }
+                else if (e.key === 'Escape') { e.preventDefault(); done(false); }
+                else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); set(v + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 10 : 1)); }
+            }
+            window.addEventListener('keydown', onKey, true);
+            const hold = (btn, dir) => {
+                let t = null, n = 0;
+                const stop = () => { clearTimeout(t); t = null; };
+                btn.onpointerdown = e => { e.preventDefault(); n = 0; const tick = () => { set(v + dir); n++; t = setTimeout(tick, n < 5 ? 260 : 50); }; tick(); };
+                ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, stop));
+            };
+            hold($('sd-m'), -1); hold($('sd-p'), 1);
+            inp.oninput = () => { const n = parseFloat(inp.value.replace(',', '.')); if (Number.isFinite(n) && n >= lo && n <= D) set(n, true); };
+            inp.onblur = () => paint();
+            el.querySelectorAll('.sd-chips button').forEach(b => b.onclick = () => set(+b.dataset.v));
+            $('sd-ok').onclick = () => done(true); $('sd-c').onclick = () => done(false);
+            el.onpointerdown = e => { if (e.target === el) done(false); };
+            paint();
+            setTimeout(() => { inp.focus(); inp.select(); }, 30);
         }
         function zoneMove(cy) {
             const D = shelfDrag; if (!D || D.kind !== 'zone') return;
@@ -6801,6 +6854,10 @@ const PS = window.__playSvg;
                 if (!k) return;
                 e0.preventDefault(); e0.stopImmediatePropagation();
                 activePointers.set(e0.pointerId, e); mainPointerId = -1; isPointerDrawing = false; isPanning = false;
+                if (typeof k === 'object' && k.drag === 'znum') {
+                    shelfDrag = { kind: 'znum', id: e0.pointerId, x0: e.clientX, y0: e.clientY, moved: false };
+                    canvasElem.setPointerCapture?.(e0.pointerId); return;
+                }
                 if (typeof k === 'object' && k.drag === 'zone') {
                     shelfDrag = { kind: 'zone', id: e0.pointerId, side: k.side, grab: k.grab };
                     canvasElem.setPointerCapture?.(e0.pointerId); redraw(); return;
@@ -6820,13 +6877,14 @@ const PS = window.__playSvg;
             window.addEventListener('pointermove', (e0) => {
                 if (shelfTap && e0.pointerId === shelfTap.id && Math.hypot(e0.clientX - shelfTap.x, e0.clientY - shelfTap.y) > 10) shelfTap = null;
                 if (!shelfDrag || e0.pointerId !== shelfDrag.id) return;
-                e0.stopImmediatePropagation(); if (shelfDrag.kind === 'depth') shelfDepthMove(adj(e0).clientY); else if (shelfDrag.kind === 'zone') zoneMove(adj(e0).clientY); else shelfDragMove(adj(e0).clientX); redrawNextFrame();   // pointer moves come faster than frames on phones
+                e0.stopImmediatePropagation(); if (shelfDrag.kind === 'znum') { if (Math.hypot(e0.clientX - shelfDrag.x0, e0.clientY - shelfDrag.y0) > 8) shelfDrag.moved = true; return; } if (shelfDrag.kind === 'depth') shelfDepthMove(adj(e0).clientY); else if (shelfDrag.kind === 'zone') zoneMove(adj(e0).clientY); else shelfDragMove(adj(e0).clientX); redrawNextFrame();   // pointer moves come faster than frames on phones
             }, true);
             const shelfDragEnd = (e0) => {
                 if (shelfTap && e0.pointerId === shelfTap.id) { const t = shelfTap; shelfTap = null; activePointers.delete(e0.pointerId); if (e0.type === 'pointerup' && performance.now() - t.t < 700) toggleShelfOpt(t.key); return; }
                 if (!shelfDrag || e0.pointerId !== shelfDrag.id) return;
                 e0.stopImmediatePropagation(); activePointers.delete(e0.pointerId); const dd = shelfDrag; shelfDrag = null; redraw(); try { scheduleProjectSave(); } catch (er) {}
                 if (dd.kind === 'depth' && dd.num && !dd.moved && e0.type === 'pointerup') shelfDepthPrompt();
+                if (dd.kind === 'znum' && !dd.moved && e0.type === 'pointerup') zonePrompt();
             };
             window.addEventListener('pointerup', shelfDragEnd, true); window.addEventListener('pointercancel', shelfDragEnd, true);
             canvasElem.addEventListener('pointerdown', (e0) => {
