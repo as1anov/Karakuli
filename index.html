@@ -2565,11 +2565,9 @@ service cloud.firestore {
             const ctx = drawingContext, u = G.u, dark = currentTheme === 'dark', ink = dark ? '#d8d8d8' : '#111', line = dark ? '#9a9a9a' : '#4a4a4a', yM = (G.a + G.b) / 2;
             ctx.save();
             ctx.strokeStyle = line; ctx.lineWidth = 1.4 * u; ctx.lineCap = 'butt'; ctx.setLineDash([]); ctx.globalAlpha = 0.55;
-            ctx.beginPath(); ctx.moveTo(0, G.a); ctx.lineTo(0, yM - 14 * u); ctx.moveTo(0, yM + 14 * u); ctx.lineTo(0, G.b); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0, G.a + (G.Z && G.Z.side === 'bottom' ? 0 : 20 * u)); ctx.lineTo(0, yM - 14 * u); ctx.moveTo(0, yM + 14 * u); ctx.lineTo(0, G.b - (G.Z && G.Z.side === 'top' ? 0 : 20 * u)); ctx.stroke();
             ctx.globalAlpha = 1;
             ctx.font = canvasFont(); ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`${Math.round(G.mm)} mm`, 0, yM + 0.5 * u);
-            ctx.strokeStyle = line; ctx.lineWidth = 1.6 * u; ctx.globalAlpha = 0.8;   // short end bars: the ends of the line can be dragged
-            G.hs.forEach(h => { ctx.beginPath(); ctx.moveTo(-9 * u, h.by); ctx.lineTo(9 * u, h.by); ctx.stroke(); });
             ctx.restore();
         }
         function zoneHandleHit(cx, cy) {
