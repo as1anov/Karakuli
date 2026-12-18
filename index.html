@@ -2480,8 +2480,8 @@ service cloud.firestore {
                       patternEnd: null, folds: [20, 170], marks: [{ off: 20, label: 'BEND LINE' }, { off: 170, label: 'BEND LINE' }], holes: null,
                       profile: { gap: WALL_GAP_MM, face: 0, foot: 150, lip: 20, angle: 90 } }
         };
-        // Mirror geometry, mm. The pattern is drawn only in its window: 28 mm of solid steel stay under the shelf, 10 mm along the arc.
-        const MIRROR = { lip: 20, shelf: 150, pattern: 225, band: 28, rim: 10, backing: 20, glass: 4, glassGap: 2 };
+        // Mirror geometry, mm. The pattern is drawn only in its window: 28 mm of solid steel stay under the shelf; along the arc the pattern runs to the edge (no rim).
+        const MIRROR = { lip: 20, shelf: 150, pattern: 225, band: 28, rim: 0, backing: 20, glass: 4, glassGap: 2 };
         // outline and pattern window of the mirror's sheet as SVG path data, for a sheet whose top-left corner is (L, T) at k px per mm
         function mirrorPathsD(L, T, k, wMm = paperWidthMm, hMm = paperHeightMm) {
             const f = v => +v.toFixed(2), Rm = wMm / 2, cx = L + Rm * k, cy = T + (hMm - Rm) * k, yB = MIRROR.lip + MIRROR.shelf;
