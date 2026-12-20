@@ -9456,21 +9456,36 @@ function creaseNormals(geo, deg) {
 
 // The mirror's sheet is built upside down: the pattern panel is the piece that stays on the wall, so it has to come first in the chain.
 // The whole model is then turned back with a vertical flip (model.scale.y = -1).
-// Oak-coloured wood for the mirror's backing: a canvas texture with fine grain lines and a few darker streaks
+// Oak-coloured wood for the mirror's backing: growth rings that bend and wander (flat-sawn grain), fine pores and a few knots, made per pixel
 function woodMaterial() {
     if (R.wood) return R.wood;
-    const c = document.createElement('canvas'); c.width = 1024; c.height = 256;
-    const x = c.getContext('2d');
-    x.fillStyle = '#b98a57'; x.fillRect(0, 0, 1024, 256);
-    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < 260; i++) {   // grain: thin wavy lines along the length
-        const y = rnd() * 256, a = 0.05 + rnd() * 0.16, wv = 1 + rnd() * 4, ph = rnd() * 6;
-        x.strokeStyle = rnd() < 0.7 ? `rgba(110,70,35,${a})` : `rgba(235,200,150,${a})`; x.lineWidth = 0.6 + rnd() * 1.8;
-        x.beginPath(); for (let X = 0; X <= 1024; X += 16) { const Y = y + Math.sin(X / 140 + ph) * wv; X ? x.lineTo(X, Y) : x.moveTo(X, Y); } x.stroke();
+    const W = 1024, H = 1024, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d'), img = x.createImageData(W, H), d = img.data;
+    let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const G = 64, grid = Array.from({ length: G * G }, rnd);                       // value noise, tiling
+    const vn = (u, v) => { const x0 = Math.floor(u), y0 = Math.floor(v), fx = u - x0, fy = v - y0, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+        const g = (a, b) => grid[((b % G + G) % G) * G + ((a % G + G) % G)];
+        return (g(x0, y0) * (1 - sx) + g(x0 + 1, y0) * sx) * (1 - sy) + (g(x0, y0 + 1) * (1 - sx) + g(x0 + 1, y0 + 1) * sx) * sy; };
+    const fbm = (u, v) => vn(u, v) * 0.5 + vn(u * 2.1, v * 2.1) * 0.25 + vn(u * 4.3, v * 4.3) * 0.125 + vn(u * 8.7, v * 8.7) * 0.0625;
+    const knots = Array.from({ length: 4 }, () => ({ x: rnd() * W, y: rnd() * H, r: 18 + rnd() * 30 }));
+    const light = [205, 160, 112], dark = [140, 92, 52];
+    for (let y = 0; y < H; y++) for (let X = 0; X < W; X++) {
+        // the rings: distance to a far-away centre, pushed around by noise; the knots pull the rings around themselves
+        let warp = fbm(X / 260, y / 120) * 90 + fbm(X / 60, y / 300) * 10;
+        for (const k of knots) { const dx = X - k.x, dy = (y - k.y) * 1.6, r = Math.hypot(dx, dy); warp += k.r * 2.2 * Math.exp(-r / (k.r * 2.5)); }
+        const ring = (y + warp + Math.pow((X - W / 2) / (W / 2), 2) * 260 * (0.6 + fbm(y / 500, 3))) / 19;   // arched (cathedral) rings
+        let t = ring - Math.floor(ring); t = Math.pow(Math.abs(Math.sin(t * Math.PI)), 6);   // thin dark late-wood bands
+        const pores = vn(X / 1.3, y / 14) > 0.86 ? 0.12 : 0, tone = fbm(X / 200 + 5, y / 90) * 0.45;
+        let m = Math.min(1, t * 0.6 * (0.6 + fbm(X / 90, y / 90)) + pores + tone);
+        for (const k of knots) { const r = Math.hypot(X - k.x, (y - k.y) * 1.6); if (r < k.r * 0.45) m = Math.min(1, m + 0.6 * (1 - r / (k.r * 0.45))); }
+        const i = (y * W + X) * 4;
+        for (let ch = 0; ch < 3; ch++) d[i + ch] = light[ch] + (dark[ch] - light[ch]) * m;
+        d[i + 3] = 255;
     }
+    x.putImageData(img, 0, 0);
     const t = new T.CanvasTexture(c); if (T.SRGBColorSpace) t.colorSpace = T.SRGBColorSpace;
-    t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1, 3);
-    return (R.wood = new T.MeshStandardMaterial({ color: 0xffffff, map: t, roughness: 0.62, metalness: 0 }));
+    t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8;
+    return (R.wood = new T.MeshStandardMaterial({ color: 0xffffff, map: t, roughness: 0.6, metalness: 0 }));
 }
 
 function flipMask(m) {
