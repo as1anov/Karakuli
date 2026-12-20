@@ -9456,6 +9456,23 @@ function creaseNormals(geo, deg) {
 
 // The mirror's sheet is built upside down: the pattern panel is the piece that stays on the wall, so it has to come first in the chain.
 // The whole model is then turned back with a vertical flip (model.scale.y = -1).
+// Oak-coloured wood for the mirror's backing: a canvas texture with fine grain lines and a few darker streaks
+function woodMaterial() {
+    if (R.wood) return R.wood;
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 256;
+    const x = c.getContext('2d');
+    x.fillStyle = '#b98a57'; x.fillRect(0, 0, 1024, 256);
+    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 260; i++) {   // grain: thin wavy lines along the length
+        const y = rnd() * 256, a = 0.05 + rnd() * 0.16, wv = 1 + rnd() * 4, ph = rnd() * 6;
+        x.strokeStyle = rnd() < 0.7 ? `rgba(110,70,35,${a})` : `rgba(235,200,150,${a})`; x.lineWidth = 0.6 + rnd() * 1.8;
+        x.beginPath(); for (let X = 0; X <= 1024; X += 16) { const Y = y + Math.sin(X / 140 + ph) * wv; X ? x.lineTo(X, Y) : x.moveTo(X, Y); } x.stroke();
+    }
+    const t = new T.CanvasTexture(c); if (T.SRGBColorSpace) t.colorSpace = T.SRGBColorSpace;
+    t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1, 3);
+    return (R.wood = new T.MeshStandardMaterial({ color: 0xffffff, map: t, roughness: 0.62, metalness: 0 }));
+}
+
 function flipMask(m) {
     const { W, H } = m, g = new Uint8Array(W * H), A = new Uint8Array(W * H);
     for (let y = 0; y < H; y++) { const a = y * W, b = (H - 1 - y) * W; g.set(m.g.subarray(b, b + W), a); A.set(m.A.subarray(b, b + W), a); }
@@ -10773,7 +10790,7 @@ async function buildModel() {
         const mg = new T.Group(); mg.scale.y = -1; mg.position.x = w / 2; model.add(mg);   // the two flips cancel: world coordinates, x from the centre, y up from the bottom of the circle
         const Rm = w / 2, yS = MIRROR.pattern, yCut = yS - 8, Rg = Rm - MIRROR.glassGap;
         const back = new T.CylinderGeometry(Rm, Rm, MIRROR.backing, 160); back.rotateX(Math.PI / 2); back.translate(0, Rm, MIRROR.backing / 2);
-        const bm = new T.Mesh(back, R.material); bm.castShadow = true; bm.receiveShadow = true; mg.add(bm);
+        const bm = new T.Mesh(back, woodMaterial()); bm.castShadow = true; bm.receiveShadow = true; mg.add(bm);
         const a0 = Math.asin((yCut - Rm) / Rg), sh = new T.Shape();
         sh.moveTo(Rg * Math.cos(a0), yCut);
         sh.absarc(0, Rm, Rg, a0, Math.PI - a0, false); sh.lineTo(Rg * Math.cos(a0), yCut);
