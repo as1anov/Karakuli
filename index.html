@@ -9468,7 +9468,7 @@ function woodMaterial() {
         return (g(x0, y0) * (1 - sx) + g(x0 + 1, y0) * sx) * (1 - sy) + (g(x0, y0 + 1) * (1 - sx) + g(x0 + 1, y0 + 1) * sx) * sy; };
     const fbm = (u, v) => vn(u, v) * 0.5 + vn(u * 2.1, v * 2.1) * 0.25 + vn(u * 4.3, v * 4.3) * 0.125 + vn(u * 8.7, v * 8.7) * 0.0625;
     const knots = Array.from({ length: 4 }, () => ({ x: rnd() * W, y: rnd() * H, r: 18 + rnd() * 30 }));
-    const light = [205, 160, 112], dark = [140, 92, 52];
+    const M = new Uint8Array(W * H);
     for (let y = 0; y < H; y++) for (let X = 0; X < W; X++) {
         // the rings: distance to a far-away centre, pushed around by noise; the knots pull the rings around themselves
         let warp = fbm(X / 260, y / 120) * 90 + fbm(X / 60, y / 300) * 10;
@@ -9478,14 +9478,28 @@ function woodMaterial() {
         const pores = vn(X / 1.3, y / 14) > 0.86 ? 0.12 : 0, tone = fbm(X / 200 + 5, y / 90) * 0.45;
         let m = Math.min(1, t * 0.6 * (0.6 + fbm(X / 90, y / 90)) + pores + tone);
         for (const k of knots) { const r = Math.hypot(X - k.x, (y - k.y) * 1.6); if (r < k.r * 0.45) m = Math.min(1, m + 0.6 * (1 - r / (k.r * 0.45))); }
-        const i = (y * W + X) * 4;
-        for (let ch = 0; ch < 3; ch++) d[i + ch] = light[ch] + (dark[ch] - light[ch]) * m;
-        d[i + 3] = 255;
+        M[y * W + X] = Math.round(m * 255);
     }
-    x.putImageData(img, 0, 0);
+    R.woodTex = { c, x, img, M };
+    paintWood();
     const t = new T.CanvasTexture(c); if (T.SRGBColorSpace) t.colorSpace = T.SRGBColorSpace;
     t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8;
     return (R.wood = new T.MeshStandardMaterial({ color: 0xffffff, map: t, roughness: 0.6, metalness: 0 }));
+}
+// wood species: light (early wood) and dark (late wood, pores) colour
+const WOODS = { oak: { name: 'Oak', l: [205, 160, 112], d: [140, 92, 52] }, ash: { name: 'Ash', l: [232, 212, 178], d: [178, 150, 110] },
+                walnut: { name: 'Walnut', l: [128, 88, 60], d: [62, 38, 24] }, smoked: { name: 'Smoked oak', l: [120, 98, 78], d: [58, 44, 34] } };
+function paintWood() {
+    const W = R.woodTex; if (!W) return;
+    const sp = WOODS[S.wood] || WOODS.oak, d = W.img.data, M = W.M;
+    for (let i = 0, j = 0; i < M.length; i++, j += 4) { const m = M[i] / 255; d[j] = sp.l[0] + (sp.d[0] - sp.l[0]) * m; d[j + 1] = sp.l[1] + (sp.d[1] - sp.l[1]) * m; d[j + 2] = sp.l[2] + (sp.d[2] - sp.l[2]) * m; d[j + 3] = 255; }
+    W.x.putImageData(W.img, 0, 0);
+    if (R.wood && R.wood.map) R.wood.map.needsUpdate = true;
+}
+function woodSwatchesHTML() {
+    if (modelInfo().key !== 'mirror') return '';
+    const cur = S.wood || 'oak';
+    return `<div class="v3-woodrow"><span>Wood</span>${Object.entries(WOODS).map(([k, w]) => `<button class="v3-dot${k === cur ? ' on' : ''}" data-wood="${k}" title="${w.name}" aria-label="${w.name}" style="background:linear-gradient(160deg, rgb(${w.l}) 0 45%, rgb(${w.d}) 46% 52%, rgb(${w.l}) 53%)"></button>`).join('')}</div>`;
 }
 
 function flipMask(m) {
@@ -10804,14 +10818,20 @@ async function buildModel() {
     if (key === 'mirror') {   // the backing (20 mm, painted like the metal) and the mirror glass, glued on it; the glass goes 8 mm down behind the steel
         const mg = new T.Group(); mg.scale.y = -1; mg.position.x = w / 2; model.add(mg);   // the two flips cancel: world coordinates, x from the centre, y up from the bottom of the circle
         const Rm = w / 2, yS = MIRROR.pattern, yCut = yS - 8, Rg = Rm - MIRROR.glassGap;
-        const back = new T.CylinderGeometry(Rm, Rm, MIRROR.backing, 160); back.rotateX(Math.PI / 2); back.translate(0, Rm, MIRROR.backing / 2);
-        const bm = new T.Mesh(back, woodMaterial()); bm.castShadow = true; bm.receiveShadow = true; mg.add(bm);
+        const ch = 5, wm = woodMaterial();   // a 5 mm chamfer on the back edge, toward the wall
+        const back = new T.LatheGeometry([[0, 0], [Rm - ch, 0], [Rm, ch], [Rm, MIRROR.backing]].map(q => new T.Vector2(q[0], q[1])), 160);
+        back.rotateX(Math.PI / 2); back.translate(0, Rm, 0);
+        const front = new T.CircleGeometry(Rm, 160); front.translate(0, Rm, MIRROR.backing);
+        [back.toNonIndexed(), front].forEach(gm => { const m = new T.Mesh(creaseNormals(gm, 30), wm); m.castShadow = true; m.receiveShadow = true; mg.add(m); });
         const a0 = Math.asin((yCut - Rm) / Rg), sh = new T.Shape();
         sh.moveTo(Rg * Math.cos(a0), yCut);
         sh.absarc(0, Rm, Rg, a0, Math.PI - a0, false); sh.lineTo(Rg * Math.cos(a0), yCut);
-        const gl = new T.ExtrudeGeometry(sh, { depth: MIRROR.glass, bevelEnabled: false, curveSegments: 96 }); gl.translate(0, 0, MIRROR.backing + 1);
+        const fb = 12, ft = 1.6;   // the facet on the face of the mirror: 12 mm wide, 1.6 mm deep; the back stays flat
+        const gl = new T.ExtrudeGeometry(sh, { depth: MIRROR.glass - ft, bevelEnabled: true, bevelThickness: ft, bevelSize: fb, bevelOffset: -fb, bevelSegments: 1, curveSegments: 96 });
+        { const pa = gl.attributes.position; for (let v = 0; v < pa.count; v++) if (pa.getZ(v) < 0) pa.setZ(v, 0); pa.needsUpdate = true; }
+        gl.translate(0, 0, MIRROR.backing + 1); const glc = creaseNormals(gl.index ? gl.toNonIndexed() : gl, 20);
         const glassMat = objMaterial('#e9eef0', { roughness: 0.02, metalness: 1 });
-        const gm = new T.Mesh(gl, glassMat); gm.receiveShadow = true; mg.add(gm);
+        const gm = new T.Mesh(glc, glassMat); gm.receiveShadow = true; mg.add(gm);
     }
     freeOld();
     R.scene.add(model);
@@ -11351,6 +11371,8 @@ function ensureCss() {
     #v3-ral.show { opacity: 1; transform: translate(-50%, 0); }
     #v3-ral i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(128,128,128,.5); }
     .v3-sw { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+    .v3-woodrow { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; padding-top: 10px; margin-top: 4px; border-top: 1px solid color-mix(in srgb, var(--text-color) 12%, transparent); }
+    .v3-woodrow > span { flex: 1 0 100%; text-align: center; font-size: 12px; font-weight: 600; opacity: .6; }
     .v3-dot { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--border-color); cursor: pointer; padding: 0; position: relative; }
     .v3-dot.orig { background: transparent; overflow: hidden; }
     .v3-dot.orig::after { content: ''; position: absolute; left: -2px; right: -2px; top: 50%; height: 2px; margin-top: -1px; background: var(--text-color); opacity: 0.75; transform: rotate(-45deg); }
@@ -11993,7 +12015,7 @@ function syncUI() {
     syncFx();
     document.querySelectorAll('#v3-cams [data-cam]').forEach(b => b.classList.toggle('on', b.dataset.cam === S.cam));
     objUI();
-    $('v3-cols').innerHTML = swatchesHTML();
+    $('v3-cols').innerHTML = swatchesHTML() + woodSwatchesHTML();
     // a colour belongs to the powder coat: picking one while steel is chosen switches to the powder coat (one of the two, never a mix)
     const pickColour = async c => {
         const t0 = S.t;
@@ -12002,7 +12024,7 @@ function syncUI() {
         if (S.t !== t0) { await rebuild(); syncUI(); }
         return true;
     };
-    $('v3-cols').onclick = async e => { const b = e.target.closest('[data-c]'); if (!b) return; if (await pickColour(b.dataset.c || null)) ralToast(); };
+    $('v3-cols').onclick = async e => { const wb = e.target.closest('[data-wood]'); if (wb) { S.wood = wb.dataset.wood; paintWood(); syncUI(); return; } const b = e.target.closest('[data-c]'); if (!b) return; if (await pickColour(b.dataset.c || null)) ralToast(); };
     ensureSel();
     $('v3-mats').innerHTML = allowedMats().map(k => `<button class="v3-chip v3-mc${k === S.mat ? ' on' : ''}" data-m="${k}"><i class="v3-mdot" style="background:${matDot(k)}"></i><span>${MATS[k].short || MATS[k].name}</span></button>`).join('');
     $('v3-ts').innerHTML = allowedThick().map(t => `<button class="v3-chip v3-tk${t === S.t ? ' on' : ''}" data-t="${t}"><span>${t}<small class="mm">mm</small></span><i style="--bar:${Math.max(2, Math.round(t * 2))}px"></i></button>`).join('');
