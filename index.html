@@ -660,6 +660,8 @@
         .nc-section { padding: 16px 0; border-top: 1px solid var(--border-color); }
         .nc-section:first-child { border-top: 0; padding-top: 6px; }
         #new-canvas-modal :is(.nc-section, .modal-actions) { border-top: 0; }   /* New Canvas: no divider lines (above Products, above the buttons) */
+        html body #new-canvas-modal .nc-body > .nc-section:first-child { padding-bottom: 6px; }   /* less air between Blank canvas and Products */
+        html body #new-canvas-modal .nc-body > .nc-section:last-child { padding-top: 6px; }
         .nc-label-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
         .nc-label { font-size: 12px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; color: var(--disabled-color); }
         .nc-hint { font-size: 11px; color: var(--disabled-color); }
