@@ -10789,6 +10789,16 @@ async function buildModel() {
         catch (e) { console.warn('rounded edges not available', e); geo = new T.ExtrudeGeometry(shapesForRows(mask, pc.r0, pc.r1), { depth: t, bevelEnabled: false, curveSegments: 1, steps: 1 }); geo.translate(0, 0, -t / 2); }
         }
         geo = creaseNormals(geo, 25);       // the 4 bevel facets (22 deg apart) and the side wall blend into one round edge; the big flat faces keep one exact normal (see creaseNormals), so gloss reflections stay clean
+        {   // UVs in millimetres of the FLAT sheet (x across, y along the whole sheet, bends included), so the grain runs on without a seam from piece to bend to piece
+            const pa = geo.attributes.position, na = geo.attributes.normal, ua = geo.attributes.uv, y0 = pc.r0 / ppm;
+            if (ua) for (let v = 0; v < pa.count; v++) {
+                const nz = Math.abs(na.getZ(v));
+                if (nz > 0.5) ua.setXY(v, pa.getX(v), y0 - pa.getY(v));
+                else if (Math.abs(na.getX(v)) > Math.abs(na.getY(v))) ua.setXY(v, pa.getZ(v), y0 - pa.getY(v));   // side walls: thickness x length, no smear
+                else ua.setXY(v, pa.getX(v), y0 - pa.getY(v) + pa.getZ(v));
+            }
+            if (ua) ua.needsUpdate = true;
+        }
         const mesh = new T.Mesh(geo, R.material);
         mesh.castShadow = true; mesh.receiveShadow = !MATS[S.mat].gloss;
         mesh.matrixAutoUpdate = false;
@@ -10801,7 +10811,9 @@ async function buildModel() {
         const top = crossRuns(mask, layout.pieces[i].r1 - 0.02), bot = crossRuns(mask, layout.pieces[i + 1].r0 + 0.02);   // exactly where the neighbouring pieces end
         const list = runs.map(([x0, x1]) => {
             const ta = pickRun(top, x0, x1) || [x0, x1], tb = pickRun(bot, x0, x1) || [x0, x1];
-            return makeStrip(ta[0] / ppm, ta[1] / ppm, tb[0] / ppm, tb[1] / ppm);   // left / right end at the upper piece, then at the lower one
+            const st = makeStrip(ta[0] / ppm, ta[1] / ppm, tb[0] / ppm, tb[1] / ppm);   // left / right end at the upper piece, then at the lower one
+            st.v0 = layout.pieces[i].r1 / ppm; st.v1 = layout.pieces[i + 1].r0 / ppm;   // the strip's place on the flat sheet, for seamless UVs
+            return st;
         });
         if (!window.__sharpBend) list.forEach(s => { model.add(s.mesh); model.add(s.mesh2); });
         R.strips.push(list);
@@ -10902,12 +10914,13 @@ function updateStrip(strip, arc, t) {
     }
     const nA = pts[0], nB = pts[ARC_SEG];
     let v = 0;
-    const put = (x, Y, Z, n1, n2, a, s) => {
+    const v0 = strip.v0 || 0, vk = strip.v1 != null && arc.len > 1e-6 ? (strip.v1 - strip.v0) / arc.len : 1;
+    const put = (x, Y, Z, n1, n2, a, s, uu) => {
         pos[3 * v] = x; pos[3 * v + 1] = Y; pos[3 * v + 2] = Z;
         nor[3 * v] = n1[0]; nor[3 * v + 1] = n1[1]; nor[3 * v + 2] = n1[2];
         nor2[3 * v] = n2[0]; nor2[3 * v + 1] = n2[1]; nor2[3 * v + 2] = n2[2];
         col[4 * v] = col[4 * v + 1] = col[4 * v + 2] = 1; col[4 * v + 3] = a;
-        uv[2 * v] = x; uv[2 * v + 1] = s; v++;
+        uv[2 * v] = uu != null ? uu : x; uv[2 * v + 1] = v0 + s * vk; v++;
     };
     const ht = t / 2;
     for (let k = 0; k < ARC_SEG; k++) {
@@ -10925,9 +10938,9 @@ function updateStrip(strip, arc, t) {
         [[xl, -1], [xr, 1]].forEach(([xf, nx]) => {    // the two cut ends: only in the lower layer (the upper one is invisible there)
             const a1 = A(a, 1), a2 = A(a, -1), b1 = A(b, 1), b2 = A(b, -1), xa = xf(a), xb = xf(b);
             const nn = [nx, 0, 0];
-            const q = (P, s_, x) => put(x, P[0], P[1], nn, nn, 0, s_);
-            if (nx < 0) { q(a1, a.s, xa); q(a2, a.s, xa); q(b2, b.s, xb); q(a1, a.s, xa); q(b2, b.s, xb); q(b1, b.s, xb); }
-            else { q(a1, a.s, xa); q(b2, b.s, xb); q(a2, a.s, xa); q(a1, a.s, xa); q(b1, b.s, xb); q(b2, b.s, xb); }
+            const q = (P, s_, x, side) => put(x, P[0], P[1], nn, nn, 0, s_, side * ht);   // the cut end: thickness x length in the UVs (a constant u smeared the grain into rays)
+            if (nx < 0) { q(a1, a.s, xa, 1); q(a2, a.s, xa, -1); q(b2, b.s, xb, -1); q(a1, a.s, xa, 1); q(b2, b.s, xb, -1); q(b1, b.s, xb, 1); }
+            else { q(a1, a.s, xa, 1); q(b2, b.s, xb, -1); q(a2, a.s, xa, -1); q(a1, a.s, xa, 1); q(b1, b.s, xb, 1); q(b2, b.s, xb, -1); }
         });
     }
     g1.attributes.position.needsUpdate = g1.attributes.normal.needsUpdate = g1.attributes.uv.needsUpdate = true;
