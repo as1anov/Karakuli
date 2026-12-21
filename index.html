@@ -8831,8 +8831,6 @@ const PS = window.__playSvg;
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/+esm';
 const GLTF_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/exporters/GLTFExporter.js/+esm';
 const ORBIT_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js/+esm';
-const REFLECTOR_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/objects/Reflector.js/+esm';   // the mirror's real reflection (loaded with the 3D view; without it the glass shows only the room light)
-let ReflectorCls = null;
 
 const MATS = {
     steel:     { name: 'Stainless steel', short: 'Steel',     color: '#c9ccd0', metal: 1,   rough: 0.55, brushed: true, density: 7.9 },
@@ -10776,6 +10774,52 @@ function objUI() {
     document.getElementById('v3-sum-obj').textContent = S.objs.length ? String(S.objs.length) : '';
 }
 
+// The mirror's reflection, made here with three.js core only (the Reflector add-on showed nothing on the iPad): before the glass face is drawn,
+// the scene is drawn once more from the camera mirrored in the glass plane, clipped to the room side of the glass, into a small texture;
+// the face shows that texture, softly blurred (a real mirror at this size need not be sharp, and the blur hides the low resolution).
+function makeMirrorReflection(geo) {
+    const rt = new T.WebGLRenderTarget(512, 512, { type: T.HalfFloatType });
+    const vcam = new T.PerspectiveCamera(), texM = new T.Matrix4(), plane = new T.Plane(), n = new T.Vector3(), p = new T.Vector3(), cp = new T.Vector3(), tmp = new T.Vector3();
+    const mat = new T.ShaderMaterial({
+        uniforms: { tMap: { value: rt.texture }, texM: { value: texM }, texel: { value: new T.Vector2(1 / 512, 1 / 512) }, tint: { value: new T.Color(0.86, 0.89, 0.9) } },
+        vertexShader: 'uniform mat4 texM; varying vec4 vUv; void main() { vUv = texM * vec4(position, 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `uniform sampler2D tMap; uniform vec2 texel; uniform vec3 tint; varying vec4 vUv;
+            void main() { vec2 uv = vUv.xy / vUv.w; vec3 c = vec3(0.0); float w = 0.0;
+                for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { float k = exp(-float(i * i + j * j) / 4.0); c += texture2D(tMap, uv + vec2(float(i), float(j)) * texel * 1.6).rgb * k; w += k; }
+                gl_FragColor = vec4(c / w * tint, 1.0);
+                #include <tonemapping_fragment>
+                #include <colorspace_fragment>
+            }`
+    });
+    mat.polygonOffset = true; mat.polygonOffsetFactor = -4; mat.polygonOffsetUnits = -4;
+    const mesh = new T.Mesh(geo, mat);
+    mesh.onBeforeRender = (renderer, scene, camera) => {
+        if (mesh.userData.busy) return;
+        mesh.updateMatrixWorld();
+        p.setFromMatrixPosition(mesh.matrixWorld); mesh.getWorldDirection(n);
+        cp.setFromMatrixPosition(camera.matrixWorld);
+        if (n.dot(tmp.copy(cp).sub(p)) < 0) n.negate();                     // the normal always faces the viewer, whatever flips the model has
+        if (n.dot(tmp.copy(cp).sub(p)) <= 0) return;
+        plane.setFromNormalAndCoplanarPoint(n, p);
+        const refl = v => v.sub(tmp.copy(n).multiplyScalar(2 * plane.distanceToPoint(v)));
+        vcam.position.copy(cp); refl(vcam.position);
+        const tgt = new T.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).add(cp); refl(tgt);
+        vcam.up.set(0, 1, 0).applyQuaternion(camera.quaternion).reflect(n);
+        vcam.lookAt(tgt); vcam.projectionMatrix.copy(camera.projectionMatrix); vcam.projectionMatrixInverse.copy(camera.projectionMatrixInverse); vcam.updateMatrixWorld();
+        texM.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(vcam.projectionMatrix).multiply(vcam.matrixWorldInverse).multiply(mesh.matrixWorld);
+        const prevT = renderer.getRenderTarget(), prevC = renderer.clippingPlanes, prevS = renderer.shadowMap.autoUpdate, prevX = renderer.xr.enabled;
+        mesh.userData.busy = true; mesh.visible = false;
+        renderer.clippingPlanes = [plane.clone().translate(tmp.copy(n).multiplyScalar(-0.5))];   // only what is in front of the glass
+        renderer.shadowMap.autoUpdate = false; renderer.xr.enabled = false;
+        renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, vcam);
+        renderer.setRenderTarget(prevT); renderer.clippingPlanes = prevC; renderer.shadowMap.autoUpdate = prevS; renderer.xr.enabled = prevX;
+        mesh.visible = true; mesh.userData.busy = false;
+    };
+    mesh.dispose = () => { rt.dispose(); mat.dispose(); };
+    mesh.getRenderTarget = () => rt;
+    return mesh;
+}
+
 async function buildModel() {
     const { key, P, w, h } = modelInfo();
     const mkey = key + (shelfOpts.hooks.length ? '+h' + shelfOpts.hooks.join(',') : '') + (shelfOpts.towel ? '+t' + shelfOpts.tx + ',' + shelfOpts.tl : '');
@@ -10918,12 +10962,11 @@ async function buildModel() {
         const gm = new T.Mesh(glc, glassMat); gm.receiveShadow = true; mg.add(gm);
         // the face of the glass is a real mirror: the shelf, the things on it and the wall are reflected (a planar reflection, drawn with each frame).
         // Without it the glass only showed the blurred room light, so the shelf in front of it had no reflection.
-        if (ReflectorCls) try {
+        try {
             const Rf = Rg - fb, yF = yCut + fb, af = Math.asin((yF - Rm) / Rf), sf = new T.Shape();
             sf.moveTo(Rf * Math.cos(af), yF); sf.absarc(0, Rm, Rf, af, Math.PI - af, false); sf.lineTo(Rf * Math.cos(af), yF);
-            const px = Math.min(2, window.devicePixelRatio || 1) * (R.lite ? 0.6 : 0.85), sz = R.renderer.getSize(new T.Vector2());
-            const rf = new ReflectorCls(new T.ShapeGeometry(sf, 96), { clipBias: 0.002, textureWidth: Math.round(sz.x * px), textureHeight: Math.round(sz.y * px), color: 0xc4c9cc });
-            rf.position.z = MIRROR.backing + 1 + MIRROR.glass + 0.4; rf.material.polygonOffset = true; rf.material.polygonOffsetFactor = -4; rf.material.polygonOffsetUnits = -4;   // well clear of the glass face: at 0.05 mm the two fought in the depth buffer (flickering squares) rf.userData.blend = true; mg.add(rf); R.reflector = rf;   // blend: left out of the GLB file
+            const rf = makeMirrorReflection(new T.ShapeGeometry(sf, 96));
+            rf.position.z = MIRROR.backing + 1 + MIRROR.glass + 0.4; rf.userData.blend = true; mg.add(rf); R.reflector = rf;   // blend: left out of the GLB file
         } catch (e) { console.warn('3D: mirror reflection failed', e); }
     }
     freeOld();
@@ -12291,7 +12334,6 @@ async function loadLibs() {
         const q = loadLibs.tries ? `?r=${loadLibs.tries}` : '';
         const [three, orbit] = await Promise.all([import(THREE_URL + q), import(ORBIT_URL + q)]);
         T = three; OrbitControlsCls = orbit.OrbitControls;
-        try { ReflectorCls = (await import(REFLECTOR_URL + q)).Reflector; } catch (e) { console.warn('3D: mirror reflection not available', e); }
     })().catch(err => { loadLibs.tries = (loadLibs.tries || 0) + 1; loadLibs.p = null; throw err; });
     return loadLibs.p;
 }
