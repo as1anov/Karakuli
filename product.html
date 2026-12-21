@@ -59,6 +59,9 @@ button { font: inherit; color: inherit; }
 .stage { position: relative; flex: 1; min-height: 0; border-radius: var(--r-lg); overflow: hidden; background: var(--wall); }
 .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; transition: opacity .8s var(--ease-out); }
 .stage.live iframe { opacity: 1; }
+/* wide screens: the stage grows / shrinks when the top menu hides / shows; the 3D frame keeps one fixed size (the tallest) and is
+   only uncovered more or less, so the piece in it never zooms in and out while the page scrolls */
+@media (min-width: 901px) { .stage iframe { inset: auto; left: 0; width: 100%; top: 50%; height: var(--frame-h, 100%); transform: translateY(-50%); } }
 /* until the model stands, a picture of the piece holds its place in the main view (no empty frame) */
 .stage .poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #d9dadc; transition: opacity .8s var(--ease-out); }
 .stage .poster { opacity: 0; }
@@ -268,6 +271,9 @@ $('ways').innerHTML = contactLinks();
 
 // ------------------------------------------------------------------ the 3D model: the editor's own 3D view, embedded; every choice is sent to it
 const frame = $('v3d');
+// the frame's fixed height on wide screens = the stage with the menu hidden: the view is the screen minus 20 px at the top, minus its 24 px padding below
+const fitFrame = () => { const r = document.documentElement.style; if (innerWidth <= 900) r.removeProperty('--frame-h'); else r.setProperty('--frame-h', (innerHeight - 20 - 24) + 'px'); };
+fitFrame(); addEventListener('resize', fitFrame);
 let live = false, busy = true;
 const first = () => { const l = look(); return new URLSearchParams({ embed: 1, v: p.view, mat: l.mat, color: l.color || '', t: l.t, hooks: +l.hooks, towel: +l.towel }).toString(); };
 const look = () => ({ k3d: 'set', mat: cur.finish, color: cur.finish === 'steel' ? null : RAL.find(r => r[0] === cur.colour)[2], t: cur.thick,
