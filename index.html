@@ -2030,7 +2030,7 @@
             activeProductKey = project.productKey || null;
             // key hooks: always the full row of the current design, kept where the saved row was centred (older projects had 5 slots 24 mm apart)
             const savedHooks = (project.shelfOpts && Array.isArray(project.shelfOpts.hooks)) ? project.shelfOpts.hooks.map(Number).filter(Number.isFinite) : [];
-            shelfOpts = { hooks: savedHooks.length ? shelfHooksAt((Math.min(...savedHooks) + Math.max(...savedHooks)) / 2) : [], towel: !!(project.shelfOpts && project.shelfOpts.towel), tx: project.shelfOpts ? (project.shelfOpts.tx != null ? project.shelfOpts.tx : (project.shelfOpts.towel ? paperWidthMm / 2 : null)) : null, tl: project.shelfOpts ? project.shelfOpts.tl : null, depth: project.shelfOpts ? project.shelfOpts.depth : undefined };
+            shelfOpts = { hooks: savedHooks.length ? shelfHooksAt((Math.min(...savedHooks) + Math.max(...savedHooks)) / 2) : [], towel: !!(project.shelfOpts && project.shelfOpts.towel), tx: project.shelfOpts ? (project.shelfOpts.tx != null ? project.shelfOpts.tx : (project.shelfOpts.towel ? paperWidthMm / 2 : null)) : null, tl: project.shelfOpts ? project.shelfOpts.tl : null, depth: (project.shelfOpts && Number.isFinite(project.shelfOpts.depth)) ? project.shelfOpts.depth : (project.productKey === 'shelf' ? 120 : undefined) };   // saved before the 13 cm default: those shelves keep their 12 cm foot
             holeOff = new Set(Array.isArray(project.holeOff) ? project.holeOff : []);
             plateHoleOn = new Set(Array.isArray(project.plateHoles) ? project.plateHoles : []); plateBolts = project.plateBolts !== false;
             plateZone = project.plateZone && (project.plateZone.side === 'top' || project.plateZone.side === 'bottom') && +project.plateZone.mm > 0 ? { side: project.plateZone.side, mm: +project.plateZone.mm } : null;
@@ -2464,7 +2464,7 @@ service cloud.firestore {
         // So every product stands exactly 26 mm away from the wall.
         const WALL_GAP_MM = 26;
         const PRODUCTS = {
-            shelf: { name: 'Shelf', def: { w: 894, h: 379 }, tail: 147, minFace: 100, minW: 200, radius: 7.5,
+            shelf: { name: 'Shelf', def: { w: 894, h: 389 }, tail: 157, minFace: 100, minW: 200, radius: 7.5,
                      patternEnd: 0, folds: [0, 12, 132], marks: [{ off: 0, label: 'PATTERN END' }, { off: 12, label: 'BEND LINE' }, { off: 132, label: 'BEND LINE' }], holes: { inset: 17.8, top: 69, bottomUp: 17.6 },
                      profile: { gap: WALL_GAP_MM, face: 12, foot: 120, lip: 15, angle: 105 } },
             hanger: { name: 'Hanger', def: { w: 12 + 6 * (24 * 30 * 12 / 58), h: 321 }, tail: 91.4, minFace: 150,
@@ -2474,14 +2474,14 @@ service cloud.firestore {
             magazine: { name: 'Magazine holder', def: { w: 894, h: 261.8 }, tail: 27, minFace: 120, minW: 200,
                         patternEnd: -10, folds: [0], marks: [{ off: -10, label: 'PATTERN END' }, { off: 0, label: 'BEND LINE' }], holes: { inset: 17.8, top: 69 },
                         profile: { gap: WALL_GAP_MM, face: 0, back: WALL_GAP_MM } },
-            // Mirror: a round mirror (Ø = width) on a 20 mm backing; the steel sheet hangs over its lower part. Flat sheet from the top: a 20 mm lip,
-            // a 150 mm shelf, then the pattern: a segment of the circle 225 mm high. Fixed size. It has no bolt holes: the steel is held by studs welded behind.
-            mirror: { name: 'Mirror', def: { w: 800, h: 385 }, fixed: true, tail: 385, minFace: 0,
-                      patternEnd: null, folds: [20, 160], marks: [{ off: 20, label: 'BEND LINE' }, { off: 160, label: 'BEND LINE' }, { off: 174, label: 'PATTERN END' }], holes: null,
-                      profile: { gap: WALL_GAP_MM, face: 0, foot: 140, lip: 20, angle: 90 } }
+            // Mirror: a round mirror (Ø = width) on a 20 mm backing; the steel sheet hangs over its lower part. Flat sheet from the top: a 15 mm lip (bent 75°, like the Shelf),
+            // a 130 mm shelf, 12 mm of solid steel below the bend, then the pattern: a segment of the circle 225 mm high. Fixed size. It has no bolt holes: the steel is held by studs welded behind.
+            mirror: { name: 'Mirror', def: { w: 800, h: 370 }, fixed: true, tail: 370, minFace: 0,
+                      patternEnd: null, folds: [15, 145], marks: [{ off: 15, label: 'BEND LINE' }, { off: 145, label: 'BEND LINE' }, { off: 157, label: 'PATTERN END' }], holes: null,
+                      profile: { gap: WALL_GAP_MM, face: 0, foot: 130, lip: 15, angle: 105 } }
         };
-        // Mirror geometry, mm. The pattern is drawn only in its window: 14 mm of solid steel stay under the shelf bend (PATTERN END), so the lower edge of the glass (8 mm below the bend) is never seen through the pattern; along the arc the pattern runs to the edge (no rim).
-        const MIRROR = { lip: 20, shelf: 140, pattern: 225, band: 14, rim: 0, backing: 20, glass: 4, glassGap: 2 };
+        // Mirror geometry, mm. The pattern is drawn only in its window: 12 mm of solid steel (as on the Shelf) stay under the shelf bend (PATTERN END), so the lower edge of the glass (6 mm below the bend) is never seen through the pattern; along the arc the pattern runs to the edge (no rim).
+        const MIRROR = { lip: 15, shelf: 130, pattern: 225, band: 12, rim: 0, backing: 20, glass: 4, glassGap: 2 };
         // outline and pattern window of the mirror's sheet as SVG path data, for a sheet whose top-left corner is (L, T) at k px per mm
         function mirrorPathsD(L, T, k, wMm = paperWidthMm, hMm = paperHeightMm) {
             const f = v => +v.toFixed(2), Rm = wMm / 2, cx = L + Rm * k, cy = T + (hMm - Rm) * k, yB = MIRROR.lip + MIRROR.shelf;
@@ -2494,9 +2494,9 @@ service cloud.firestore {
         function isMirror() { return templateKind() === 'product' && activeProductKey === 'mirror'; }
         // the pattern window on the canvas (canvas px, sheet centred on the origin)
         function mirrorWinPath() { const MM = LINE_WEIGHT / 12; return new Path2D(mirrorPathsD(-paperWidthMm * MM / 2, -paperHeightMm * MM / 2, MM).win); }
-        // Shelf depth (the horizontal foot between the two bend lines), set on the canvas: 120 mm by default, 60..300 mm. The sheet keeps its size:
+        // Shelf depth (the horizontal foot between the two bend lines), set on the canvas: 130 mm by default, 60..180 mm. The sheet keeps its size:
         // a deeper foot takes its length from the front face, so the tail, the bend lines and the profile follow the depth.
-        const SHELF_BOOK_DEPTH_MIN = 120, SHELF_DEPTH_DEF = 120, SHELF_DEPTH_MIN = 60, SHELF_DEPTH_MAX = 180, SHELF_WALL_FACE = 12, SHELF_RETURN_LIP = 15;
+        const SHELF_BOOK_DEPTH_MIN = 120, SHELF_DEPTH_DEF = 130, SHELF_DEPTH_MIN = 60, SHELF_DEPTH_MAX = 180, SHELF_WALL_FACE = 12, SHELF_RETURN_LIP = 15;
         // Towel pocket: at least 400 x 80 mm, always at the bottom of the foot, 10 mm from the lower bend line; so it needs a foot of at least 100 mm
         const SHELF_SLOT_H = 80, SHELF_SLOT_GAP = 10, SHELF_TOWEL_DEPTH_MIN = SHELF_SLOT_H + 2 * SHELF_SLOT_GAP;
         function shelfDepthMin() { return (shelfOpts && shelfOpts.towel) ? SHELF_TOWEL_DEPTH_MIN : SHELF_DEPTH_MIN; }   // with the towel pocket on, the foot never gets shallower than the pocket needs
@@ -3742,7 +3742,7 @@ service cloud.firestore {
                     curI += dx; invalidateGeometryCache(); setTimeout(() => { try { captureState(true); } catch (e) { } }, 0);
                 }
             }
-            if (activeProductKey === 'shelf') { shelfOpts.depth = undefined; invalidateGeometryCache(); }   // a size from the window is for the default foot (12 cm)
+            if (activeProductKey === 'shelf') { shelfOpts.depth = undefined; invalidateGeometryCache(); }   // a size from the window is for the default foot (13 cm)
             if (activeProductKey === 'shelf' && shelfOpts.towel && shelfTowelBlock()) shelfOpts.towel = false;   // a sheet too narrow for the pocket loses it
             closeNewCanvasModal();
             if (!isResizingOnly) {
@@ -9508,9 +9508,9 @@ function flipMask(m) {
     const d = m.design && { circles: m.design.circles.map(c => ({ cx: c.cx, cy: H + 2 - c.cy, r: c.r })), lines: m.design.lines.map(l => ({ px: l.px, py: H + 2 - l.py, dx: l.dx, dy: -l.dy })) };
     return Object.assign({}, m, { g, A, design: d, groups: null, flip: null });
 }
-function mirrorBends(h, t) {   // in the flipped sheet: the shelf bend 225 mm down, forward; the lip bend 150 mm further, back the other way (it stands up once turned over)
+function mirrorBends(h, t) {   // in the flipped sheet: the shelf bend 225 mm down, forward; the lip bend 130 mm further, back the other way (it stands up once turned over)
     const ba = a => window.__sharpBend ? 0 : Math.abs(a) * (t + K_FACTOR * t);
-    return [{ y: h - MIRROR.lip - MIRROR.shelf, ang: Math.PI / 2 }, { y: h - MIRROR.lip, ang: -Math.PI / 2 }].map(b => Object.assign(b, { ba: ba(b.ang) }));
+    return [{ y: h - MIRROR.lip - MIRROR.shelf, ang: Math.PI / 2 }, { y: h - MIRROR.lip, ang: -75 * Math.PI / 180 }].map(b => Object.assign(b, { ba: ba(b.ang) }));
 }
 
 // Bend geometry of the sheet in the (Y up, Z towards the viewer) plane.
@@ -10815,9 +10815,9 @@ async function buildModel() {
             m.position.set(hx, -hy, 0); model.add(m);
         });
     });
-    if (key === 'mirror') {   // the backing (20 mm, painted like the metal) and the mirror glass, glued on it; the glass goes 8 mm down behind the steel
+    if (key === 'mirror') {   // the backing (20 mm, painted like the metal) and the mirror glass, glued on it; the glass goes 6 mm down behind the steel
         const mg = new T.Group(); mg.scale.y = -1; mg.position.x = w / 2; model.add(mg);   // the two flips cancel: world coordinates, x from the centre, y up from the bottom of the circle
-        const Rm = w / 2, yS = MIRROR.pattern, yCut = yS - 8, Rg = Rm - MIRROR.glassGap;
+        const Rm = w / 2, yS = MIRROR.pattern, yCut = yS - 6, Rg = Rm - MIRROR.glassGap;
         const ch = 2.5, wm = woodMaterial();   // a 2.5 mm chamfer on the back edge, toward the wall
         const back = new T.LatheGeometry([[0, 0], [Rm - ch, 0], [Rm, ch], [Rm, MIRROR.backing]].map(q => new T.Vector2(q[0], q[1])), 160);
         back.rotateX(Math.PI / 2); back.translate(0, Rm, 0);
