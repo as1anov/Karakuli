@@ -2512,7 +2512,10 @@ service cloud.firestore {
             const f = v => +v.toFixed(2), Rm = wMm / 2, cx = L + Rm * k, sh = mirrorShape(Rm, hMm), r = sh.r * k, R = f(Rm * k), Rr = L + wMm * k, yW = T + sh.yW * k, a = f(r);
             const outline = `M${f(L + r)} ${f(T)}H${f(Rr - r)}A${a} ${a} 0 0 1 ${f(Rr)} ${f(T + r)}V${f(yW - r)}A${a} ${a} 0 0 1 ${f(Rr - r)} ${f(yW)}H${f(cx + sh.h2 * k)}A${R} ${R} 0 0 1 ${f(cx - sh.h2 * k)} ${f(yW)}H${f(L + r)}A${a} ${a} 0 0 1 ${f(L)} ${f(yW - r)}V${f(T + r)}A${a} ${a} 0 0 1 ${f(L + r)} ${f(T)}Z`;
             const win = `M${f(cx + sh.h2 * k)} ${f(yW)}A${R} ${R} 0 0 1 ${f(cx - sh.h2 * k)} ${f(yW)}Z`;
-            return { outline, win };
+            // only the solid band (the part that is not the pattern window): filling "outline + window" with evenodd made the two
+            // identical arcs cancel out unevenly and left black specks along the circle's edge
+            const band = `M${f(L + r)} ${f(T)}H${f(Rr - r)}A${a} ${a} 0 0 1 ${f(Rr)} ${f(T + r)}V${f(yW - r)}A${a} ${a} 0 0 1 ${f(Rr - r)} ${f(yW)}H${f(L + r)}A${a} ${a} 0 0 1 ${f(L)} ${f(yW - r)}V${f(T + r)}A${a} ${a} 0 0 1 ${f(L + r)} ${f(T)}Z`;
+            return { outline, win, band };
         }
         function isMirror() { return templateKind() === 'product' && activeProductKey === 'mirror'; }
         // the pattern window on the canvas (canvas px, sheet centred on the origin)
@@ -3145,7 +3148,7 @@ service cloud.firestore {
             if (activeProductKey === 'mirror') {   // everything but the pattern window is solid steel
                 const MM = LINE_WEIGHT / 12, d = mirrorPathsD(-paperWidthMm * MM / 2, -paperHeightMm * MM / 2, MM);
                 push(); noStroke(); if (currentTheme === 'dark' && !isExporting) fill('#E8E8E8'); else fill(0);
-                drawingContext.fill(new Path2D(d.outline + d.win), 'evenodd'); pop(); return;
+                drawingContext.fill(new Path2D(d.band)); pop(); return;
             }
             const MM = LINE_WEIGHT / 12, wPx = paperWidthMm * MM, hPx = paperHeightMm * MM;
             const yMm = productGeom(activeProductKey, paperWidthMm, paperHeightMm).patternEnd;
@@ -8531,7 +8534,7 @@ const PS = window.__playSvg;
                 g.forEach(s => d += ` L ${svgX(s.p2.x * STEP)} ${svgY(s.p2.y * STEP)}`);
                 svgPathData += ` ${d}`;
             });
-            if (isProduct && activeProductKey === 'mirror') { const d = mirrorPathsD(pad.l, pad.t, LINE_WEIGHT / 12); blackFill += `<path d="${d.outline}${d.win}" fill="black" fill-rule="evenodd"/>`; }
+            if (isProduct && activeProductKey === 'mirror') { const d = mirrorPathsD(pad.l, pad.t, LINE_WEIGHT / 12); blackFill += `<path d="${d.band}" fill="black"/>`; }
             const peMm = isProduct ? productGeom(activeProductKey, paperWidthMm, paperHeightMm).patternEnd : null;
             if (peMm != null) {
                 const peY = peMm * LINE_WEIGHT / 12 + pad.t;
@@ -9615,7 +9618,7 @@ function paintMaskCanvas(ctx, w, h, W, H, ov) {   // ov: {sx, sy} = the centre o
         ctx.fillRect(-pw / 2, -ph / 2 + sh.sy + G.patternEnd * mm, pw, ph);
         ctx.restore();
     }
-    if (!plate && activeProductKey === 'mirror') { const d = mirrorPathsD(-pw / 2, -ph / 2 + sh.sy, mm, w, h); ctx.fill(new Path2D(d.outline + d.win), 'evenodd'); }
+    if (!plate && activeProductKey === 'mirror') { const d = mirrorPathsD(-pw / 2, -ph / 2 + sh.sy, mm, w, h); ctx.fill(new Path2D(d.band)); }
     { const Z = plate ? zoneInfo() : null; if (Z) { ctx.save(); ctx.clip(sheetPath()); ctx.fillRect(-pw / 2, Z.side === 'bottom' ? -ph / 2 : Z.y, pw, Z.side === 'bottom' ? Z.y + ph / 2 : ph / 2 - Z.y); ctx.restore(); } }   // circle with a pattern band: the rest is solid
     ctx.save();
     ctx.beginPath(); if (plate) ctx.rect(-1e6, -1e6, 2e6, 2e6); else ctx.rect(-pw / 2, -ph + sh.sy, pw, ph * 2); ctx.clip(); if (plate && isPaperVisible) ctx.clip(sheetPath());      // a product's pattern is cut only on the left and right
