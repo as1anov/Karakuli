@@ -9494,7 +9494,7 @@ function woodMaterial() {
         const g = (a, b) => grid[((b % G + G) % G) * G + ((a % G + G) % G)];
         return (g(x0, y0) * (1 - sx) + g(x0 + 1, y0) * sx) * (1 - sy) + (g(x0, y0 + 1) * (1 - sx) + g(x0 + 1, y0 + 1) * sx) * sy; };
     const fbm = (u, v) => vn(u, v) * 0.5 + vn(u * 2.1, v * 2.1) * 0.25 + vn(u * 4.3, v * 4.3) * 0.125 + vn(u * 8.7, v * 8.7) * 0.0625;
-    const knots = Array.from({ length: 4 }, () => ({ x: rnd() * W, y: rnd() * H, r: 18 + rnd() * 30 }));
+    const knots = Array.from({ length: 2 }, () => ({ x: rnd() * W, y: rnd() * H, r: 18 + rnd() * 30 }));
     const M = new Uint8Array(W * H);
     for (let y = 0; y < H; y++) for (let X = 0; X < W; X++) {
         // the rings: distance to a far-away centre, pushed around by noise; the knots pull the rings around themselves
@@ -9502,9 +9502,9 @@ function woodMaterial() {
         for (const k of knots) { const dx = X - k.x, dy = (y - k.y) * 1.6, r = Math.hypot(dx, dy); warp += k.r * 2.2 * Math.exp(-r / (k.r * 2.5)); }
         const ring = (y + warp + Math.pow((X - W / 2) / (W / 2), 2) * 260 * (0.6 + fbm(y / 500, 3))) / 19;   // arched (cathedral) rings
         let t = ring - Math.floor(ring); t = Math.pow(Math.abs(Math.sin(t * Math.PI)), 6);   // thin dark late-wood bands
-        const pores = vn(X / 1.3, y / 14) > 0.86 ? 0.12 : 0, tone = fbm(X / 200 + 5, y / 90) * 0.45;
+        const pores = vn(X / 1.3, y / 14) > 0.88 ? 0.06 : 0, tone = fbm(X / 200 + 5, y / 90) * 0.3;
         let m = Math.min(1, t * 0.6 * (0.6 + fbm(X / 90, y / 90)) + pores + tone);
-        for (const k of knots) { const r = Math.hypot(X - k.x, (y - k.y) * 1.6); if (r < k.r * 0.45) m = Math.min(1, m + 0.6 * (1 - r / (k.r * 0.45))); }
+        for (const k of knots) { const r = Math.hypot(X - k.x, (y - k.y) * 1.6); if (r < k.r * 0.45) m = Math.min(1, m + 0.3 * (1 - r / (k.r * 0.45))); }
         M[y * W + X] = Math.round(m * 255);
     }
     R.woodTex = { c, x, img, M };
@@ -9518,10 +9518,11 @@ const WOODS = { oak: { name: 'Oak', l: [205, 160, 112], d: [140, 92, 52] }, ash:
                 walnut: { name: 'Walnut', l: [128, 88, 60], d: [62, 38, 24] }, smoked: { name: 'Smoked oak', l: [120, 98, 78], d: [58, 44, 34] } };
 function paintWood() {
     const W = R.woodTex; if (!W) return;
-    const sp = WOODS[S.wood] || WOODS.oak, d = W.img.data, M = W.M;
-    for (let i = 0, j = 0; i < M.length; i++, j += 4) { const m = M[i] / 255; d[j] = sp.l[0] + (sp.d[0] - sp.l[0]) * m; d[j + 1] = sp.l[1] + (sp.d[1] - sp.l[1]) * m; d[j + 2] = sp.l[2] + (sp.d[2] - sp.l[2]) * m; d[j + 3] = 255; }
+    const sp = WOODS[S.wood] || WOODS.oak, d = W.img.data, M = W.M, K = 0.5;   // K: how strong the grain shows (calm, not loud)
+    for (let i = 0, j = 0; i < M.length; i++, j += 4) { const m = M[i] / 255 * K; d[j] = sp.l[0] + (sp.d[0] - sp.l[0]) * m; d[j + 1] = sp.l[1] + (sp.d[1] - sp.l[1]) * m; d[j + 2] = sp.l[2] + (sp.d[2] - sp.l[2]) * m; d[j + 3] = 255; }
     W.x.putImageData(W.img, 0, 0);
     if (R.wood && R.wood.map) R.wood.map.needsUpdate = true;
+    if (R) R.dirty = true;   // draw the new wood at once
 }
 function woodSwatchesHTML() {
     if (modelInfo().key !== 'mirror') return '';
