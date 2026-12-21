@@ -11770,6 +11770,11 @@ function ensureCss() {
     #v3d-panel #v3-mats.two .v3-mrow > .v3-chip { width: auto; flex: 0 0 auto; }
     #v3d-panel .v3-sec:has(#v3-mats.two), #v3d-panel .v3-sec:has(#v3-mats.two) .v3-body { height: auto !important; max-height: none !important; }
     #v3d-panel #v3-mats.two .v3-chip { height: 48px; } #v3d-panel #v3-mats.two .v3-mdot { width: 40px; height: 40px; }
+    /* only the swatches (the name shows at the top when one is picked); the window is exactly as wide as the toolbar under it */
+    #v3d-panel #v3-mats.two .v3-chip > span { display: none !important; }
+    #v3d-panel #v3-mats.two .v3-mrow { display: grid !important; grid-template-columns: repeat(4, 1fr); justify-items: center; }
+    #v3d-panel #v3-mats.two .v3-mrow > .v3-chip { padding: 0 !important; }
+    #v3d-panel.v3-glass[data-act="mat"]:has(#v3-mats.two) { width: var(--railw) !important; max-width: var(--railw) !important; min-width: 0 !important; left: var(--railx) !important; right: auto !important; transform: none !important; }
     #v3d-panel #v3-mats.two .v3-mlab { flex: 0 0 46px; font-style: normal; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: color-mix(in srgb, var(--text-color) 50%, transparent); }
     @media (min-width: 744px) { #v3-trow { min-height: calc(var(--tb) + var(--tpad) * 2 + 2px); } #v3d-title, #v3d-title { top: var(--rtop); left: 20px; right: auto; max-width: max(96px, calc(50% - 280px)); } #v3d-title #v3-info { margin-top: -20px; } }
     @keyframes v3bar { from { opacity: 0; transform: translateY(14px) scale(0.96); } to { opacity: 1; transform: none; } }
@@ -11860,7 +11865,7 @@ function buildUI() {
     ui = { el };
     const $ = id => document.getElementById(id);
     $('v3-mats').onclick = async e => {
-        const wb = e.target.closest('[data-wood]'); if (wb) { S.wood = wb.dataset.wood; paintWood(); syncUI(); return; }
+        const wb = e.target.closest('[data-wood]'); if (wb) { S.wood = wb.dataset.wood; paintWood(); syncUI(); woodToast(); return; }
         const b = e.target.closest('[data-m]'); if (!b) return;
         const t0 = S.t; S.mat = b.dataset.m;
         if (MATS[S.mat].brushed) S.color = null;   // steel is steel: a colour picked for the powder coat is dropped, no mixing
@@ -12090,7 +12095,7 @@ function syncUI() {
     ensureSel();
     {
         const metal = allowedMats().map(k => `<button class="v3-chip v3-mc${k === S.mat ? ' on' : ''}" data-m="${k}"><i class="v3-mdot" style="background:${matDot(k)}"></i><span>${MATS[k].short || MATS[k].name}</span></button>`).join(''), wood = woodSwatchesHTML();
-        $('v3-mats').classList.toggle('two', !!wood);
+        $('v3-mats').classList.toggle('two', !!wood); railVars(); requestAnimationFrame(railVars);
         $('v3-mats').innerHTML = wood ? `<div class="v3-mrow">${metal}</div><div class="v3-mrow">${wood}</div>` : metal;
     }
     $('v3-ts').innerHTML = allowedThick().map(t => `<button class="v3-chip v3-tk${t === S.t ? ' on' : ''}" data-t="${t}"><span>${t}<small class="mm">mm</small></span><i style="--bar:${Math.max(2, Math.round(t * 2))}px"></i></button>`).join('');
@@ -12123,6 +12128,21 @@ function finishToast() {   // choosing a finish writes its name at the top, like
     el.innerHTML = `<i style="background:${matDot(S.mat)}"></i>${MATS[S.mat].name}`; el.classList.add('show');
     clearTimeout(ralTimer); ralTimer = setTimeout(() => el.classList.remove('show'), 2200);
 }
+function woodToast() {   // the wood's name at the top, like a finish
+    const w = WOODS[S.wood || 'oak']; if (!w) return;
+    let el = document.getElementById('v3-ral');
+    if (!el) { el = document.createElement('div'); el.id = 'v3-ral'; document.getElementById('v3d').appendChild(el); }
+    el.innerHTML = `<i style="background:linear-gradient(160deg, rgb(${w.l}) 0 45%, rgb(${w.d}) 46% 52%, rgb(${w.l}) 53%)"></i>${w.name}`; el.classList.add('show');
+    clearTimeout(ralTimer); ralTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+// the toolbar's size and place, for the Material window of the mirror (same width as the toolbar)
+function railVars() {
+    const r = document.getElementById('v3-rail'), v = document.getElementById('v3d'); if (!r || !v) return;
+    const a = r.getBoundingClientRect(), b = v.getBoundingClientRect();
+    v.style.setProperty('--railw', Math.round(a.width) + 'px'); v.style.setProperty('--railx', Math.round(a.left - b.left) + 'px');
+}
+window.addEventListener('resize', () => requestAnimationFrame(railVars));
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#v3-rail')) railVars(); }, true);
 function ralToast() {   // the pick shows its RAL number at the top, like the zoom value
     const ri = window.ralInfo(); if (!ri || !ri.code) return;
     let el = document.getElementById('v3-ral');
