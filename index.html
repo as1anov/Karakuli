@@ -9885,11 +9885,11 @@ function objMaterial(color, o = {}) {
     return R.om[key];
 }
 
-// Where things can stand: the largest horizontal piece of the product folded to the end. Shelf and magazine holder only.
+// Where things can stand: the largest horizontal piece of the product folded to the end. Shelf, mirror, magazine holder and hanger.
 function supportInfo() {
     if (!R || !R.layout || !R.mask) return null;
     const { key, w } = modelInfo();
-    if (key !== 'shelf' && key !== 'magazine' && key !== 'hanger') return null;
+    if (key !== 'shelf' && key !== 'magazine' && key !== 'hanger' && key !== 'mirror') return null;
     const chain = computeChain(R.layout, R.mask.ppm, R.gap + R.t / 2, 1);
     let best = null;
     chain.frames.forEach(f => {
