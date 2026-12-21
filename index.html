@@ -11231,14 +11231,30 @@ function camPose() {
     return { th: Math.atan2(x, z), ph: Math.asin(Math.max(-1, Math.min(1, y / d))), d, c: [t.x, t.y, t.z] };
 }
 // every effect starts from a clean, centred view: the camera first glides to Front (or 3/4 for Rotate), and only then the effect begins
-// The part of the product that carries the pattern (the largest flat piece: the back plate of a shelf / hanger / magazine holder, the band
-// under the mirror's shelf), as a box in world space. The camera effects frame and follow this, not the middle of the whole product.
+// Where the user's pattern is, as a box in world space: the cut-outs of the drawing (the holes of the sheet, not the small round mounting holes),
+// mapped from the flat sheet onto the piece they lie on. The camera effects frame and follow this, not the middle of the whole product.
+// Without cut-outs: the largest flat piece (the plate that carries the pattern).
 function patternBox() {
     try {
+        const box = new T.Box3(), v = new T.Vector3(), L = R.layout, mask = modelInfo().key === 'mirror' && R.mask ? (R.mask.flip || R.mask) : R.mask;
+        if (L && mask) {
+            const ppm = mask.ppm;
+            maskGroups(mask).forEach(o => o.holes.forEach(h => {
+                let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+                for (let k = 0; k < h.length; k += 2) { x0 = Math.min(x0, h[k]); x1 = Math.max(x1, h[k]); y0 = Math.min(y0, h[k + 1]); y1 = Math.max(y1, h[k + 1]); }
+                if ((x1 - x0) / ppm < 7.5 && (y1 - y0) / ppm < 7.5) return;                  // a mounting hole (6 mm), not part of the pattern
+                for (let k = 0; k < h.length; k += 2) {
+                    const px = h[k] - 1, py = h[k + 1] - 1, i = L.pieces.findIndex(pc => py >= pc.r0 - 1 && py <= pc.r1 + 1), m = i >= 0 && R.pieces[i];
+                    if (!m) continue;
+                    v.set(px / ppm, -(py - L.pieces[i].r0) / ppm, 0).applyMatrix4(m.matrixWorld); box.expandByPoint(v);
+                }
+            }));
+            if (!box.isEmpty()) { const z = box.getSize(new T.Vector3()); if (z.x > 20 || z.y > 20) return box; }
+        }
         let best = null, ba = 0;
         (R.pieces || []).forEach(p => { if (!p) return; const b = new T.Box3().setFromObject(p), z = b.getSize(new T.Vector3()); const d = [z.x, z.y, z.z].sort((a, c) => c - a), a = d[0] * d[1]; if (isFinite(a) && a > ba) { ba = a; best = b; } });
         return best;
-    } catch (e) { return null; }
+    } catch (e) { console.warn('pattern box', e); return null; }
 }
 function fxStart(name) {
     if (!R || !R.fit) return;
