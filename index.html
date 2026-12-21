@@ -10992,7 +10992,7 @@ function makeStrip(xa0, xa1, xb0, xb1) {
     geo.setAttribute('normal', new T.BufferAttribute(new Float32Array(nv * 3), 3));
     geo.setAttribute('uv', new T.BufferAttribute(new Float32Array(nv * 2), 2));
     const mesh = new T.Mesh(geo, R.material);
-    mesh.castShadow = true; mesh.receiveShadow = false; mesh.frustumCulled = false;   // a bend does not receive a shadow itself: the shadow map made a dark seam where it meets the flat pieces
+    mesh.castShadow = true; mesh.receiveShadow = !(MATS[S.mat] && MATS[S.mat].gloss); mesh.frustumCulled = false;   // a bend takes the shadows like the flat pieces next to it: without them a shadow stopped at the bend and the bend stayed light (a step along the lip)
     const geo2 = new T.BufferGeometry();
     geo2.setAttribute('position', geo.attributes.position);
     geo2.setAttribute('uv', geo.attributes.uv);
@@ -11000,7 +11000,7 @@ function makeStrip(xa0, xa1, xb0, xb1) {
     geo2.setAttribute('color', new T.BufferAttribute(new Float32Array(nv * 4), 4));
     if (!R.stripMat) { R.stripMat = R.material.clone(); syncStripMat(); }
     const mesh2 = new T.Mesh(geo2, R.stripMat);
-    mesh2.castShadow = false; mesh2.receiveShadow = false; mesh2.frustumCulled = false; mesh2.renderOrder = 1; mesh2.userData.blend = true;
+    mesh2.castShadow = false; mesh2.receiveShadow = mesh.receiveShadow; mesh2.frustumCulled = false; mesh2.renderOrder = 1; mesh2.userData.blend = true;
     return { mesh, mesh2, xa0, xa1, xb0, xb1 };
 }
 
@@ -11117,7 +11117,8 @@ function applyMaterial() {
     const tx = m.brushed ? R.brush : (m.grain ? R.grain : null);
     mat.roughnessMap = m.grain ? R.grain.second : tx; mat.bumpMap = tx; mat.bumpScale = m.grain ? 3.2 : 0.35;
     mat.needsUpdate = true;
-    if (R.pieces) R.pieces.forEach(p => { if (p) p.receiveShadow = !m.gloss; });   // a glossy sheet must not shadow itself: the shadow-map depth steps showed as triangles on its flat faces
+    if (R.pieces) R.pieces.forEach(p => { if (p) p.receiveShadow = !m.gloss; });
+    if (R.strips) R.strips.forEach(l => (l || []).forEach(st => { st.mesh.receiveShadow = st.mesh2.receiveShadow = !m.gloss; }));   // a glossy sheet must not shadow itself: the shadow-map depth steps showed as triangles on its flat faces
     R.light.intensity = 1.1;   // the lighting is the same for every finish: only the surface (colour, roughness, grain) changes
     syncStripMat();
     if (R.mask) R.weightKg = R.mask.count / (R.mask.ppm * R.mask.ppm) * S.t * m.density / 1e6;
