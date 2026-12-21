@@ -2499,7 +2499,7 @@ service cloud.firestore {
         function mirrorPathsD(L, T, k, wMm = paperWidthMm, hMm = paperHeightMm) {
             const f = v => +v.toFixed(2), Rm = wMm / 2, cx = L + Rm * k, sh = mirrorShape(Rm, hMm), yB = MIRROR.lip + MIRROR.shelf, r = f(sh.r * k), R = f(Rm * k);
             const Rw = Rm - MIRROR.rim, yW = yB + MIRROR.band, h2 = Math.sqrt(Math.max(0, Rw * Rw - (yW - sh.yc) ** 2));
-            const outline = `M${f(cx - sh.f[0] * k)} ${f(T)}H${f(cx + sh.f[0] * k)}A${r} ${r} 0 0 1 ${f(cx + sh.t[0] * k)} ${f(T + sh.t[1] * k)}A${R} ${R} 0 1 1 ${f(cx - sh.t[0] * k)} ${f(T + sh.t[1] * k)}A${r} ${r} 0 0 1 ${f(cx - sh.f[0] * k)} ${f(T)}Z`;
+            const outline = `M${f(cx - sh.f[0] * k)} ${f(T)}H${f(cx + sh.f[0] * k)}A${r} ${r} 0 0 1 ${f(cx + sh.t[0] * k)} ${f(T + sh.t[1] * k)}A${R} ${R} 0 0 1 ${f(cx - sh.t[0] * k)} ${f(T + sh.t[1] * k)}A${r} ${r} 0 0 1 ${f(cx - sh.f[0] * k)} ${f(T)}Z`;
             const win = `M${f(cx + h2 * k)} ${f(T + yW * k)}A${f(Rw * k)} ${f(Rw * k)} 0 0 1 ${f(cx - h2 * k)} ${f(T + yW * k)}Z`;
             return { outline, win };
         }
