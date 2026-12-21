@@ -10812,9 +10812,8 @@ function makeMirrorReflection(geo) {
         mesh.userData.busy = true; mesh.visible = false;
         renderer.clippingPlanes = [plane.clone().translate(tmp.copy(n).multiplyScalar(-0.5))];   // only what is in front of the glass
         renderer.shadowMap.autoUpdate = false; renderer.xr.enabled = false;
-        renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, vcam);
-        renderer.setRenderTarget(prevT); renderer.clippingPlanes = prevC; renderer.shadowMap.autoUpdate = prevS; renderer.xr.enabled = prevX;
-        mesh.visible = true; mesh.userData.busy = false;
+        try { renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, vcam); }
+        finally { renderer.setRenderTarget(prevT); renderer.clippingPlanes = prevC; renderer.shadowMap.autoUpdate = prevS; renderer.xr.enabled = prevX; mesh.visible = true; mesh.userData.busy = false; }
     };
     mesh.dispose = () => { rt.dispose(); mat.dispose(); };
     mesh.getRenderTarget = () => rt;
