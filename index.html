@@ -12497,7 +12497,7 @@ async function rebuild() {
     building = true;
     if (!R.model) { showLoad('Rebuilding the model…', '', 40); }   // with a model on screen it just swaps when ready, nothing blinks
     await nextFrame();
-    try { const ok = await buildModel(); if (ok) { updatePose(); applyMaterial(); } updateInfo(); } catch (err) { console.error(err); }
+    try { const ok = await buildModel(); if (ok) { updatePose(); applyMaterial(); } updateInfo(); try { objUI(); } catch (e2) {} } catch (err) { console.error(err); }   // objUI: the Objects icons follow the new shape (hooks added -> keys available), also in the shop's embedded view
     hideLoad();
     building = false;
 }
