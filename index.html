@@ -10761,6 +10761,15 @@ async function buildModel() {
     if (key === 'mirror') model.scale.y = -1;   // built upside down (see flipMask)
     R.model = model; R.layout = layout; R.pieces = []; R.strips = []; R.gap = gap; R.t = t;
     if (!old) { showLoad('Cutting the pattern…', 'Making the sheet and its bends', 65); await nextFrame(); }
+    // Each face of the sheet gets its own true length through a bend: the outer face of a bend is longer than the flat allowance, the inner one shorter.
+    // So the grain is never stretched or squeezed on a bend, each face carries the difference on (offP = the +z face, offM = the -z face).
+    const faceOff = [{ p: 0, m: 0 }], faceF = [];
+    layout.arcs.forEach((a, j) => {
+        const phi = Math.abs(a.ang), sgn = a.ang < 0 ? -1 : 1, len = a.len || 1e-6, flat = (layout.pieces[j + 1].r0 - layout.pieces[j].r1) / ppm;
+        const fP = 1 - sgn * (t / 2) * phi / len, fM = 1 + sgn * (t / 2) * phi / len;
+        faceF.push({ fP, fM });
+        faceOff.push({ p: faceOff[j].p + len * fP - flat, m: faceOff[j].m + len * fM - flat });
+    });
     layout.pieces.forEach((pc, i) => {
         const SH = !!window.__sharpGLB, SB = !!window.__sharpBend;   // sharp mode (for a CAD / render export): no rounded cut edges or corners; __sharpBend also makes the bends exact mitred corners (no radius)
         const ex = SH && SB ? 0 : Math.ceil(0.4 * ppm), rr = SH ? 0 : Math.min(0.25, t * 0.125);         // powder coat: the cut edges (0.25 mm) and the convex corners (0.4 mm) are slightly rounded
@@ -10790,10 +10799,10 @@ async function buildModel() {
         }
         geo = creaseNormals(geo, 25);       // the 4 bevel facets (22 deg apart) and the side wall blend into one round edge; the big flat faces keep one exact normal (see creaseNormals), so gloss reflections stay clean
         {   // UVs in millimetres of the FLAT sheet (x across, y along the whole sheet, bends included), so the grain runs on without a seam from piece to bend to piece
-            const pa = geo.attributes.position, na = geo.attributes.normal, ua = geo.attributes.uv, y0 = pc.r0 / ppm;
+            const pa = geo.attributes.position, na = geo.attributes.normal, ua = geo.attributes.uv, y0 = pc.r0 / ppm, fo = faceOff[i];
             if (ua) for (let v = 0; v < pa.count; v++) {
                 const nz = Math.abs(na.getZ(v));
-                if (nz > 0.5) ua.setXY(v, pa.getX(v), y0 - pa.getY(v));
+                if (nz > 0.5) ua.setXY(v, pa.getX(v), y0 - pa.getY(v) + (na.getZ(v) > 0 ? fo.p : fo.m));
                 else if (Math.abs(na.getX(v)) > Math.abs(na.getY(v))) ua.setXY(v, pa.getZ(v), y0 - pa.getY(v));   // side walls: thickness x length, no smear
                 else ua.setXY(v, pa.getX(v), y0 - pa.getY(v) + pa.getZ(v));
             }
@@ -10813,6 +10822,7 @@ async function buildModel() {
             const ta = pickRun(top, x0, x1) || [x0, x1], tb = pickRun(bot, x0, x1) || [x0, x1];
             const st = makeStrip(ta[0] / ppm, ta[1] / ppm, tb[0] / ppm, tb[1] / ppm);   // left / right end at the upper piece, then at the lower one
             st.v0 = layout.pieces[i].r1 / ppm; st.v1 = layout.pieces[i + 1].r0 / ppm;   // the strip's place on the flat sheet, for seamless UVs
+            st.offP = faceOff[i].p; st.offM = faceOff[i].m; st.fP = faceF[i].fP; st.fM = faceF[i].fM;   // each face at its own true length (see faceOff)
             return st;
         });
         if (!window.__sharpBend) list.forEach(s => { model.add(s.mesh); model.add(s.mesh2); });
@@ -10927,12 +10937,12 @@ function updateStrip(strip, arc, t) {
     const nA = pts[0], nB = pts[ARC_SEG];
     let v = 0;
     const v0 = strip.v0 || 0, vk = strip.v1 != null && arc.len > 1e-6 ? (strip.v1 - strip.v0) / arc.len : 1;
-    const put = (x, Y, Z, n1, n2, a, s, uu) => {
+    const put = (x, Y, Z, n1, n2, a, s, uu, vv) => {
         pos[3 * v] = x; pos[3 * v + 1] = Y; pos[3 * v + 2] = Z;
         nor[3 * v] = n1[0]; nor[3 * v + 1] = n1[1]; nor[3 * v + 2] = n1[2];
         nor2[3 * v] = n2[0]; nor2[3 * v + 1] = n2[1]; nor2[3 * v + 2] = n2[2];
         col[4 * v] = col[4 * v + 1] = col[4 * v + 2] = 1; col[4 * v + 3] = a;
-        uv[2 * v] = uu != null ? uu : x; uv[2 * v + 1] = v0 + s * vk; v++;
+        uv[2 * v] = uu != null ? uu : x; uv[2 * v + 1] = vv != null ? vv : v0 + s * vk + ((strip.offP || 0) + (strip.offM || 0)) / 2; v++;
     };
     const ht = t / 2;
     for (let k = 0; k < ARC_SEG; k++) {
@@ -10946,7 +10956,8 @@ function updateStrip(strip, arc, t) {
             const n1 = [0, sd * nA.Ny, sd * nA.Nz], n2 = [0, sd * nB.Ny, sd * nB.Nz];
             // counter-clockwise seen from outside: the +side face needs the reverse vertex order of the -side face
             const A0 = [xlf(a), a0, a], A1 = [xrf(a), a0, a], B0 = [xlf(b), b0, b], B1 = [xrf(b), b0, b];
-            const tri = (u, w, z) => [u, w, z].forEach(([x, q, r]) => { const f = r.s / arc.len; put(x, q[0], q[1], n1, n2, f * f * (3 - 2 * f), r.s); });
+            const fo = sd > 0 ? (strip.offP || 0) : (strip.offM || 0), ff = (sd > 0 ? strip.fP : strip.fM) || 1;
+            const tri = (u, w, z) => [u, w, z].forEach(([x, q, r]) => { const f = r.s / arc.len; put(x, q[0], q[1], n1, n2, f * f * (3 - 2 * f), r.s, null, v0 + fo + r.s * ff); });
             if (sd > 0) { tri(A0, B1, A1); tri(A0, B0, B1); } else { tri(A0, A1, B1); tri(A0, B1, B0); }
         });
         [[xl, -1], [xr, 1]].forEach(([xf, nx]) => {    // the two cut ends, rounded like the flat pieces' edges: only in the lower layer (the upper one is invisible there)
