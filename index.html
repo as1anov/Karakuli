@@ -10786,7 +10786,7 @@ function makeMirrorReflection(geo) {
         vertexShader: 'uniform mat4 texM; varying vec4 vUv; void main() { vUv = texM * vec4(position, 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: `uniform sampler2D tMap; uniform vec2 texel; uniform vec3 tint; varying vec4 vUv;
             void main() { vec2 uv = vUv.xy / vUv.w; vec3 c = vec3(0.0); float w = 0.0;
-                for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { float k = exp(-float(i * i + j * j) / 4.0); c += texture2D(tMap, uv + vec2(float(i), float(j)) * texel * 1.2).rgb * k; w += k; }
+                for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { float k = exp(-float(i * i + j * j) / 4.0); c += texture2D(tMap, uv + vec2(float(i), float(j)) * texel * 0.5).rgb * k; w += k; }
                 gl_FragColor = vec4(c / w * tint, 1.0);
                 #include <tonemapping_fragment>
                 #include <colorspace_fragment>
@@ -10798,7 +10798,7 @@ function makeMirrorReflection(geo) {
     const draw = (renderer, scene, camera) => {
         if (mesh.userData.busy) return;
         renderer.getDrawingBufferSize(dsz);
-        const k = Math.min(0.5, 1600 / Math.max(dsz.x, dsz.y)), w = Math.max(64, Math.round(dsz.x * k)), h = Math.max(64, Math.round(dsz.y * k));
+        const k = Math.min(0.75, 2048 / Math.max(dsz.x, dsz.y)), w = Math.max(64, Math.round(dsz.x * k)), h = Math.max(64, Math.round(dsz.y * k));
         if (rt.width !== w || rt.height !== h) { rt.setSize(w, h); mat.uniforms.texel.value.set(1 / w, 1 / h); }
         mesh.updateMatrixWorld();
         p.setFromMatrixPosition(mesh.matrixWorld); mesh.getWorldDirection(n);
