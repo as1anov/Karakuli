@@ -9489,7 +9489,7 @@ function creaseNormals(geo, deg) {
 // Oak-coloured wood for the mirror's backing: growth rings that bend and wander (flat-sawn grain), fine pores and a few knots, made per pixel
 function woodMaterial() {
     if (R.wood) return R.wood;
-    const W = 512, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const W = 512, H = 1024, c = document.createElement('canvas');   // one tile = 600 x 600 mm: 1.7 px/mm across the grain, 0.85 along it c.width = W; c.height = H;
     const x = c.getContext('2d'), img = x.createImageData(W, H), d = img.data;
     let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const G = 64, grid = Array.from({ length: G * G }, rnd);                       // value noise, tiling
@@ -9497,24 +9497,24 @@ function woodMaterial() {
         const g = (a, b) => grid[((b % G + G) % G) * G + ((a % G + G) % G)];
         return (g(x0, y0) * (1 - sx) + g(x0 + 1, y0) * sx) * (1 - sy) + (g(x0, y0 + 1) * (1 - sx) + g(x0 + 1, y0 + 1) * sx) * sy; };
     const fbm = (u, v) => vn(u, v) * 0.5 + vn(u * 2.1, v * 2.1) * 0.25 + vn(u * 4.3, v * 4.3) * 0.125 + vn(u * 8.7, v * 8.7) * 0.0625;
-    // straight grain (like a veneer) that tiles seamlessly: every noise repeats a whole number of times across the 512 px tile.
-    // Rings of uneven width, each a soft light early-wood band that darkens into a thin late-wood line; long thin fibre streaks along the board.
-    const G2 = 256, grid2 = Array.from({ length: G2 * G2 }, rnd);
+    // Real-size veneer grain that tiles seamlessly (every noise repeats a whole number of times across the tile). The rings are 2-8 mm apart
+    // (130 in 600 mm), soft and low in contrast, and each line breaks off after a few centimetres, so none of them catches the eye.
+    const G2 = 512, grid2 = Array.from({ length: G2 * G2 }, rnd);
     const vp = (u, v, P, Q) => { const x0 = Math.floor(u), y0 = Math.floor(v), fx = u - x0, fy = v - y0, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
         const g = (a, b) => grid2[(((b % Q) + Q) % Q) * G2 + (((a % P) + P) % P)];
         return (g(x0, y0) * (1 - sx) + g(x0 + 1, y0) * sx) * (1 - sy) + (g(x0, y0 + 1) * (1 - sx) + g(x0 + 1, y0 + 1) * sx) * sy; };
     const fp = (X, y, a, b) => vp(X / W * a, y / H * b, a, b) * 0.55 + vp(X / W * a * 2, y / H * b * 2, a * 2, b * 2) * 0.3 + vp(X / W * a * 4, y / H * b * 4, a * 4, b * 4) * 0.15;
     const ss = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
-    const RINGS = 40, M = new Uint8Array(W * H);
+    const RINGS = 130, M = new Uint8Array(W * H);
     for (let y = 0; y < H; y++) for (let X = 0; X < W; X++) {
-        const yy = y + (fp(X, y, 1, 2) - 0.5) * 22 + (vp(X / W * 3, y / H * 6, 3, 6) - 0.5) * 4.4;
-        const ring = yy / H * RINGS + (fp(0, ((yy % H) + H) % H, 1, 4) - 0.5) * 3;
+        const yy = y + (fp(X, y, 1, 3) - 0.5) * 40 + (vp(X / W * 3, y / H * 12, 3, 12) - 0.5) * 6;
+        const ring = yy / H * RINGS + (fp(0, ((yy % H) + H) % H, 1, 9) - 0.5) * 14;          // uneven ring widths
         const t = ring - Math.floor(ring);
-        let late = ss(0.7, 0.93, t) * (1 - ss(0.94, 1, t));
-        late *= 0.55 + 0.9 * fp(X, y, 2, 12);
-        const fiber = (vp(X / W * 3, y / H * 256, 3, 256) - 0.5) * 0.32 + (vp(X / W * 2, y / H * 60, 2, 60) - 0.5) * 0.28;
-        const pore = (vp(X / W * 40, y / H * 400, 40, 400) > 0.78 ? 0.25 : 0) * late, tone = (fp(X, y, 1, 6) - 0.5) * 0.45;
-        M[y * W + X] = Math.round(Math.max(0, Math.min(1, 0.18 + late * 0.7 + fiber + pore + tone)) * 255);
+        let late = ss(0.62, 0.92, t) * (1 - ss(0.93, 1, t));
+        late *= ss(0.35, 0.75, fp(X, y, 6, 90)) * (0.5 + 0.8 * fp(X, y, 2, 40));            // the line breaks off and comes back
+        const fiber = (vp(X / W * 3, y / H * 512, 3, 512) - 0.5) * 0.16 + (vp(X / W * 2, y / H * 120, 2, 120) - 0.5) * 0.14;
+        const tone = (fp(X, y, 1, 8) - 0.5) * 0.5;                                          // broad soft figure
+        M[y * W + X] = Math.round(Math.max(0, Math.min(1, 0.25 + late * 0.32 + fiber + tone)) * 255);
     }
     R.woodTex = { c, x, img, M };
     paintWood();
