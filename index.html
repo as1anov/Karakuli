@@ -10793,7 +10793,8 @@ function makeMirrorReflection(geo) {
     });
     mat.polygonOffset = true; mat.polygonOffsetFactor = -4; mat.polygonOffsetUnits = -4;
     const mesh = new T.Mesh(geo, mat);
-    mesh.onBeforeRender = (renderer, scene, camera) => {
+    mesh.onBeforeRender = (renderer, scene, camera) => { try { draw(renderer, scene, camera); } catch (e) { mesh.visible = true; mesh.userData.busy = false; if (!mesh.userData.warned) { mesh.userData.warned = true; console.warn('3D: mirror reflection', e); } } };
+    const draw = (renderer, scene, camera) => {
         if (mesh.userData.busy) return;
         mesh.updateMatrixWorld();
         p.setFromMatrixPosition(mesh.matrixWorld); mesh.getWorldDirection(n);
