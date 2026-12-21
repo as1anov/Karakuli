@@ -2776,7 +2776,7 @@ service cloud.firestore {
         }
         function writeSize(w, h) {
             document.getElementById('canvas-w-input').value = fmtLen(w);
-            document.getElementById('canvas-h-input').value = fmtLen(h);
+            document.getElementById('canvas-h-input').value = fmtLen(selectedPresetKey === 'mirror' ? w : h);   // the mirror is round: 800 x 800 (the sheet itself stays 370 tall)
             modalSizeMm = { w, h };
         }
         function sizeIsValid(v) { return Number.isFinite(v) && v >= PAPER_MIN_MM && v <= PAPER_MAX_MM; }
