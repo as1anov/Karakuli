@@ -9515,7 +9515,7 @@ function woodMaterial() {
 }
 // wood species: light (early wood) and dark (late wood, pores) colour
 const WOODS = { oak: { name: 'Oak', l: [205, 160, 112], d: [140, 92, 52] }, ash: { name: 'Ash', l: [232, 212, 178], d: [178, 150, 110] },
-                walnut: { name: 'Walnut', l: [128, 88, 60], d: [62, 38, 24] }, smoked: { name: 'Smoked oak', l: [120, 98, 78], d: [58, 44, 34] } };
+                walnut: { name: 'Walnut', l: [128, 88, 60], d: [62, 38, 24] }, ebony: { name: 'Ebony', l: [46, 41, 38], d: [17, 14, 13] } };
 function paintWood() {
     const W = R.woodTex; if (!W) return;
     const sp = WOODS[S.wood] || WOODS.oak, d = W.img.data, M = W.M, K = 0.5;   // K: how strong the grain shows (calm, not loud)
@@ -11017,6 +11017,12 @@ function applyMaterial() {
     R.dirty = true;
     const m = MATS[S.mat], mat = R.material;
     mat.color.set(S.color || m.color);
+    // the wooden backing goes with the metal: a light metal (brushed steel, a light RAL colour) gets black wood. It happens when the metal turns light; the wood can be changed again after that.
+    try {
+        const hx = String(S.color || m.color).replace('#', ''), v = parseInt(hx.length === 3 ? hx.replace(/./g, '$&$&') : hx, 16);
+        const lum = 0.299 * (v >> 16 & 255) + 0.587 * (v >> 8 & 255) + 0.114 * (v & 255), light = !!m.brushed || lum > 135;
+        if (modelInfo().key === 'mirror' && light !== S.metalLight) { S.metalLight = light; if (light && S.wood !== 'ebony' && S.wood !== 'walnut') { S.wood = 'ebony'; paintWood(); } }
+    } catch (e) {}
     mat.metalness = m.metal; mat.roughness = m.rough;
     if (m.grain && !R.grain) { R.grain = makeGrainTexture(R.lite); try { const mx = R.renderer.capabilities.getMaxAnisotropy(); if (mx) R.grain.anisotropy = Math.min(16, mx); } catch (e) {} }
     const tx = m.brushed ? R.brush : (m.grain ? R.grain : null);
