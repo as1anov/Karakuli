@@ -11052,6 +11052,9 @@ function applyMaterial() {
         if (modelInfo().key === 'mirror' && light !== S.metalLight) { S.metalLight = light; if (light && S.wood !== 'ebony' && S.wood !== 'walnut') { S.wood = 'ebony'; paintWood(); } }
     } catch (e) {}
     mat.metalness = m.metal; mat.roughness = m.rough;
+    // the grey of the room reflected in a matte powder coat made its shadows grey-violet (a red shelf's underside looked lilac): a matte coat now
+    // reflects the room much less, so a shadow is the paint's own colour, only darker; gloss and brushed steel keep their reflections
+    mat.envMapIntensity = m.brushed ? 1 : m.gloss ? 0.7 : 0.35;
     if (m.grain && !R.grain) { R.grain = makeGrainTexture(R.lite); try { const mx = R.renderer.capabilities.getMaxAnisotropy(); if (mx) R.grain.anisotropy = Math.min(16, mx); } catch (e) {} }
     const tx = m.brushed ? R.brush : (m.grain ? R.grain : null);
     mat.roughnessMap = m.grain ? R.grain.second : tx; mat.bumpMap = tx; mat.bumpScale = m.grain ? 3.2 : 0.35;
@@ -12328,7 +12331,7 @@ function initRuntime() {
     const light = new T.DirectionalLight(0xffffff, 1.1);
     light.castShadow = true; light.shadow.mapSize.set(lite ? 1024 : 2048, lite ? 1024 : 2048); light.shadow.bias = -0.0004; light.shadow.normalBias = 0.6; light.shadow.radius = 8;
     scene.add(light);
-    scene.add(new T.HemisphereLight(0xffffff, 0xaeb3ba, 0.3));
+    const hemi = new T.HemisphereLight(0xffffff, 0xaeb3ba, 0.9); scene.add(hemi);   // a soft fill light: a shadow keeps the colour of the metal (dark red stays red), it does not turn grey
     const wall = new T.Mesh(new T.PlaneGeometry(40000, 30000), new T.MeshStandardMaterial({ color: WALLS[S.env], roughness: 0.95, metalness: 0 }));
     wall.receiveShadow = true; scene.add(wall);
     R = { renderer, scene, camera, controls, light, wall, pmrem: new T.PMREMGenerator(renderer), envs: {}, material: (m => (bumpOnTrueSurface(m), m))(new T.MeshStandardMaterial({ side: T.DoubleSide })), brush: makeBrushTexture(lite), model: null, pieces: [], strips: [], mask: null, raf: 0, last: 0, dirty: true, lite, slow: 0, fr: 0 };
