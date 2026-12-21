@@ -10012,13 +10012,12 @@ function makeTowel(seed, ctx) {
     xc /= Math.max(1, nx);
     const ca = Math.cos(3 * Math.PI / 180), sa = Math.sin(3 * Math.PI / 180);
     const dy = 28, dzCh = sup.z0 + 32.3, z0c = sup.z0 + 19.8;                       // apex above the foot, channel position, pivot of the tilt
-    const pk = sup.type !== 'hooks', DROP = pk ? TOWEL_DROP - 3 : TOWEL_DROP, WALL = pk ? TOWEL_WALL - 13 : TOWEL_WALL;   // shelf pocket: 13 mm off the wall and 3 mm up, so it lies over the lip (no metal through the cloth)
     const pos = new Float32Array(d.pos.length);
     for (let i = 0; i < d.nv; i++) {
         const yy = dy + (d.pos[i * 3 + 1] - d.pmax[1]) * SC, dzc = dzCh + (d.pos[i * 3 + 2] - TOWEL_CH_Z) * SC - z0c;
         pos[i * 3] = (d.pos[i * 3] - xc) * SC;
-        pos[i * 3 + 1] = sup.y - DROP + yy * ca + dzc * sa;
-        pos[i * 3 + 2] = z0c - WALL + dzc * ca - yy * sa;
+        pos[i * 3 + 1] = sup.y - TOWEL_DROP + yy * ca + dzc * sa;
+        pos[i * 3 + 2] = z0c - TOWEL_WALL + dzc * ca - yy * sa;
     }
     const geo = new T.BufferGeometry();
     geo.setAttribute('position', new T.BufferAttribute(pos, 3));
@@ -10028,7 +10027,7 @@ function makeTowel(seed, ctx) {
     // Layers of the cloth lie millimetres apart, so the shadow map makes dark blotches where one layer shades the other: the towel casts a shadow
     // (on the wall) but does not receive one, which keeps its surface clean.
     const m = new T.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = false; m.frustumCulled = false; g.add(m);
-    g.userData.pivot = { y: sup.y + 20 - DROP, z: z0c - WALL };   // like the umbrella, it is simply there and swings about the arm it hangs on
+    g.userData.pivot = { y: sup.y + 20 - TOWEL_DROP, z: z0c - TOWEL_WALL };   // like the umbrella, it is simply there and swings about the arm it hangs on
     return { g, w: towelSize().w, d: 60 };
 }
 
@@ -10486,10 +10485,10 @@ function syncShelfTowel(on) {
     if (!best) return;
     const ba = (BEND_ANGLES.shelf[0] || 90) * Math.PI / 180 * (R.t + K_FACTOR * R.t), dirF = best.T[1] > 0 ? 1 : -1;
     const tw = shelfTowel(), xc = tw.cx - sup.w / 2;
-    const zc = best.P[1] + dirF * (shelfSlotY() - 12 - ba / 2 + 35);                                   // the middle of the slot along the tray
+    const zc = best.P[1] + dirF * (shelfSlotY() - 12 - ba / 2 + 35 + 13);                              // the middle of the slot along the tray, + 13 mm off the wall: the cloth lies over the lip, no metal through it
     // The cloth is the cross-section of the supplied towel.obj (a thin sheet folded into a hairpin: a dome on top, two legs), one unit = 10 mm, so the sheet is 0.5 mm thick.
     // It stands in the slot with the dome above the tray; the legs go through the slot and are lengthened so both hang the same, with soft folds that grow down the legs.
-    const SC = 10, HANG = 240, Wt = Math.max(60, tw.len - 8), yRef = sup.y - 22;
+    const SC = 10, HANG = 240, Wt = Math.max(60, tw.len - 8), yRef = sup.y - 19;   /* 3 mm higher than before, to clear the top of the lip */
     const P0 = TOWEL_PROF, ymin = Math.min(...P0.map(q => q[0])), yS = -0.3, extra = Math.max(0, HANG - (0 - ymin) * SC);
     let ring = P0.map(q => { let y = q[0]; if (y < yS) y -= extra / SC * (yS - y) / (yS - ymin); return [y * SC, q[1] * SC * 0.882]; });   // (y, z) in mm, relative to the tray surface / the middle of the legs
     const dense = [];                                                                       // no segment longer than 6 mm, so the folds have vertices to move
