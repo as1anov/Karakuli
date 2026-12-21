@@ -328,11 +328,19 @@ const soft = t => t * t * t * (t * (t * 6 - 15) + 10);   // starts and ends with
 const progress = () => { const r = scrolly.getBoundingClientRect(), span = scrolly.offsetHeight - $('stage').offsetHeight; return clamp01(-r.top / Math.max(1, span)); };
 
 // About: jump to the story
+const aboutTop = () => scrolly.offsetTop + (scrolly.offsetHeight - $('stage').offsetHeight) * P.rest;
 document.querySelector('[data-jump="about"]').addEventListener('click', e => {
   e.preventDefault();
-  const span = scrolly.offsetHeight - $('stage').offsetHeight;
-  scrollTo({ top: scrolly.offsetTop + span * P.rest, behavior: calmScroll ? 'auto' : 'smooth' });
+  scrollTo({ top: aboutTop(), behavior: calmScroll ? 'auto' : 'smooth' });
 });
+// coming from another page (/#about, e.g. the shop's menu): the browser's own jump lands on the top of the pinned block, not on the story;
+// go to the same place as the About link here, once now and again when the page has finished loading (fonts and pictures change the heights)
+if (location.hash === '#about') {
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  const go = () => scrollTo({ top: aboutTop(), behavior: 'auto' });
+  go(); requestAnimationFrame(go);
+  if (document.readyState !== 'complete') addEventListener('load', () => { go(); setTimeout(go, 120); }, { once: true });
+}
 
 // the text on the stage follows the scroll (it is there even when 3D fails)
 const hero = $('hero'), cue = $('cue'), prog = $('prog'), story = $('story'), stories = [story], storyBox = $('about');
