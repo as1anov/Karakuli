@@ -9885,6 +9885,9 @@ function objMaterial(color, o = {}) {
     return R.om[key];
 }
 
+// room above the surface things stand on: up to the top of the product (the shelf and magazine holder hang from y = 0 downwards; the mirror's circle is as high as it is wide)
+function supUp(sup) { return sup.up != null ? sup.up : -sup.y; }
+
 // Where things can stand: the largest horizontal piece of the product folded to the end. Shelf, mirror, magazine holder and hanger.
 function supportInfo() {
     if (!R || !R.layout || !R.mask) return null;
@@ -9897,7 +9900,8 @@ function supportInfo() {
     });
     if (!best) return null;
     const za = best.P[1], zb = best.P[1] + best.T[1] * best.L;
-    const sup = { type: 'surface', y: best.P[0] + R.t / 2, z0: Math.min(za, zb), z1: Math.max(za, zb), depth: best.L, w };
+    const sup = { type: 'surface', y: (key === 'mirror' ? -best.P[0] : best.P[0]) + R.t / 2, z0: Math.min(za, zb), z1: Math.max(za, zb), depth: best.L, w };
+    if (key === 'mirror') sup.up = w - sup.y;
     if (key === 'shelf' && shelfOpts.hooks.length > 1) {   // key hooks: the ring lies in the notches either side of a tooth
         const lf = chain.frames[chain.frames.indexOf(best) + 1];
         if (lf) {
@@ -10347,7 +10351,7 @@ function makeObject0(kind, seed, depthAvail, ctx) {
     if (kind === 'book') {
         // a real book: height is 1.3-1.5 times the width of the cover; every edge is slightly rounded
         const th = 20 + (seed * 7) % 13, D = Math.min(150, Math.max(60, depthAvail - 10)), cover = BOOK_COLS[(ctx.n || 0) % BOOK_COLS.length];
-        const h = Math.min(D * (1.32 + ((seed * 5) % 7) * 0.03), ctx.sup ? Math.max(100, -ctx.sup.y - 14) : 260);
+        const h = Math.min(D * (1.32 + ((seed * 5) % 7) * 0.03), ctx.sup ? Math.max(100, supUp(ctx.sup) - 14) : 260);
         const cm = objMaterial(cover, { roughness: 0.7 }), pm = objMaterial('#f1ead8', { roughness: 0.9 });
         const rbox = (w, hh, d, r, mat, x, y, z) => {
             const a = w / 2 - r, b = hh / 2 - r, V = (x, y) => new T.Vector2(x, y);
@@ -10366,7 +10370,7 @@ function makeObject0(kind, seed, depthAvail, ctx) {
     }
     if (kind === 'magazine') {
         const sup = ctx.sup, pocket = ctx.key === 'magazine', th = 4, onWall = pocket && (((ctx.n || 0) % 2 === 1) !== !!ctx.flip);   // in the holder they lean on the plate and on the wall in turn; the turn button swaps it
-        const k = Math.min(1, (-sup.y - 10) / 297, (ctx.hmax || 297) / 297), W = 210 * k, H = 297 * k;   // A4 everywhere; only shrinks when it would not fit under the product
+        const k = Math.min(1, (supUp(sup) - 10) / 297, (ctx.hmax || 297) / 297), W = 210 * k, H = 297 * k;   // A4 everywhere; only shrinks when it would not fit under the product
         const zP = pocket ? (onWall ? 0.2 : R.gap - 0.2) : R.gap + R.t + 0.2;       // plane the top edge rests on: the wall, or the patterned plate
         const off = Math.max(5, Math.min(0.1 * H, pocket ? (onWall ? sup.z1 - 1 - th - zP : zP - th - sup.z0 - 1) : sup.z1 - zP - 14));
         const cov = magCover(ctx.n || 0), edge = objMaterial('#f1ece0', { roughness: 0.9 }), back = objMaterial('#e6e3dc', { roughness: 0.7 });
