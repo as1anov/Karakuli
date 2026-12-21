@@ -9497,19 +9497,24 @@ function woodMaterial() {
         const g = (a, b) => grid[((b % G + G) % G) * G + ((a % G + G) % G)];
         return (g(x0, y0) * (1 - sx) + g(x0 + 1, y0) * sx) * (1 - sy) + (g(x0, y0 + 1) * (1 - sx) + g(x0 + 1, y0 + 1) * sx) * sy; };
     const fbm = (u, v) => vn(u, v) * 0.5 + vn(u * 2.1, v * 2.1) * 0.25 + vn(u * 4.3, v * 4.3) * 0.125 + vn(u * 8.7, v * 8.7) * 0.0625;
-    // straight grain that tiles seamlessly: every noise repeats a whole number of times across the 512 px tile, the lines are 512 / 54 px apart
+    // straight grain (like a veneer) that tiles seamlessly: every noise repeats a whole number of times across the 512 px tile.
+    // Rings of uneven width, each a soft light early-wood band that darkens into a thin late-wood line; long thin fibre streaks along the board.
+    const G2 = 256, grid2 = Array.from({ length: G2 * G2 }, rnd);
     const vp = (u, v, P, Q) => { const x0 = Math.floor(u), y0 = Math.floor(v), fx = u - x0, fy = v - y0, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
-        const g = (a, b) => grid[(((b % Q) + Q) % Q) * G + (((a % P) + P) % P)];
+        const g = (a, b) => grid2[(((b % Q) + Q) % Q) * G2 + (((a % P) + P) % P)];
         return (g(x0, y0) * (1 - sx) + g(x0 + 1, y0) * sx) * (1 - sy) + (g(x0, y0 + 1) * (1 - sx) + g(x0 + 1, y0 + 1) * sx) * sy; };
     const fp = (X, y, a, b) => vp(X / W * a, y / H * b, a, b) * 0.55 + vp(X / W * a * 2, y / H * b * 2, a * 2, b * 2) * 0.3 + vp(X / W * a * 4, y / H * b * 4, a * 4, b * 4) * 0.15;
-    const M = new Uint8Array(W * H);
+    const ss = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+    const RINGS = 40, M = new Uint8Array(W * H);
     for (let y = 0; y < H; y++) for (let X = 0; X < W; X++) {
-        const warp = fp(X, y, 4, 8) * 14 + fp(X, y, 16, 3) * 3;                         // the lines only waver a little
-        const ring = (y + warp) / (H / 54);
-        let t = ring - Math.floor(ring); t = Math.pow(Math.abs(Math.sin(t * Math.PI)), 6);   // thin dark late-wood bands
-        const pores = vp(X / W * 64, y / H * 32 * 24, 64, 64) > 0.88 ? 0.06 : 0, tone = fp(X, y, 5, 11) * 0.3;
-        const m = Math.min(1, t * 0.6 * (0.6 + fp(X, y, 11, 11)) + pores + tone);
-        M[y * W + X] = Math.round(m * 255);
+        const yy = y + (fp(X, y, 1, 2) - 0.5) * 22 + (vp(X / W * 3, y / H * 6, 3, 6) - 0.5) * 4.4;
+        const ring = yy / H * RINGS + (fp(0, ((yy % H) + H) % H, 1, 4) - 0.5) * 3;
+        const t = ring - Math.floor(ring);
+        let late = ss(0.7, 0.93, t) * (1 - ss(0.94, 1, t));
+        late *= 0.55 + 0.9 * fp(X, y, 2, 12);
+        const fiber = (vp(X / W * 3, y / H * 256, 3, 256) - 0.5) * 0.32 + (vp(X / W * 2, y / H * 60, 2, 60) - 0.5) * 0.28;
+        const pore = (vp(X / W * 40, y / H * 400, 40, 400) > 0.78 ? 0.25 : 0) * late, tone = (fp(X, y, 1, 6) - 0.5) * 0.45;
+        M[y * W + X] = Math.round(Math.max(0, Math.min(1, 0.18 + late * 0.7 + fiber + pore + tone)) * 255);
     }
     R.woodTex = { c, x, img, M };
     paintWood();
@@ -9522,7 +9527,7 @@ const WOODS = { oak: { name: 'Oak', l: [205, 160, 112], d: [140, 92, 52] }, ash:
                 walnut: { name: 'Walnut', l: [128, 88, 60], d: [62, 38, 24] }, ebony: { name: 'Ebony', l: [46, 41, 38], d: [17, 14, 13] } };
 function paintWood() {
     const W = R.woodTex; if (!W) return;
-    const sp = WOODS[S.wood] || WOODS.oak, d = W.img.data, M = W.M, K = 0.5;   // K: how strong the grain shows (calm, not loud)
+    const sp = WOODS[S.wood] || WOODS.oak, d = W.img.data, M = W.M, K = 0.8;   // K: how strong the grain shows (calm, not loud)
     for (let i = 0, j = 0; i < M.length; i++, j += 4) { const m = M[i] / 255 * K; d[j] = sp.l[0] + (sp.d[0] - sp.l[0]) * m; d[j + 1] = sp.l[1] + (sp.d[1] - sp.l[1]) * m; d[j + 2] = sp.l[2] + (sp.d[2] - sp.l[2]) * m; d[j + 3] = 255; }
     W.x.putImageData(W.img, 0, 0);
     if (R.wood && R.wood.map) R.wood.map.needsUpdate = true;
@@ -10887,7 +10892,7 @@ async function buildModel() {
         const front = new T.CircleGeometry(Rm, 160); front.translate(0, Rm, MIRROR.backing);
         [back.toNonIndexed(), front].forEach(gm => {
             // flat (planar) mapping, the same for the face and the edge: the grain runs straight across the disc like a board, not round it (the lathe's own UVs gave rings)
-            const g2 = creaseNormals(gm, 30), pa = g2.attributes.position, uv = new Float32Array(pa.count * 2), TILE = 300;   // one tile of the texture = 300 mm
+            const g2 = creaseNormals(gm, 30), pa = g2.attributes.position, uv = new Float32Array(pa.count * 2), TILE = 600;   // one tile of the texture = 600 mm: on an 800 mm mirror the pattern hardly repeats
             for (let i = 0; i < pa.count; i++) { uv[2 * i] = pa.getX(i) / TILE; uv[2 * i + 1] = (pa.getY(i) + pa.getZ(i) * 0.15) / TILE; }
             g2.setAttribute('uv', new T.BufferAttribute(uv, 2));
             const m = new T.Mesh(g2, wm); m.castShadow = true; m.receiveShadow = true; mg.add(m);
