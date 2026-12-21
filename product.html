@@ -121,7 +121,7 @@ button { font: inherit; color: inherit; }
 .back a[aria-current] { color: var(--ink); font-weight: 600; }
 .back svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 .back a:hover { color: var(--ink); }
-.info h1 { margin: 0 0 6px; font-weight: 500; font-size: clamp(36px, 4vw, 56px); line-height: 1.04; letter-spacing: -0.02em; }
+.info h1 { margin: 0 0 6px; font-weight: 500; font-size: clamp(36px, 4vw, 56px); line-height: 1.04; letter-spacing: 0.005em; }
 .info .lede { margin: 0; color: var(--graphite); font-size: 18px; }
 .price { display: inline-block; margin-top: 14px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); font-size: 14px; font-weight: 500; }
 .price-note { margin: -12px 0 0; font-size: 13px; color: var(--muted); text-align: center; }
@@ -151,7 +151,7 @@ button { font: inherit; color: inherit; }
 .terms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .terms div { padding: 12px 14px; border-radius: var(--r-sm); border: 1px solid var(--line); }
 .terms svg { width: 22px; height: 22px; margin-bottom: 8px; fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; display: block; }
-.terms strong { display: block; font-weight: 500; font-size: 24px; line-height: 1.15; letter-spacing: -0.02em; }
+.terms strong { display: block; font-weight: 500; font-size: 24px; line-height: 1.15; letter-spacing: 0.005em; }
 .terms span { font-size: 13px; color: var(--graphite); line-height: 1.4; display: block; }
 .cta { display: flex; align-items: center; justify-content: center; gap: 10px; height: 56px; border-radius: var(--r-sm); border: 0; background: var(--saffron); color: var(--ink); font-size: 16px; font-weight: 500; cursor: pointer; transition: background .2s; }
 .cta:hover { background: var(--saffron-hover); }
@@ -170,7 +170,7 @@ button { font: inherit; color: inherit; }
 .contact-gl { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 .contact-gl canvas { width: 100%; height: 100%; display: block; opacity: .55; -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0,0,0,.72) 35%, rgba(0,0,0,.3) 68%, transparent 92%); mask-image: linear-gradient(180deg, #000 0%, rgba(0,0,0,.72) 35%, rgba(0,0,0,.3) 68%, transparent 92%); }
 @media (max-width: 820px) { .contact .ways { margin-bottom: 250px; } .contact-gl canvas { -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 62%, rgba(0,0,0,.4) 82%, transparent 96%); mask-image: linear-gradient(180deg, #000 0%, #000 62%, rgba(0,0,0,.4) 82%, transparent 96%); } }
-.contact h2 { margin: 0 0 20px; font-weight: 500; font-size: clamp(26px, 3vw, 36px); letter-spacing: -0.015em; }
+.contact h2 { margin: 0 0 20px; font-weight: 500; font-size: clamp(26px, 3vw, 36px); letter-spacing: 0.005em; }
 .ways { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 48px; padding: 0; list-style: none; }
 .ways a { display: inline-block; padding: 12px 18px; border: 1px solid var(--ink-line); border-radius: var(--r-sm); text-decoration: none; font-weight: 500; transition: border-color .3s; }
 .ways a:hover { border-color: var(--saffron); }
