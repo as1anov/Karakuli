@@ -2946,7 +2946,7 @@ service cloud.firestore {
                     </div>` : '';
                 return `<div class="preset-card${on ? ' active' : ''}" role="button" onclick="selectPreset('${key}')">
                     <div class="preset-icon">${productIconSVG(key, 132, 86, d)}</div>
-                    <div class="preset-text"><span class="preset-name">${p.name}</span><span class="preset-dim">${fmtLen(d.w)} × ${fmtLen(d.h)} ${sizeUnit}${extra}</span></div>${stepper}
+                    <div class="preset-text"><span class="preset-name">${p.name}</span><span class="preset-dim">${fmtLen(d.w)} × ${fmtLen(key === 'mirror' ? d.w : d.h)} ${sizeUnit}${extra}</span></div>${stepper}
                 </div>`;
             }).join('');
             hookAnim = null;
