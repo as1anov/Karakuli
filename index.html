@@ -12289,14 +12289,14 @@ function initRuntime() {
         if (!R) return; R.dirty = true;
         // sliding the view by hand keeps the turning point on the product (its box, 10 mm around it): with the point pushed off behind it,
         // the camera could come a few centimetres from the metal and show millimetre details such as where a key hook meets the bend
-        const f = R.fit; if (!R.dragging || !f || !R.model) return;
+        const B = R.panBox; if (!R.dragging || !B) return;
         const tg = controls.target, d = [0, 0, 0];
-        [['x', f.sx], ['y', f.sy], ['z', f.sz]].forEach(([k, sz], i) => { const lo = f.c[i] - sz / 2 - 10, hi = f.c[i] + sz / 2 + 10, v = Math.min(hi, Math.max(lo, tg[k])); d[i] = v - tg[k]; });
+        ['x', 'y', 'z'].forEach((k, i) => { const v = Math.min(B.max[k] + 10, Math.max(B.min[k] - 10, tg[k])); d[i] = v - tg[k]; });
         if (d[0] || d[1] || d[2]) { tg.x += d[0]; tg.y += d[1]; tg.z += d[2]; camera.position.x += d[0]; camera.position.y += d[1]; camera.position.z += d[2]; }
     });
     controls.addEventListener('end', () => { if (R) R.dragging = false; });
     // Turning, zooming or sliding the view by hand does not stop an effect or pause it: it keeps playing, and the change stays on top of its path.
-    controls.addEventListener('start', () => { if (R) { if (R.fxWait) fxStop(); R.cam = null; R.dragging = true; if (S.cam) { S.cam = null; syncUI(); } } });
+    controls.addEventListener('start', () => { if (R) { try { R.panBox = R.model ? new T.Box3().setFromObject(R.model) : null; if (R.panBox && R.panBox.isEmpty()) R.panBox = null; } catch (e) { R.panBox = null; } if (R.fxWait) fxStop(); R.cam = null; R.dragging = true; if (S.cam) { S.cam = null; syncUI(); } } });
     const light = new T.DirectionalLight(0xffffff, 1.1);
     light.castShadow = true; light.shadow.mapSize.set(lite ? 1024 : 2048, lite ? 1024 : 2048); light.shadow.bias = -0.0004; light.shadow.normalBias = 0.6; light.shadow.radius = 8;
     scene.add(light);
