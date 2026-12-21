@@ -2489,29 +2489,18 @@ service cloud.firestore {
                       profile: { gap: WALL_GAP_MM, face: 0, foot: 130, lip: 15, angle: 105 } }
         };
         // Mirror geometry, mm. The pattern is drawn only in its window: 12 mm of solid steel (as on the Shelf) stay under the shelf bend (PATTERN END), so the lower edge of the glass (6 mm below the bend) is never seen through the pattern; along the arc the pattern runs to the edge (no rim).
-        const MIRROR = { lip: 15, shelf: 130, pattern: 225, band: 12, rim: 0, backing: 20, glass: 4, glassGap: 2, step: 10, radius: 7.5, fillet: 18 };   // step: the sides stay straight this far below the bend line, so the width never changes inside the bend zone
+        const MIRROR = { lip: 15, shelf: 130, pattern: 225, band: 12, rim: 0, backing: 20, glass: 4, glassGap: 2, radius: 7.5 };   // step: the sides stay straight this far below the bend line, so the width never changes inside the bend zone
         // outline and pattern window of the mirror's sheet as SVG path data, for a sheet whose top-left corner is (L, T) at k px per mm
-        // The sides stay straight 5 mm past the bend line (so no width change happens inside the bend zone), then run along the tangent into the Ø arc: no ledge.
-        // The two corners of the lip are rounded, as on the Shelf.
-        function mirrorTangent(Rm, hMm) {   // right-hand tangent point of the line from the side corner to the circle, in mm from the sheet's side, below the top
-            const yS = MIRROR.lip + MIRROR.shelf + MIRROR.step, dy = yS - (hMm - Rm), d = Math.hypot(Rm, dy), a = Math.atan2(dy, Rm) + Math.acos(Math.min(1, Rm / d));
-            const tx = Rm * Math.cos(a), ty = (hMm - Rm) + Rm * Math.sin(a);
-            // rounded corner where the straight side meets the tangent run (safety), radius as the lip corners
-            const r = MIRROR.fillet, ux = tx - Rm, uy = ty - yS, ul = Math.hypot(ux, uy), d2 = [ux / ul, uy / ul], th = Math.acos(-d2[1]), t = r / Math.tan(th / 2);
-            const bx = d2[0], by = d2[1] - 1, bl = Math.hypot(bx, by), c = r / Math.sin(th / 2);
-            return { yS, tx, ty, r, a: [Rm, yS - t], b: [Rm + d2[0] * t, yS + d2[1] * t], c: [Rm + bx / bl * c, yS + by / bl * c] };
+        // The whole sheet is the Ø circle cut by the top edge (the circle's centre sits above the sheet, so the top edge is a chord); the two top corners are rounded.
+        function mirrorShape(Rm, hMm) {   // mm, x from the centre line, y down from the top edge
+            const yc = hMm - Rm, r = MIRROR.radius, cyF = r, cxF = Math.sqrt(Math.max(0, (Rm - r) ** 2 - (cyF - yc) ** 2)), k = Rm / (Rm - r);
+            return { yc, r, f: [cxF, cyF], t: [cxF * k, yc + (cyF - yc) * k] };   // f = centre of the corner rounding, t = where it meets the big circle (it meets the top edge at x = cxF)
         }
         function mirrorPathsD(L, T, k, wMm = paperWidthMm, hMm = paperHeightMm) {
-            const f = v => +v.toFixed(2), Rm = wMm / 2, cx = L + Rm * k, cy = T + (hMm - Rm) * k, yB = MIRROR.lip + MIRROR.shelf, r = MIRROR.radius * k;
-            const tg = mirrorTangent(Rm, hMm), yS = tg.yS, Rw = Rm - MIRROR.rim, yW = yB + MIRROR.band;
-            // half-width of the sheet at PATTERN END: on the tangent run if it is still there, else on the arc. The window follows the outline below it, so no solid wedge is left
-            const onFil = yW < tg.b[1];
-            const h2 = onFil ? tg.c[0] + Math.sqrt(Math.max(0, tg.r * tg.r - (yW - tg.c[1]) ** 2)) : yW <= tg.ty ? Rm + (tg.tx - Rm) * (yW - yS) / (tg.ty - yS) : Math.sqrt(Math.max(0, Rw * Rw - (yW - (hMm - Rm)) ** 2));
-            const fr = f(tg.r * k), toB = onFil ? `A${fr} ${fr} 0 0 1 ${f(cx + tg.b[0] * k)} ${f(T + tg.b[1] * k)}` : '', fromB = onFil ? `L${f(cx - tg.b[0] * k)} ${f(T + tg.b[1] * k)}A${fr} ${fr} 0 0 1 ${f(cx - h2 * k)} ${f(T + yW * k)}` : '';
-            const outline = `M${f(L + r)} ${f(T)}H${f(L + wMm * k - r)}A${f(r)} ${f(r)} 0 0 1 ${f(L + wMm * k)} ${f(T + r)}V${f(T + tg.a[1] * k)}A${f(tg.r * k)} ${f(tg.r * k)} 0 0 1 ${f(cx + tg.b[0] * k)} ${f(T + tg.b[1] * k)}L${f(cx + tg.tx * k)} ${f(T + tg.ty * k)}A${f(Rm * k)} ${f(Rm * k)} 0 0 1 ${f(cx - tg.tx * k)} ${f(T + tg.ty * k)}L${f(cx - tg.b[0] * k)} ${f(T + tg.b[1] * k)}A${f(tg.r * k)} ${f(tg.r * k)} 0 0 1 ${f(L)} ${f(T + tg.a[1] * k)}V${f(T + r)}A${f(r)} ${f(r)} 0 0 1 ${f(L + r)} ${f(T)}Z`;
-            const win = yW <= tg.ty
-                ? `M${f(cx - h2 * k)} ${f(T + yW * k)}H${f(cx + h2 * k)}${toB}L${f(cx + tg.tx * k)} ${f(T + tg.ty * k)}A${f(Rm * k)} ${f(Rm * k)} 0 0 1 ${f(cx - tg.tx * k)} ${f(T + tg.ty * k)}${fromB}Z`
-                : `M${f(cx + h2 * k)} ${f(T + yW * k)}A${f(Rw * k)} ${f(Rw * k)} 0 0 1 ${f(cx - h2 * k)} ${f(T + yW * k)}Z`;
+            const f = v => +v.toFixed(2), Rm = wMm / 2, cx = L + Rm * k, sh = mirrorShape(Rm, hMm), yB = MIRROR.lip + MIRROR.shelf, r = f(sh.r * k), R = f(Rm * k);
+            const Rw = Rm - MIRROR.rim, yW = yB + MIRROR.band, h2 = Math.sqrt(Math.max(0, Rw * Rw - (yW - sh.yc) ** 2));
+            const outline = `M${f(cx - sh.f[0] * k)} ${f(T)}H${f(cx + sh.f[0] * k)}A${r} ${r} 0 0 1 ${f(cx + sh.t[0] * k)} ${f(T + sh.t[1] * k)}A${R} ${R} 0 1 1 ${f(cx - sh.t[0] * k)} ${f(T + sh.t[1] * k)}A${r} ${r} 0 0 1 ${f(cx - sh.f[0] * k)} ${f(T)}Z`;
+            const win = `M${f(cx + h2 * k)} ${f(T + yW * k)}A${f(Rw * k)} ${f(Rw * k)} 0 0 1 ${f(cx - h2 * k)} ${f(T + yW * k)}Z`;
             return { outline, win };
         }
         function isMirror() { return templateKind() === 'product' && activeProductKey === 'mirror'; }
@@ -9408,12 +9397,11 @@ function designPrimitives(w, h, W, H, ppm) {
         line(x1 + nx, y1 + ny, x1 - nx, y1 - ny); line(x2 + nx, y2 + ny, x2 - nx, y2 - ny);   // the butt ends
     }));
     // the outline of the product itself: straight edges, the solid zone's top edge, rounded corners, hook arms
-    if (templateKind() === 'product' && activeProductKey === 'mirror') {   // straight top and sides, the shelf line, the two arcs (outline and pattern window)
-        const L = -pw / 2, R = pw / 2, T = -ph / 2 + sh.sy, yB = T + (MIRROR.lip + MIRROR.shelf + MIRROR.step) * mm, yW = T + (MIRROR.lip + MIRROR.shelf + MIRROR.band) * mm, c = U(0, T + (h - w / 2) * mm), tg = mirrorTangent(w / 2, h), rr = MIRROR.radius * mm;
-        line(L + rr, T, R - rr, T); line(L, T + rr, L, T + tg.a[1] * mm); line(R, T + rr, R, T + tg.a[1] * mm); line(-tg.b[0] * mm, T + tg.b[1] * mm, -tg.tx * mm, T + tg.ty * mm); line(tg.b[0] * mm, T + tg.b[1] * mm, tg.tx * mm, T + tg.ty * mm);
-        [[tg.c[0] * mm, T + tg.c[1] * mm], [-tg.c[0] * mm, T + tg.c[1] * mm]].forEach(([cx, cy]) => { const q = U(cx, cy); circles.push({ cx: q[0], cy: q[1], r: tg.r * mm * sx }); }); { const yw = MIRROR.lip + MIRROR.shelf + MIRROR.band, hw = yw < tg.b[1] ? tg.c[0] + Math.sqrt(Math.max(0, tg.r * tg.r - (yw - tg.c[1]) ** 2)) : w / 2 + (tg.tx - w / 2) * (yw - tg.yS) / (tg.ty - tg.yS); line(-hw * mm, yW, hw * mm, yW); }
-        circles.push({ cx: c[0], cy: c[1], r: w / 2 * mm * sx }, { cx: c[0], cy: c[1], r: (w / 2 - MIRROR.rim) * mm * sx });
-        [[R - rr, T + rr], [L + rr, T + rr]].forEach(([cx, cy]) => { const q = U(cx, cy); circles.push({ cx: q[0], cy: q[1], r: rr * sx }); });
+    if (templateKind() === 'product' && activeProductKey === 'mirror') {   // the top edge, the big circle, the two rounded top corners and PATTERN END
+        const T = -ph / 2 + sh.sy, c = U(0, T + (h - w / 2) * mm), ms = mirrorShape(w / 2, h), yw = MIRROR.lip + MIRROR.shelf + MIRROR.band, hw = Math.sqrt(Math.max(0, (w / 2) ** 2 - (yw - ms.yc) ** 2));
+        line(-ms.f[0] * mm, T, ms.f[0] * mm, T); line(-hw * mm, T + yw * mm, hw * mm, T + yw * mm);
+        circles.push({ cx: c[0], cy: c[1], r: w / 2 * mm * sx });
+        [[ms.f[0], ms.f[1]], [-ms.f[0], ms.f[1]]].forEach(([x, y]) => { const q = U(x * mm, T + y * mm); circles.push({ cx: q[0], cy: q[1], r: ms.r * mm * sx }); });
     } else if (templateKind() === 'product') {
         const P = PRODUCTS[activeProductKey], G = productGeom(activeProductKey, w, h), L = -pw / 2, R = pw / 2, T = -ph / 2 + sh.sy, B = ph / 2 + sh.sy;
         line(L, T, L, B); line(R, T, R, B); line(L, T, R, T); if (!(shelfOpts.hooks.length && P.radius)) line(L, B, R, B);
