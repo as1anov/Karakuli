@@ -2481,13 +2481,13 @@ service cloud.firestore {
                       profile: { gap: WALL_GAP_MM, face: 0, foot: 130, lip: 15, angle: 105 } }
         };
         // Mirror geometry, mm. The pattern is drawn only in its window: 12 mm of solid steel (as on the Shelf) stay under the shelf bend (PATTERN END), so the lower edge of the glass (6 mm below the bend) is never seen through the pattern; along the arc the pattern runs to the edge (no rim).
-        const MIRROR = { lip: 15, shelf: 130, pattern: 225, band: 12, rim: 0, backing: 20, glass: 4, glassGap: 2 };
+        const MIRROR = { lip: 15, shelf: 130, pattern: 225, band: 12, rim: 0, backing: 20, glass: 4, glassGap: 2, step: 5 };   // step: the sides stay straight this far below the bend line, so the width never changes inside the bend zone
         // outline and pattern window of the mirror's sheet as SVG path data, for a sheet whose top-left corner is (L, T) at k px per mm
         function mirrorPathsD(L, T, k, wMm = paperWidthMm, hMm = paperHeightMm) {
-            const f = v => +v.toFixed(2), Rm = wMm / 2, cx = L + Rm * k, cy = T + (hMm - Rm) * k, yB = MIRROR.lip + MIRROR.shelf;
+            const f = v => +v.toFixed(2), Rm = wMm / 2, cx = L + Rm * k, cy = T + (hMm - Rm) * k, yB = MIRROR.lip + MIRROR.shelf, yS = yB + MIRROR.step;
             const chord = (r, y) => Math.sqrt(Math.max(0, r * r - (y - (hMm - Rm)) ** 2));
-            const h1 = chord(Rm, yB), Rw = Rm - MIRROR.rim, yW = yB + MIRROR.band, h2 = chord(Rw, yW);
-            const outline = `M${f(L)} ${f(T)}H${f(L + wMm * k)}V${f(T + yB * k)}H${f(cx + h1 * k)}A${f(Rm * k)} ${f(Rm * k)} 0 0 1 ${f(cx - h1 * k)} ${f(T + yB * k)}H${f(L)}Z`;
+            const h1 = chord(Rm, yS), Rw = Rm - MIRROR.rim, yW = yB + MIRROR.band, h2 = chord(Rw, yW);
+            const outline = `M${f(L)} ${f(T)}H${f(L + wMm * k)}V${f(T + yS * k)}H${f(cx + h1 * k)}A${f(Rm * k)} ${f(Rm * k)} 0 0 1 ${f(cx - h1 * k)} ${f(T + yS * k)}H${f(L)}Z`;
             const win = `M${f(cx + h2 * k)} ${f(T + yW * k)}A${f(Rw * k)} ${f(Rw * k)} 0 0 1 ${f(cx - h2 * k)} ${f(T + yW * k)}Z`;
             return { outline, win };
         }
@@ -9386,7 +9386,7 @@ function designPrimitives(w, h, W, H, ppm) {
     }));
     // the outline of the product itself: straight edges, the solid zone's top edge, rounded corners, hook arms
     if (templateKind() === 'product' && activeProductKey === 'mirror') {   // straight top and sides, the shelf line, the two arcs (outline and pattern window)
-        const L = -pw / 2, R = pw / 2, T = -ph / 2 + sh.sy, yB = T + (MIRROR.lip + MIRROR.shelf) * mm, yW = yB + MIRROR.band * mm, c = U(0, T + (h - w / 2) * mm);
+        const L = -pw / 2, R = pw / 2, T = -ph / 2 + sh.sy, yB = T + (MIRROR.lip + MIRROR.shelf + MIRROR.step) * mm, yW = yB + (MIRROR.band - MIRROR.step) * mm, c = U(0, T + (h - w / 2) * mm);
         line(L, T, R, T); line(L, T, L, yB); line(R, T, R, yB); line(L, yB, R, yB); line(L, yW, R, yW);
         circles.push({ cx: c[0], cy: c[1], r: w / 2 * mm * sx }, { cx: c[0], cy: c[1], r: (w / 2 - MIRROR.rim) * mm * sx });
     } else if (templateKind() === 'product') {
