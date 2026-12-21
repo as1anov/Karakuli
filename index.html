@@ -2487,14 +2487,18 @@ service cloud.firestore {
         // The two corners of the lip are rounded, as on the Shelf.
         function mirrorTangent(Rm, hMm) {   // right-hand tangent point of the line from the side corner to the circle, in mm from the sheet's side, below the top
             const yS = MIRROR.lip + MIRROR.shelf + MIRROR.step, dy = yS - (hMm - Rm), d = Math.hypot(Rm, dy), a = Math.atan2(dy, Rm) + Math.acos(Math.min(1, Rm / d));
-            return { yS, tx: Rm * Math.cos(a), ty: (hMm - Rm) + Rm * Math.sin(a) };
+            const tx = Rm * Math.cos(a), ty = (hMm - Rm) + Rm * Math.sin(a);
+            // rounded corner where the straight side meets the tangent run (safety), radius as the lip corners
+            const r = MIRROR.radius, ux = tx - Rm, uy = ty - yS, ul = Math.hypot(ux, uy), d2 = [ux / ul, uy / ul], th = Math.acos(-d2[1]), t = r / Math.tan(th / 2);
+            const bx = d2[0], by = d2[1] - 1, bl = Math.hypot(bx, by), c = r / Math.sin(th / 2);
+            return { yS, tx, ty, r, a: [Rm, yS - t], b: [Rm + d2[0] * t, yS + d2[1] * t], c: [Rm + bx / bl * c, yS + by / bl * c] };
         }
         function mirrorPathsD(L, T, k, wMm = paperWidthMm, hMm = paperHeightMm) {
             const f = v => +v.toFixed(2), Rm = wMm / 2, cx = L + Rm * k, cy = T + (hMm - Rm) * k, yB = MIRROR.lip + MIRROR.shelf, r = MIRROR.radius * k;
             const tg = mirrorTangent(Rm, hMm), yS = tg.yS, Rw = Rm - MIRROR.rim, yW = yB + MIRROR.band;
             // half-width of the sheet at PATTERN END: on the tangent run if it is still there, else on the arc. The window follows the outline below it, so no solid wedge is left
             const h2 = yW <= tg.ty ? Rm + (tg.tx - Rm) * (yW - yS) / (tg.ty - yS) : Math.sqrt(Math.max(0, Rw * Rw - (yW - (hMm - Rm)) ** 2));
-            const outline = `M${f(L + r)} ${f(T)}H${f(L + wMm * k - r)}A${f(r)} ${f(r)} 0 0 1 ${f(L + wMm * k)} ${f(T + r)}V${f(T + yS * k)}L${f(cx + tg.tx * k)} ${f(T + tg.ty * k)}A${f(Rm * k)} ${f(Rm * k)} 0 0 1 ${f(cx - tg.tx * k)} ${f(T + tg.ty * k)}L${f(L)} ${f(T + yS * k)}V${f(T + r)}A${f(r)} ${f(r)} 0 0 1 ${f(L + r)} ${f(T)}Z`;
+            const outline = `M${f(L + r)} ${f(T)}H${f(L + wMm * k - r)}A${f(r)} ${f(r)} 0 0 1 ${f(L + wMm * k)} ${f(T + r)}V${f(T + tg.a[1] * k)}A${f(tg.r * k)} ${f(tg.r * k)} 0 0 1 ${f(cx + tg.b[0] * k)} ${f(T + tg.b[1] * k)}L${f(cx + tg.tx * k)} ${f(T + tg.ty * k)}A${f(Rm * k)} ${f(Rm * k)} 0 0 1 ${f(cx - tg.tx * k)} ${f(T + tg.ty * k)}L${f(cx - tg.b[0] * k)} ${f(T + tg.b[1] * k)}A${f(tg.r * k)} ${f(tg.r * k)} 0 0 1 ${f(L)} ${f(T + tg.a[1] * k)}V${f(T + r)}A${f(r)} ${f(r)} 0 0 1 ${f(L + r)} ${f(T)}Z`;
             const win = yW <= tg.ty
                 ? `M${f(cx - h2 * k)} ${f(T + yW * k)}H${f(cx + h2 * k)}L${f(cx + tg.tx * k)} ${f(T + tg.ty * k)}A${f(Rm * k)} ${f(Rm * k)} 0 0 1 ${f(cx - tg.tx * k)} ${f(T + tg.ty * k)}Z`
                 : `M${f(cx + h2 * k)} ${f(T + yW * k)}A${f(Rw * k)} ${f(Rw * k)} 0 0 1 ${f(cx - h2 * k)} ${f(T + yW * k)}Z`;
@@ -9396,7 +9400,8 @@ function designPrimitives(w, h, W, H, ppm) {
     // the outline of the product itself: straight edges, the solid zone's top edge, rounded corners, hook arms
     if (templateKind() === 'product' && activeProductKey === 'mirror') {   // straight top and sides, the shelf line, the two arcs (outline and pattern window)
         const L = -pw / 2, R = pw / 2, T = -ph / 2 + sh.sy, yB = T + (MIRROR.lip + MIRROR.shelf + MIRROR.step) * mm, yW = T + (MIRROR.lip + MIRROR.shelf + MIRROR.band) * mm, c = U(0, T + (h - w / 2) * mm), tg = mirrorTangent(w / 2, h), rr = MIRROR.radius * mm;
-        line(L + rr, T, R - rr, T); line(L, T + rr, L, yB); line(R, T + rr, R, yB); line(L, yB, -tg.tx * mm, T + tg.ty * mm); line(R, yB, tg.tx * mm, T + tg.ty * mm); line(L, yW, R, yW);
+        line(L + rr, T, R - rr, T); line(L, T + rr, L, T + tg.a[1] * mm); line(R, T + rr, R, T + tg.a[1] * mm); line(-tg.b[0] * mm, T + tg.b[1] * mm, -tg.tx * mm, T + tg.ty * mm); line(tg.b[0] * mm, T + tg.b[1] * mm, tg.tx * mm, T + tg.ty * mm);
+        [[tg.c[0] * mm, T + tg.c[1] * mm], [-tg.c[0] * mm, T + tg.c[1] * mm]].forEach(([cx, cy]) => { const q = U(cx, cy); circles.push({ cx: q[0], cy: q[1], r: tg.r * mm * sx }); }); line(L, yW, R, yW);
         circles.push({ cx: c[0], cy: c[1], r: w / 2 * mm * sx }, { cx: c[0], cy: c[1], r: (w / 2 - MIRROR.rim) * mm * sx });
         [[R - rr, T + rr], [L + rr, T + rr]].forEach(([cx, cy]) => { const q = U(cx, cy); circles.push({ cx: q[0], cy: q[1], r: rr * sx }); });
     } else if (templateKind() === 'product') {
@@ -12045,7 +12050,7 @@ function syncUI() {
     {
         const metal = allowedMats().map(k => `<button class="v3-chip v3-mc${k === S.mat ? ' on' : ''}" data-m="${k}"><i class="v3-mdot" style="background:${matDot(k)}"></i><span>${MATS[k].short || MATS[k].name}</span></button>`).join(''), wood = woodSwatchesHTML();
         $('v3-mats').classList.toggle('two', !!wood);
-        $('v3-mats').innerHTML = wood ? `<div class="v3-mrow"><em class="v3-mlab">Metal</em>${metal}</div><div class="v3-mrow"><em class="v3-mlab">Wood</em>${wood}</div>` : metal;
+        $('v3-mats').innerHTML = wood ? `<div class="v3-mrow">${metal}</div><div class="v3-mrow">${wood}</div>` : metal;
     }
     $('v3-ts').innerHTML = allowedThick().map(t => `<button class="v3-chip v3-tk${t === S.t ? ' on' : ''}" data-t="${t}"><span>${t}<small class="mm">mm</small></span><i style="--bar:${Math.max(2, Math.round(t * 2))}px"></i></button>`).join('');
     $('v3-sum-mat').textContent = MATS[S.mat].name; $('v3-sum-thick').textContent = S.t + ' mm';
