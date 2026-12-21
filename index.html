@@ -10778,14 +10778,15 @@ function objUI() {
 // the scene is drawn once more from the camera mirrored in the glass plane, clipped to the room side of the glass, into a small texture;
 // the face shows that texture, softly blurred (a real mirror at this size need not be sharp, and the blur hides the low resolution).
 function makeMirrorReflection(geo) {
-    const rt = new T.WebGLRenderTarget(512, 512, { type: T.HalfFloatType });
+    // the texture has the screen's shape at half its resolution, with 4x antialiasing: at a fixed 512 x 512 the edges were pixel stairs that crawled as the view turned
+    const rt = new T.WebGLRenderTarget(512, 512, { type: T.HalfFloatType, samples: 4 }), dsz = new T.Vector2();
     const vcam = new T.PerspectiveCamera(), texM = new T.Matrix4(), plane = new T.Plane(), n = new T.Vector3(), p = new T.Vector3(), cp = new T.Vector3(), tmp = new T.Vector3();
     const mat = new T.ShaderMaterial({
         uniforms: { tMap: { value: rt.texture }, texM: { value: texM }, texel: { value: new T.Vector2(1 / 512, 1 / 512) }, tint: { value: new T.Color(0.86, 0.89, 0.9) } },
         vertexShader: 'uniform mat4 texM; varying vec4 vUv; void main() { vUv = texM * vec4(position, 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: `uniform sampler2D tMap; uniform vec2 texel; uniform vec3 tint; varying vec4 vUv;
             void main() { vec2 uv = vUv.xy / vUv.w; vec3 c = vec3(0.0); float w = 0.0;
-                for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { float k = exp(-float(i * i + j * j) / 4.0); c += texture2D(tMap, uv + vec2(float(i), float(j)) * texel * 1.6).rgb * k; w += k; }
+                for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { float k = exp(-float(i * i + j * j) / 4.0); c += texture2D(tMap, uv + vec2(float(i), float(j)) * texel * 1.2).rgb * k; w += k; }
                 gl_FragColor = vec4(c / w * tint, 1.0);
                 #include <tonemapping_fragment>
                 #include <colorspace_fragment>
@@ -10796,6 +10797,9 @@ function makeMirrorReflection(geo) {
     mesh.onBeforeRender = (renderer, scene, camera) => { try { draw(renderer, scene, camera); } catch (e) { mesh.visible = true; mesh.userData.busy = false; if (!mesh.userData.warned) { mesh.userData.warned = true; console.warn('3D: mirror reflection', e); } } };
     const draw = (renderer, scene, camera) => {
         if (mesh.userData.busy) return;
+        renderer.getDrawingBufferSize(dsz);
+        const k = Math.min(0.5, 1600 / Math.max(dsz.x, dsz.y)), w = Math.max(64, Math.round(dsz.x * k)), h = Math.max(64, Math.round(dsz.y * k));
+        if (rt.width !== w || rt.height !== h) { rt.setSize(w, h); mat.uniforms.texel.value.set(1 / w, 1 / h); }
         mesh.updateMatrixWorld();
         p.setFromMatrixPosition(mesh.matrixWorld); mesh.getWorldDirection(n);
         cp.setFromMatrixPosition(camera.matrixWorld);
