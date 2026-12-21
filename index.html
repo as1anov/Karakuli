@@ -10012,12 +10012,13 @@ function makeTowel(seed, ctx) {
     xc /= Math.max(1, nx);
     const ca = Math.cos(3 * Math.PI / 180), sa = Math.sin(3 * Math.PI / 180);
     const dy = 28, dzCh = sup.z0 + 32.3, z0c = sup.z0 + 19.8;                       // apex above the foot, channel position, pivot of the tilt
+    const pk = sup.type !== 'hooks', DROP = pk ? TOWEL_DROP - 3 : TOWEL_DROP, WALL = pk ? TOWEL_WALL - 13 : TOWEL_WALL;   // shelf pocket: 13 mm off the wall and 3 mm up, so it lies over the lip (no metal through the cloth)
     const pos = new Float32Array(d.pos.length);
     for (let i = 0; i < d.nv; i++) {
         const yy = dy + (d.pos[i * 3 + 1] - d.pmax[1]) * SC, dzc = dzCh + (d.pos[i * 3 + 2] - TOWEL_CH_Z) * SC - z0c;
         pos[i * 3] = (d.pos[i * 3] - xc) * SC;
-        pos[i * 3 + 1] = sup.y - TOWEL_DROP + yy * ca + dzc * sa;
-        pos[i * 3 + 2] = z0c - TOWEL_WALL + dzc * ca - yy * sa;
+        pos[i * 3 + 1] = sup.y - DROP + yy * ca + dzc * sa;
+        pos[i * 3 + 2] = z0c - WALL + dzc * ca - yy * sa;
     }
     const geo = new T.BufferGeometry();
     geo.setAttribute('position', new T.BufferAttribute(pos, 3));
@@ -10027,7 +10028,7 @@ function makeTowel(seed, ctx) {
     // Layers of the cloth lie millimetres apart, so the shadow map makes dark blotches where one layer shades the other: the towel casts a shadow
     // (on the wall) but does not receive one, which keeps its surface clean.
     const m = new T.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = false; m.frustumCulled = false; g.add(m);
-    g.userData.pivot = { y: sup.y + 20 - TOWEL_DROP, z: z0c - TOWEL_WALL };   // like the umbrella, it is simply there and swings about the arm it hangs on
+    g.userData.pivot = { y: sup.y + 20 - DROP, z: z0c - WALL };   // like the umbrella, it is simply there and swings about the arm it hangs on
     return { g, w: towelSize().w, d: 60 };
 }
 
