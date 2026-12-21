@@ -10923,7 +10923,7 @@ async function buildModel() {
             sf.moveTo(Rf * Math.cos(af), yF); sf.absarc(0, Rm, Rf, af, Math.PI - af, false); sf.lineTo(Rf * Math.cos(af), yF);
             const px = Math.min(2, window.devicePixelRatio || 1) * (R.lite ? 0.6 : 0.85), sz = R.renderer.getSize(new T.Vector2());
             const rf = new ReflectorCls(new T.ShapeGeometry(sf, 96), { clipBias: 0.002, textureWidth: Math.round(sz.x * px), textureHeight: Math.round(sz.y * px), color: 0xc4c9cc });
-            rf.position.z = MIRROR.backing + 1 + MIRROR.glass + 0.05; rf.userData.blend = true; mg.add(rf); R.reflector = rf;   // blend: left out of the GLB file
+            rf.position.z = MIRROR.backing + 1 + MIRROR.glass + 0.4; rf.material.polygonOffset = true; rf.material.polygonOffsetFactor = -4; rf.material.polygonOffsetUnits = -4;   // well clear of the glass face: at 0.05 mm the two fought in the depth buffer (flickering squares) rf.userData.blend = true; mg.add(rf); R.reflector = rf;   // blend: left out of the GLB file
         } catch (e) { console.warn('3D: mirror reflection failed', e); }
     }
     freeOld();
