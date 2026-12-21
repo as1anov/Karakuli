@@ -8831,6 +8831,8 @@ const PS = window.__playSvg;
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/+esm';
 const GLTF_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/exporters/GLTFExporter.js/+esm';
 const ORBIT_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js/+esm';
+const REFLECTOR_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/objects/Reflector.js/+esm';   // the mirror's real reflection (loaded with the 3D view; without it the glass shows only the room light)
+let ReflectorCls = null;
 
 const MATS = {
     steel:     { name: 'Stainless steel', short: 'Steel',     color: '#c9ccd0', metal: 1,   rough: 0.55, brushed: true, density: 7.9 },
@@ -10784,7 +10786,7 @@ async function buildModel() {
     const mask = key === 'mirror' && R.mask ? (R.mask.flip || (R.mask.flip = flipMask(R.mask))) : R.mask;
     if (mask && mask.cutMm === undefined) { try { mask.cutMm = cutLengthMm(mask); } catch (e) { mask.cutMm = 0; } }
     const old = R.model ? { model: R.model, objs: R.objs, st: R.stGroup } : null;   // the old model stays on screen until the new one is ready (no blink)
-    const freeOld = () => { if (!old) return; R.scene.remove(old.model); old.model.traverse(o => { if (o.geometry) o.geometry.dispose(); }); if (old.objs) R.scene.remove(old.objs); if (old.st) R.scene.remove(old.st); };
+    const freeOld = () => { if (!old) return; R.scene.remove(old.model); old.model.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.getRenderTarget && o.dispose) o.dispose(); }); if (old.objs) R.scene.remove(old.objs); if (old.st) R.scene.remove(old.st); };
     if (old) { R.objs = null; R.stGroup = null; }
     if (!mask || mask.count < 10) { freeOld(); R.model = null; R.pieces = []; R.strips = []; return false; }
     const t = S.t, G = mask.G, ppm = mask.ppm, gap = P.profile.gap;
@@ -10914,6 +10916,15 @@ async function buildModel() {
         gl.translate(0, 0, MIRROR.backing + 1); const glc = creaseNormals(gl.index ? gl.toNonIndexed() : gl, 20);
         const glassMat = objMaterial('#e9eef0', { roughness: 0.02, metalness: 1 });
         const gm = new T.Mesh(glc, glassMat); gm.receiveShadow = true; mg.add(gm);
+        // the face of the glass is a real mirror: the shelf, the things on it and the wall are reflected (a planar reflection, drawn with each frame).
+        // Without it the glass only showed the blurred room light, so the shelf in front of it had no reflection.
+        if (ReflectorCls) try {
+            const Rf = Rg - fb, yF = yCut + fb, af = Math.asin((yF - Rm) / Rf), sf = new T.Shape();
+            sf.moveTo(Rf * Math.cos(af), yF); sf.absarc(0, Rm, Rf, af, Math.PI - af, false); sf.lineTo(Rf * Math.cos(af), yF);
+            const px = Math.min(2, window.devicePixelRatio || 1) * (R.lite ? 0.6 : 0.85), sz = R.renderer.getSize(new T.Vector2());
+            const rf = new ReflectorCls(new T.ShapeGeometry(sf, 96), { clipBias: 0.002, textureWidth: Math.round(sz.x * px), textureHeight: Math.round(sz.y * px), color: 0xc4c9cc });
+            rf.position.z = MIRROR.backing + 1 + MIRROR.glass + 0.05; rf.userData.blend = true; mg.add(rf); R.reflector = rf;   // blend: left out of the GLB file
+        } catch (e) { console.warn('3D: mirror reflection failed', e); }
     }
     freeOld();
     R.scene.add(model);
@@ -12280,6 +12291,7 @@ async function loadLibs() {
         const q = loadLibs.tries ? `?r=${loadLibs.tries}` : '';
         const [three, orbit] = await Promise.all([import(THREE_URL + q), import(ORBIT_URL + q)]);
         T = three; OrbitControlsCls = orbit.OrbitControls;
+        try { ReflectorCls = (await import(REFLECTOR_URL + q)).Reflector; } catch (e) { console.warn('3D: mirror reflection not available', e); }
     })().catch(err => { loadLibs.tries = (loadLibs.tries || 0) + 1; loadLibs.p = null; throw err; });
     return loadLibs.p;
 }
