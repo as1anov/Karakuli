@@ -2489,7 +2489,7 @@ service cloud.firestore {
                       profile: { gap: WALL_GAP_MM, face: 0, foot: 130, lip: 15, angle: 105 } }
         };
         // Mirror geometry, mm. The pattern is drawn only in its window: 12 mm of solid steel (as on the Shelf) stay under the shelf bend (PATTERN END), so the lower edge of the glass (6 mm below the bend) is never seen through the pattern; along the arc the pattern runs to the edge (no rim).
-        const MIRROR = { lip: 15, shelf: 130, pattern: 225, band: 12, rim: 0, backing: 20, glass: 4, glassGap: 2, radius: 7.5 };   // step: the sides stay straight this far below the bend line, so the width never changes inside the bend zone
+        const MIRROR = { lip: 15, shelf: 130, pattern: 225, band: 12, rim: 0, backing: 20, glass: 4, glassGap: 0, radius: 7.5 };   // step: the sides stay straight this far below the bend line, so the width never changes inside the bend zone
         // outline and pattern window of the mirror's sheet as SVG path data, for a sheet whose top-left corner is (L, T) at k px per mm
         // The sheet: full width from the top down to PATTERN END (so nothing changes inside the bend zones), a step in at PATTERN END to the Ø circle,
         // then the circle. Every outer corner is rounded (MIRROR.radius).
