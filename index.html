@@ -12289,10 +12289,18 @@ function initRuntime() {
         if (!R) return; R.dirty = true;
         // sliding the view by hand keeps the turning point on the product (its box, 10 mm around it): with the point pushed off behind it,
         // the camera could come a few centimetres from the metal and show millimetre details such as where a key hook meets the bend
-        const B = R.panBox; if (!R.dragging || !B) return;
+        const B = R.panBox; if (!B || !R.model) return;   // set when a hand move starts; also holds for the glide after it
         const tg = controls.target, d = [0, 0, 0];
         ['x', 'y', 'z'].forEach((k, i) => { const v = Math.min(B.max[k] + 10, Math.max(B.min[k] - 10, tg[k])); d[i] = v - tg[k]; });
         if (d[0] || d[1] || d[2]) { tg.x += d[0]; tg.y += d[1]; tg.z += d[2]; camera.position.x += d[0]; camera.position.y += d[1]; camera.position.z += d[2]; }
+        // and the camera itself stays at least 160 mm from the product's box (zooming or sliding in cannot bring it closer)
+        const cp = camera.position, M = 160, gap = Math.hypot(...['x', 'y', 'z'].map(k => Math.max(B.min[k] - cp[k], 0, cp[k] - B.max[k])));
+        if (gap < M) {
+            const dx = cp.x - tg.x, dy = cp.y - tg.y, dz = cp.z - tg.z, L = Math.hypot(dx, dy, dz) || 1;
+            let lo = L, hi = L + 2 * M + 2000;
+            for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2, q = { x: tg.x + dx / L * m, y: tg.y + dy / L * m, z: tg.z + dz / L * m }; const g = Math.hypot(...['x', 'y', 'z'].map(c => Math.max(B.min[c] - q[c], 0, q[c] - B.max[c]))); if (g < M) lo = m; else hi = m; }
+            cp.set(tg.x + dx / L * hi, tg.y + dy / L * hi, tg.z + dz / L * hi);
+        }
     });
     controls.addEventListener('end', () => { if (R) R.dragging = false; });
     // Turning, zooming or sliding the view by hand does not stop an effect or pause it: it keeps playing, and the change stays on top of its path.
@@ -12510,7 +12518,7 @@ async function rebuild() {
     building = true;
     if (!R.model) { showLoad('Rebuilding the model…', '', 40); }   // with a model on screen it just swaps when ready, nothing blinks
     await nextFrame();
-    try { const ok = await buildModel(); if (ok) { updatePose(); applyMaterial(); } updateInfo(); try { objUI(); } catch (e2) {} } catch (err) { console.error(err); }   // objUI: the Objects icons follow the new shape (hooks added -> keys available), also in the shop's embedded view
+    try { const ok = await buildModel(); if (R) R.panBox = null; if (ok) { updatePose(); applyMaterial(); } updateInfo(); try { objUI(); } catch (e2) {} } catch (err) { console.error(err); }   // objUI: the Objects icons follow the new shape (hooks added -> keys available), also in the shop's embedded view
     hideLoad();
     building = false;
 }
