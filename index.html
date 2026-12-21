@@ -2492,9 +2492,12 @@ service cloud.firestore {
         function mirrorPathsD(L, T, k, wMm = paperWidthMm, hMm = paperHeightMm) {
             const f = v => +v.toFixed(2), Rm = wMm / 2, cx = L + Rm * k, cy = T + (hMm - Rm) * k, yB = MIRROR.lip + MIRROR.shelf, r = MIRROR.radius * k;
             const tg = mirrorTangent(Rm, hMm), yS = tg.yS, Rw = Rm - MIRROR.rim, yW = yB + MIRROR.band;
-            const h2 = Math.sqrt(Math.max(0, Rw * Rw - (yW - (hMm - Rm)) ** 2));
+            // half-width of the sheet at PATTERN END: on the tangent run if it is still there, else on the arc. The window follows the outline below it, so no solid wedge is left
+            const h2 = yW <= tg.ty ? Rm + (tg.tx - Rm) * (yW - yS) / (tg.ty - yS) : Math.sqrt(Math.max(0, Rw * Rw - (yW - (hMm - Rm)) ** 2));
             const outline = `M${f(L + r)} ${f(T)}H${f(L + wMm * k - r)}A${f(r)} ${f(r)} 0 0 1 ${f(L + wMm * k)} ${f(T + r)}V${f(T + yS * k)}L${f(cx + tg.tx * k)} ${f(T + tg.ty * k)}A${f(Rm * k)} ${f(Rm * k)} 0 0 1 ${f(cx - tg.tx * k)} ${f(T + tg.ty * k)}L${f(L)} ${f(T + yS * k)}V${f(T + r)}A${f(r)} ${f(r)} 0 0 1 ${f(L + r)} ${f(T)}Z`;
-            const win = `M${f(cx + h2 * k)} ${f(T + yW * k)}A${f(Rw * k)} ${f(Rw * k)} 0 0 1 ${f(cx - h2 * k)} ${f(T + yW * k)}Z`;
+            const win = yW <= tg.ty
+                ? `M${f(cx - h2 * k)} ${f(T + yW * k)}H${f(cx + h2 * k)}L${f(cx + tg.tx * k)} ${f(T + tg.ty * k)}A${f(Rm * k)} ${f(Rm * k)} 0 0 1 ${f(cx - tg.tx * k)} ${f(T + tg.ty * k)}Z`
+                : `M${f(cx + h2 * k)} ${f(T + yW * k)}A${f(Rw * k)} ${f(Rw * k)} 0 0 1 ${f(cx - h2 * k)} ${f(T + yW * k)}Z`;
             return { outline, win };
         }
         function isMirror() { return templateKind() === 'product' && activeProductKey === 'mirror'; }
