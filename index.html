@@ -10129,7 +10129,7 @@ function makeKeys(seed, ctx) {
     if (sup && sup.type === 'hooks') {   // hanger: the ring hangs over the arm of a hook, its plane across the arm, the keys below it
         const set = (seed + (ctx.n || 0)) % KEYS_DATA.length, cr = KEYS_DATA[set].c, mat = objMaterial('#d3d6da', { roughness: 0.34, metalness: 1 });
         const zc = (sup.z0 + sup.z1) / 2, kg = new T.Group();
-        kg.position.set(0, sup.y + 0.3 - 24, zc);                                         // 2 mm lower than before so the ring touches the arm; the ring (wire 3.4 mm, 24 mm across) rests on the two top corners of the 12 mm arm
+        kg.position.set(0, sup.y - 1.7 - 24, zc);                                         // 2 mm lower than before so the ring touches the arm; the ring (wire 3.4 mm, 24 mm across) rests on the two top corners of the 12 mm arm
         const rg = new T.Group(); rg.rotation.x = Math.atan2(-cr[2], cr[1]); kg.add(rg);   // the ring stands upright over the arm
         [['ring', rg], ['keys', kg]].forEach(([part, par]) => { const mesh = new T.Mesh(keysGeometry(set, part), mat); mesh.castShadow = part === 'keys'; mesh.receiveShadow = false; par.add(mesh); });
         g.add(kg); g.userData.pivot = { y: sup.y + 0.7, z: zc };
@@ -10148,13 +10148,13 @@ function makeKeys(seed, ctx) {
     const cr = KEYS_DATA[set].c;                                                      // ring centre in the bunch frame (origin = the hanging point = lowest point of the ring)
     const hr = Math.hypot(cr[1], cr[2]), upright = Math.atan2(-cr[2], cr[1]);        // ring radius, and the turn about x that stands the ring up
     const ty = 2 * (cr[1] - hr), tz = 2 * cr[2];                                      // where the lowest point goes (the top, 2 * centre, stays)
-    const kg = new T.Group(); kg.position.set(0, -cr[1] - 4.4, -cr[2] + 2); m.add(kg);   // the top of the ring sits on the notch ends (user's fine offsets: 2.4 mm down, 2 mm forward)
+    const kg = new T.Group(); kg.position.set(0, -cr[1] - 6.4, -cr[2] + 2); m.add(kg);   // the top of the ring sits on the notch ends (user's fine offsets: 2.4 mm down, 2 mm forward)
     const bg = new T.Group(); bg.position.set(0, ty, tz); kg.add(bg);
     const rg = new T.Group(); rg.rotation.x = upright; bg.add(rg);
     const kr = new T.Group(); kr.rotation.z = info.roll; bg.add(kr);                  // the keys hang straight: turned about the lowest point of the ring until their centre of gravity is below it
     [['ring', rg], ['keys', kr]].forEach(([part, par]) => { const mesh = new T.Mesh(keysGeometry(set, part), mat); mesh.castShadow = part === 'keys'; mesh.receiveShadow = false; par.add(mesh); });
     g.add(m);
-    g.userData.pivot = { y: ry - 4.4 - cr[1] + ty, z: qzw + dir * (2 - cr[2] + tz) };   // the keys swing about the lowest point of the ring
+    g.userData.pivot = { y: ry - 6.4 - cr[1] + ty, z: qzw + dir * (2 - cr[2] + tz) };   // the keys swing about the lowest point of the ring
     return { g, w: 30, d: 30 };
 }
 function makeUmbrella(seed, ctx) {
