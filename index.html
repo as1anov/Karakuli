@@ -454,6 +454,9 @@
         .projects-list.guest .pl-items { justify-content: center; }
         .pl-items { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; scrollbar-width: none; padding-bottom: 6px; }
         .pl-items::-webkit-scrollbar { display: none; }
+        /* the list fades out where more projects are hidden (top and/or bottom), so it never ends in a hard cut */
+        .pl-items { --ft: 0px; --fb: 0px; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--ft), #000 calc(100% - var(--fb)), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 var(--ft), #000 calc(100% - var(--fb)), transparent 100%); }
+        .pl-items.fade-top { --ft: 28px; } .pl-items.fade-bot { --fb: 56px; }
         .pl-guest { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 12px; text-align: center; color: var(--disabled-color); font-size: 12px; line-height: 1.5; }
         .project-swipe { position: relative; flex-shrink: 0; border-radius: 12px; overflow: hidden; --sw: 0; }
         .project-swipe .project-item { position: relative; touch-action: pan-y; background: linear-gradient(var(--panel-bg), var(--panel-bg)), var(--bg-color); will-change: transform; }
@@ -2279,6 +2282,14 @@ service cloud.firestore {
             if (!el) { el = document.createElement('div'); el.id = 'sync-badge'; el.onclick = showSyncHelp; document.body.appendChild(el); }
             el.textContent = 'Not saved to the cloud · tap'; el.classList.add('show');
         }
+        (function plFade() {   // fade the edges of the project list only where it can still scroll
+            const box = document.getElementById('pl-items'); if (!box) return;
+            const upd = () => { const m = box.scrollHeight - box.clientHeight; box.classList.toggle('fade-top', box.scrollTop > 2); box.classList.toggle('fade-bot', m - box.scrollTop > 2); };
+            box.addEventListener('scroll', upd, { passive: true });
+            new MutationObserver(() => requestAnimationFrame(upd)).observe(box, { childList: true, subtree: true });
+            if (window.ResizeObserver) new ResizeObserver(upd).observe(box);
+            upd();
+        })();
         document.addEventListener('karakuli-sync', () => { syncChip(); const pl = document.getElementById('projects-list'); if (pl && pl.getClientRects().length) plRender(); });
         // coming back to the page / the network returning: look at the cloud again (another device may have saved), and retry what did not go through
         function resyncProjects() { if (window.karakuliProjects?.isSignedIn()) { const pl = document.getElementById('projects-list'); window.karakuliProjects.list().then(l => { plCache = l; if (pl && pl.getClientRects().length) plRender(); }).catch(() => {}); } }
