@@ -302,7 +302,14 @@
             html body #new-canvas-modal .nc-body { display: flex; flex-direction: column; flex: 1 1 auto; justify-content: space-evenly; }
             html body #new-canvas-modal .nc-body > .nc-section:last-child { flex: 0 0 auto; display: flex; flex-direction: column; }
             html body #new-canvas-modal #preset-list { flex: 0 0 auto; }
-            html body #new-canvas-modal #preset-list .preset-card { flex: 0 0 124px; min-height: 0; }   /* 10% lower than the 146 px they stretched to; the window keeps reaching up and the height that frees up is shared equally by the gaps (title / fields / products / buttons) */
+            html body #new-canvas-modal #preset-list .preset-card { flex: 0 0 124px; min-height: 0; }
+            /* every product fits without scrolling: the list takes the free height and the cards shrink evenly (never taller than 124 px) */
+            html body #new-canvas-modal .nc-body { min-height: 0; overflow: hidden; }
+            html body #new-canvas-modal .nc-body > .nc-section:last-child { flex: 1 1 auto; min-height: 0; }
+            html body #new-canvas-modal #preset-list { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+            html body #new-canvas-modal #preset-list .preset-card { flex: 0 1 124px; min-height: 64px; overflow: hidden; }
+            html body #new-canvas-modal #preset-list .preset-card .preset-icon { height: 100%; max-height: 86px; display: flex; align-items: center; }
+            html body #new-canvas-modal #preset-list .preset-card .preset-icon svg { height: 100%; width: auto; max-height: 86px; }   /* 10% lower than the 146 px they stretched to; the window keeps reaching up and the height that frees up is shared equally by the gaps (title / fields / products / buttons) */
             /* one rhythm for the whole window: 10 px between controls in a group, 16 px between groups, 10 px from the window's edge; corners 18 px on every control inside a 28 px window (18 + 10, concentric) */
             html body #new-canvas-modal .nc-close { display: none; }   /* Cancel already closes the window, so the header is just the title */
             html body #new-canvas-modal .modal-content { border-radius: 28px; }
@@ -2481,7 +2488,7 @@ service cloud.firestore {
                       profile: { gap: WALL_GAP_MM, face: 0, foot: 130, lip: 15, angle: 105 } }
         };
         // Mirror geometry, mm. The pattern is drawn only in its window: 12 mm of solid steel (as on the Shelf) stay under the shelf bend (PATTERN END), so the lower edge of the glass (6 mm below the bend) is never seen through the pattern; along the arc the pattern runs to the edge (no rim).
-        const MIRROR = { lip: 15, shelf: 130, pattern: 225, band: 12, rim: 0, backing: 20, glass: 4, glassGap: 2, step: 5, radius: 7.5 };   // step: the sides stay straight this far below the bend line, so the width never changes inside the bend zone
+        const MIRROR = { lip: 15, shelf: 130, pattern: 225, band: 12, rim: 0, backing: 20, glass: 4, glassGap: 2, step: 10, radius: 7.5, fillet: 18 };   // step: the sides stay straight this far below the bend line, so the width never changes inside the bend zone
         // outline and pattern window of the mirror's sheet as SVG path data, for a sheet whose top-left corner is (L, T) at k px per mm
         // The sides stay straight 5 mm past the bend line (so no width change happens inside the bend zone), then run along the tangent into the Ø arc: no ledge.
         // The two corners of the lip are rounded, as on the Shelf.
@@ -2489,7 +2496,7 @@ service cloud.firestore {
             const yS = MIRROR.lip + MIRROR.shelf + MIRROR.step, dy = yS - (hMm - Rm), d = Math.hypot(Rm, dy), a = Math.atan2(dy, Rm) + Math.acos(Math.min(1, Rm / d));
             const tx = Rm * Math.cos(a), ty = (hMm - Rm) + Rm * Math.sin(a);
             // rounded corner where the straight side meets the tangent run (safety), radius as the lip corners
-            const r = MIRROR.radius, ux = tx - Rm, uy = ty - yS, ul = Math.hypot(ux, uy), d2 = [ux / ul, uy / ul], th = Math.acos(-d2[1]), t = r / Math.tan(th / 2);
+            const r = MIRROR.fillet, ux = tx - Rm, uy = ty - yS, ul = Math.hypot(ux, uy), d2 = [ux / ul, uy / ul], th = Math.acos(-d2[1]), t = r / Math.tan(th / 2);
             const bx = d2[0], by = d2[1] - 1, bl = Math.hypot(bx, by), c = r / Math.sin(th / 2);
             return { yS, tx, ty, r, a: [Rm, yS - t], b: [Rm + d2[0] * t, yS + d2[1] * t], c: [Rm + bx / bl * c, yS + by / bl * c] };
         }
@@ -2497,10 +2504,12 @@ service cloud.firestore {
             const f = v => +v.toFixed(2), Rm = wMm / 2, cx = L + Rm * k, cy = T + (hMm - Rm) * k, yB = MIRROR.lip + MIRROR.shelf, r = MIRROR.radius * k;
             const tg = mirrorTangent(Rm, hMm), yS = tg.yS, Rw = Rm - MIRROR.rim, yW = yB + MIRROR.band;
             // half-width of the sheet at PATTERN END: on the tangent run if it is still there, else on the arc. The window follows the outline below it, so no solid wedge is left
-            const h2 = yW <= tg.ty ? Rm + (tg.tx - Rm) * (yW - yS) / (tg.ty - yS) : Math.sqrt(Math.max(0, Rw * Rw - (yW - (hMm - Rm)) ** 2));
+            const onFil = yW < tg.b[1];
+            const h2 = onFil ? tg.c[0] + Math.sqrt(Math.max(0, tg.r * tg.r - (yW - tg.c[1]) ** 2)) : yW <= tg.ty ? Rm + (tg.tx - Rm) * (yW - yS) / (tg.ty - yS) : Math.sqrt(Math.max(0, Rw * Rw - (yW - (hMm - Rm)) ** 2));
+            const fr = f(tg.r * k), toB = onFil ? `A${fr} ${fr} 0 0 1 ${f(cx + tg.b[0] * k)} ${f(T + tg.b[1] * k)}` : '', fromB = onFil ? `L${f(cx - tg.b[0] * k)} ${f(T + tg.b[1] * k)}A${fr} ${fr} 0 0 1 ${f(cx - h2 * k)} ${f(T + yW * k)}` : '';
             const outline = `M${f(L + r)} ${f(T)}H${f(L + wMm * k - r)}A${f(r)} ${f(r)} 0 0 1 ${f(L + wMm * k)} ${f(T + r)}V${f(T + tg.a[1] * k)}A${f(tg.r * k)} ${f(tg.r * k)} 0 0 1 ${f(cx + tg.b[0] * k)} ${f(T + tg.b[1] * k)}L${f(cx + tg.tx * k)} ${f(T + tg.ty * k)}A${f(Rm * k)} ${f(Rm * k)} 0 0 1 ${f(cx - tg.tx * k)} ${f(T + tg.ty * k)}L${f(cx - tg.b[0] * k)} ${f(T + tg.b[1] * k)}A${f(tg.r * k)} ${f(tg.r * k)} 0 0 1 ${f(L)} ${f(T + tg.a[1] * k)}V${f(T + r)}A${f(r)} ${f(r)} 0 0 1 ${f(L + r)} ${f(T)}Z`;
             const win = yW <= tg.ty
-                ? `M${f(cx - h2 * k)} ${f(T + yW * k)}H${f(cx + h2 * k)}L${f(cx + tg.tx * k)} ${f(T + tg.ty * k)}A${f(Rm * k)} ${f(Rm * k)} 0 0 1 ${f(cx - tg.tx * k)} ${f(T + tg.ty * k)}Z`
+                ? `M${f(cx - h2 * k)} ${f(T + yW * k)}H${f(cx + h2 * k)}${toB}L${f(cx + tg.tx * k)} ${f(T + tg.ty * k)}A${f(Rm * k)} ${f(Rm * k)} 0 0 1 ${f(cx - tg.tx * k)} ${f(T + tg.ty * k)}${fromB}Z`
                 : `M${f(cx + h2 * k)} ${f(T + yW * k)}A${f(Rw * k)} ${f(Rw * k)} 0 0 1 ${f(cx - h2 * k)} ${f(T + yW * k)}Z`;
             return { outline, win };
         }
@@ -2905,7 +2914,7 @@ service cloud.firestore {
             // fit the WHOLE product into the tile
             let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
             polys.forEach(p => p.pts.forEach(q => { const r = proj(q[0], q[1], q[2]); x0 = Math.min(x0, r[0]); x1 = Math.max(x1, r[0]); y0 = Math.min(y0, r[1]); y1 = Math.max(y1, r[1]); }));
-            const pad = 7, k = 0.8 * Math.min((W - 2 * pad) / (x1 - x0), (H - 2 * pad) / (y1 - y0));   // drawn at 80 % of the tile
+            const pad = 7, k = (key === 'mirror' ? 0.92 : 0.8) * Math.min((W - 2 * pad) / (x1 - x0), (H - 2 * pad) / (y1 - y0));   // drawn at 80 % of the tile
             const tx = W / 2 - (x0 + x1) / 2 * k, ty = H / 2 - (y0 + y1) / 2 * k;
             const at = q => { const r = proj(q[0], q[1], q[2]); return [r[0] * k + tx, r[1] * k + ty]; };
             const pts = arr => arr.map(q => { const r = at(q); return r[0].toFixed(1) + ',' + r[1].toFixed(1); }).join(' ');
@@ -9401,7 +9410,7 @@ function designPrimitives(w, h, W, H, ppm) {
     if (templateKind() === 'product' && activeProductKey === 'mirror') {   // straight top and sides, the shelf line, the two arcs (outline and pattern window)
         const L = -pw / 2, R = pw / 2, T = -ph / 2 + sh.sy, yB = T + (MIRROR.lip + MIRROR.shelf + MIRROR.step) * mm, yW = T + (MIRROR.lip + MIRROR.shelf + MIRROR.band) * mm, c = U(0, T + (h - w / 2) * mm), tg = mirrorTangent(w / 2, h), rr = MIRROR.radius * mm;
         line(L + rr, T, R - rr, T); line(L, T + rr, L, T + tg.a[1] * mm); line(R, T + rr, R, T + tg.a[1] * mm); line(-tg.b[0] * mm, T + tg.b[1] * mm, -tg.tx * mm, T + tg.ty * mm); line(tg.b[0] * mm, T + tg.b[1] * mm, tg.tx * mm, T + tg.ty * mm);
-        [[tg.c[0] * mm, T + tg.c[1] * mm], [-tg.c[0] * mm, T + tg.c[1] * mm]].forEach(([cx, cy]) => { const q = U(cx, cy); circles.push({ cx: q[0], cy: q[1], r: tg.r * mm * sx }); }); line(L, yW, R, yW);
+        [[tg.c[0] * mm, T + tg.c[1] * mm], [-tg.c[0] * mm, T + tg.c[1] * mm]].forEach(([cx, cy]) => { const q = U(cx, cy); circles.push({ cx: q[0], cy: q[1], r: tg.r * mm * sx }); }); { const yw = MIRROR.lip + MIRROR.shelf + MIRROR.band, hw = yw < tg.b[1] ? tg.c[0] + Math.sqrt(Math.max(0, tg.r * tg.r - (yw - tg.c[1]) ** 2)) : w / 2 + (tg.tx - w / 2) * (yw - tg.yS) / (tg.ty - tg.yS); line(-hw * mm, yW, hw * mm, yW); }
         circles.push({ cx: c[0], cy: c[1], r: w / 2 * mm * sx }, { cx: c[0], cy: c[1], r: (w / 2 - MIRROR.rim) * mm * sx });
         [[R - rr, T + rr], [L + rr, T + rr]].forEach(([cx, cy]) => { const q = U(cx, cy); circles.push({ cx: q[0], cy: q[1], r: rr * sx }); });
     } else if (templateKind() === 'product') {
