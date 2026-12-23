@@ -426,7 +426,7 @@ function measureStory() {
     const free = centred ? B - 2 * 44 : B - 36, fits = v => { story.style.setProperty('--cut', '0px'); story.style.setProperty('--fs', v + 'px'); return story.offsetHeight <= free; };
     let v = 18; while (v > 11 && !fits(v)) v -= 0.25;
     whole = fits(v);
-    story.style.setProperty('--cut', '1px');   // the body text is set 1px smaller than the largest that fits; the headline and the link keep their size
+    story.style.setProperty('--cut', '3px');   // the body text is set 3px smaller than the largest that fits; the headline and the link keep their size
   }
   const H = story.offsetHeight;
   const span = Math.max(1, scrolly.offsetHeight - $('stage').offsetHeight);
