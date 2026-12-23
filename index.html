@@ -132,14 +132,18 @@
 
         /* the way back to the site (the editor is opened from the site's "Create"): a small X in the top right corner, drawn like the
            toolbar's buttons, with no plate under it */
-        #site-x-frame { position: fixed; right: max(20px, env(safe-area-inset-right)); top: max(20px, env(safe-area-inset-top)); z-index: 3100; display: flex; }
-        html body #site-x { position: relative; width: calc(var(--tb) * 0.625); height: calc(var(--tb) * 0.625); box-sizing: border-box; border-radius: 10px; text-decoration: none; backdrop-filter: none; -webkit-backdrop-filter: none; background-color: var(--tbar-bg); background-image: var(--vol); border: 1px solid var(--border-color); box-shadow: var(--btn-hi), 0 4px 12px rgba(0,0,0,0.08); color: color-mix(in srgb, var(--text-color) 70%, var(--bg-color)); transition: color .15s; }   /* a solid button: nothing shows through it */
+        /* THE TOP LINE. Everything in the editor's top row (the product name, the hint, the X) is centred on --line-y: move the row here, never one item by its own number.
+           While the virtual keyboard is open the toolbar stands at the top, and the line is the toolbar's middle. In 3D the row is centred on the Flat / Folded bar in the same way. */
+        :root { --x-size: calc(var(--tb) * 0.625); --line-top: max(20px, env(safe-area-inset-top)); --line-y: calc(var(--line-top) + var(--x-size) / 2); --bar-h: calc(var(--tb) + var(--tpad) * 2 + 2px); }
+        @media (max-width: 600px) { :root { --x-size: 30px; --line-top: max(12px, env(safe-area-inset-top)); --bar-h: calc((100vw - 97px) / 5 + 22px); } }
+        body:has(#mobile-keyboard.open) { --line-y: calc(max(20px, env(safe-area-inset-top)) + var(--bar-h) / 2); }
+        #site-x-frame { position: fixed; right: max(20px, env(safe-area-inset-right)); top: calc(var(--line-y) - var(--x-size) / 2); z-index: 3100; display: flex; }
+        html body #site-x { position: relative; width: var(--x-size); height: var(--x-size); box-sizing: border-box; border-radius: 10px; text-decoration: none; backdrop-filter: none; -webkit-backdrop-filter: none; background-color: var(--tbar-bg); background-image: var(--vol); border: 1px solid var(--border-color); box-shadow: var(--btn-hi), 0 4px 12px rgba(0,0,0,0.08); color: color-mix(in srgb, var(--text-color) 70%, var(--bg-color)); transition: color .15s; }   /* a solid button: nothing shows through it */
         html body #site-x:hover { color: var(--text-color); }
         html body #site-x svg { width: 18px; height: 18px; }
         html body #site-x::after { content: ''; position: absolute; inset: -5px; }   /* small to the eye, still easy to hit with a finger */
         @media (max-width: 600px) {
-            #site-x-frame { right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); }
-            html body #site-x { width: 30px; height: 30px; }
+            #site-x-frame { right: max(12px, env(safe-area-inset-right)); }
             html body #site-x svg { width: 15px; height: 15px; }
             html body #site-x::after { inset: -7px; }
         }
@@ -226,19 +230,18 @@
         @media (prefers-reduced-motion: reduce) { #main-toolbar.tb-intro, #main-toolbar.tb-intro > * { animation: none !important; } }
 
         /* product name + facts while drawing; tap the name or the arrow to hide / show them (shared with the 3D view) */
-        #prod-info { position: fixed; left: 20px; top: max(20px, env(safe-area-inset-top)); z-index: 480; max-width: calc(50% - 280px); pointer-events: none; display: none; color: var(--text-color); }
+        #prod-info { position: fixed; left: 20px; top: calc(var(--line-y) - 14px); z-index: 480; max-width: max(96px, calc(50% - 100px)); pointer-events: none; display: none; color: var(--text-color); }
         #prod-info.show { display: block; }
-        #prod-info .pi-row { display: flex; align-items: center; gap: 2px; min-height: 28px; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        #prod-info .pi-row { display: flex; align-items: center; gap: 2px; height: 28px; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
         #prod-info b { font-size: 16px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         #prod-info .pi-chev { width: 6px; height: 6px; margin: -3px 0 0 11px; flex: none; border: solid var(--disabled-color); border-width: 0 1.8px 1.8px 0; transform: rotate(45deg); transition: transform .15s; }
         #prod-info.fold .pi-chev { transform: rotate(-45deg); margin: 0 3px 0 11px; }
+        #prod-info .pi-facts { margin-top: 5px; }
         #prod-info.fold .pi-facts { display: none; }
         #prod-info .pi-facts em { display: block; font-style: normal; font-size: 13px; color: var(--disabled-color); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         #prod-info .pi-facts em::before { content: '- '; }
         body.v3d-open #prod-info, body.timelapse-active #prod-info, body.game-active #prod-info, body.customer-view #prod-info, body.dashboard-open #prod-info { display: none !important; }
-        /* the same place as the name in the 3D view: level with the top bar on a wide screen, below it on a narrow one */
-        @media (min-width: 1040px) { #prod-info .pi-row { min-height: 62px; } #prod-info .pi-facts { margin-top: -12px; } }
-        @media (max-width: 1039px) { #prod-info { top: calc(max(20px, env(safe-area-inset-top)) + var(--tb) + 30px); right: 12px; left: 20px; max-width: none; } #prod-info .pi-facts em:first-child { margin-top: 4px; } }
+        body:has(#mobile-keyboard.open) #prod-info { max-width: max(96px, calc(50% - 215px)); }   /* the toolbar is at the top: the name and the facts end before it */
         @media (max-width: 600px) { #prod-info { display: none !important; } }   /* phones: no room, the name would sit on Flat / Folded */
         /* --- toolbar at the bottom (under the hand); it moves up while the virtual keyboard or the time-lapse bar is open --- */
         body.tb-bottom .top-nav-container { top: auto; bottom: max(var(--tbot), env(safe-area-inset-bottom)); }
@@ -262,7 +265,7 @@
         html body.game-active #left-nav-group #menu-btn { width: 40px !important; height: 40px !important; background: none !important; background-image: none !important; border-color: transparent !important; box-shadow: none !important; color: rgba(205, 216, 236, 0.75); }
         html body.game-active #left-nav-group #menu-btn svg { width: 34px; height: 34px; }   /* a bare X, as tall as a heart, with no button round it */
         html body.game-active :is(#main-toolbar, #left-nav-group, #main-toolbar .mode-header, .top-nav-wrapper) { transition: none !important; }
-        @media (max-width: 600px) { html body.game-active #main-toolbar { padding: 0 !important; width: auto; } html body.game-active #main-toolbar .mode-header { height: 40px; } }   /* the hearts on the X's line */
+        html body.game-active #main-toolbar { padding: 0 !important; width: auto; } html body.game-active #main-toolbar .mode-header { height: 40px; }   /* the hearts on the X's line */
         html body.game-active #main-toolbar, html body.game-active #main-toolbar .mode-header { background: none !important; border-color: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }   /* in the game: three hearts on their own, no plate */
         html body.game-active #main-toolbar .mode-header.x-old { background-color: #0f1529; background-image: linear-gradient(#141c36, #0b1022); border-color: rgba(140, 180, 255, 0.25); box-shadow: inset 0 0 0 1px rgba(140, 180, 255, 0.18), 0 0 12px rgba(90, 160, 255, 0.18); }   /* the hearts sit on a piece of the game's dark arena */
         body.game-active #mode-ico { display: none; }
@@ -615,8 +618,8 @@
         .indicator-text { font-size: 12px; font-weight: 400; color: var(--text-color); opacity: 0; transition: opacity 0.3s ease, transform 0.2s ease; letter-spacing: 0.5px; pointer-events: none; transform: translateY(3px); text-align: center; }
         .indicator-text.visible { opacity: 1; }
         /* the hint (Eraser: 25 %, Done, ...) sits at the top centre, level with the product name */
-        #action-indicator { position: fixed; left: 50%; top: calc(max(20px, env(safe-area-inset-top)) + 18px); transform: translate(-50%, -50%); z-index: 490; font-size: 14px; font-weight: 600; white-space: nowrap; }
-        @media (max-width: 1039px) { #action-indicator { top: calc(max(20px, env(safe-area-inset-top)) + 18px); } }   /* level with the X */
+        #action-indicator { position: fixed; left: 50%; top: var(--line-y); transform: translate(-50%, -50%); z-index: 490; font-size: 14px; font-weight: 600; white-space: nowrap; }
+        body:has(#mobile-keyboard.open) #action-indicator { top: calc(max(20px, env(safe-area-inset-top)) + var(--bar-h) + 18px); }   /* the toolbar is at the top: the hint goes just below it, not behind it */
 
         .theme-svg { width: var(--ico, 16.8px); height: var(--ico, 16.8px); stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 
@@ -6305,13 +6308,13 @@ service cloud.firestore {
                 #im-frost{position:absolute;inset:0;pointer-events:none;-webkit-backdrop-filter:blur(1.2px) saturate(.88) brightness(1.03);backdrop-filter:blur(1.2px) saturate(.88) brightness(1.03);background:rgba(225,240,255,.06);
                   -webkit-mask-image:linear-gradient(to right,#000,rgba(0,0,0,.5) 3%,transparent 8%,transparent 92%,rgba(0,0,0,.5) 97%,#000),linear-gradient(to bottom,#000,rgba(0,0,0,.5) 2%,transparent 5%,transparent 95%,rgba(0,0,0,.5) 98%,#000);
                   mask-image:linear-gradient(to right,#000,rgba(0,0,0,.5) 3%,transparent 8%,transparent 92%,rgba(0,0,0,.5) 97%,#000),linear-gradient(to bottom,#000,rgba(0,0,0,.5) 2%,transparent 5%,transparent 95%,rgba(0,0,0,.5) 98%,#000)}
-                #im-x{position:absolute;left:max(14px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));width:40px;height:40px;border:0;background:none;color:#14233f;padding:3px;cursor:pointer}
+                #im-x{position:absolute;left:max(14px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 9px);width:40px;height:40px;border:0;background:none;color:#14233f;padding:3px;cursor:pointer}
                 #im-x svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
                 #im-hud{position:absolute;left:max(64px,calc(env(safe-area-inset-left) + 64px));right:max(16px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:grid;grid-template-columns:1fr 1fr 1fr;pointer-events:none;font-variant-numeric:tabular-nums;text-shadow:0 1px 5px rgba(255,255,255,.9)}
                 #im-hud div{display:flex;flex-direction:column;min-width:0}#im-hud .im-mid{align-items:center}#im-hud .im-r{align-items:flex-end}
                 .im-l{font-size:14px;font-weight:600;letter-spacing:.14em;color:rgba(20,35,63,.72)}#im-hud b{font-size:34px;font-weight:800;line-height:1.1}
                 #im-msg{position:absolute;left:0;right:0;bottom:16%;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;text-shadow:0 0 12px rgba(255,255,255,.95),0 0 4px rgba(255,255,255,.9);transition:opacity .25s}
-                @media (orientation:landscape) and (max-height:520px){#im-msg{bottom:6%;gap:2px}#im-m1{font-size:32px}#im-m2{font-size:18px}#im-hud b{font-size:28px}.im-l{font-size:12px}}
+                @media (orientation:landscape) and (max-height:520px){#im-x{top:calc(max(12px,env(safe-area-inset-top)) + 3px)}#im-msg{bottom:6%;gap:2px}#im-m1{font-size:32px}#im-m2{font-size:18px}#im-hud b{font-size:28px}.im-l{font-size:12px}}
                 #im-msg.mid{top:0;bottom:0;justify-content:center}#im-m1{font-size:40px;font-weight:800;line-height:1.1;color:#c8283f;text-align:center;padding:0 16px}#im-m2{font-size:21px;font-weight:600;line-height:1.3;color:#fff;text-shadow:0 1px 5px rgba(10,30,80,.95),0 0 2px rgba(10,30,80,.9);text-align:center;padding:0 20px;max-width:560px}`;
             document.head.appendChild(st);
             const cv = el.querySelector('#im-cv'); IM.cv = cv; IM.c = cv.getContext('2d');

@@ -42,10 +42,12 @@ button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--saffron); outline-offset: 3px; border-radius: 4px; }
 
 /* ---------- navigation: always a solid ink bar, so the page scrolls under it and the words stay readable ---------- */
-.nav { position: fixed; inset: 0 0 auto 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; padding: 20px var(--pad); color: var(--paper); background: var(--ink); }
+:root { --nav-h: 68px; }   /* the menu bar: the same height on every page (home, product, drawings, 404) */
+@media (max-width: 900px) { :root { --nav-h: 60px; } }
+.nav { position: fixed; inset: 0 0 auto 0; z-index: 20; height: var(--nav-h); display: flex; align-items: center; justify-content: space-between; padding: 0 var(--pad); color: var(--paper); background: var(--ink); }
 .brand { font-weight: 700; letter-spacing: 0.06em; text-decoration: none; font-size: 15px; }
 .nav ul { display: flex; gap: clamp(16px, 3vw, 40px); list-style: none; margin: 0; padding: 0; }
-.nav a.link { text-decoration: none; font-size: 13px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; padding: 6px 0; background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size .4s var(--ease-out); }
+.nav a.link { text-decoration: none; font-size: 13px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; display: block; line-height: 1.4; padding: 6px 0; background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size .4s var(--ease-out); }
 .nav a.link:hover { background-size: 100% 1px; }
 
 /* hide-on-scroll */
