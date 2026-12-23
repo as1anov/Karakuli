@@ -186,8 +186,7 @@ button { font: inherit; color: inherit; }
 }
 @media (min-width: 600px) and (min-height: 600px) and (orientation: portrait) {
   .chapters { height: 57%; }
-  .chapter { top: 0; column-count: 2; column-gap: 32px; }
-  .chapter h2 { column-span: all; }
+  .chapter { top: 0; }
 }
 /* iPad and web: the three product cards sit in one row */
 @media (min-width: 821px) { .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } .card h3 { font-size: clamp(15px, 1.9vw, 20px); white-space: nowrap; }
@@ -822,7 +821,7 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
     }
     const cw = B.W + B.w, ch = B.H + B.w;
     if (narrow) { L.s = Math.min(vw * 0.8 / cw, vh * 0.34 / ch); L.x = 0; L.y = vh * 0.28; }
-    else { L.s = Math.min(vw * (onePage.matches ? 0.29 : 0.32) / cw, vh * 0.7 / ch); L.x = -vw * (onePage.matches ? 0.27 : 0.244); L.y = vh * 0.01; }
+    else { L.s = Math.min(vw * (onePage.matches ? 0.29 : 0.32) / cw, vh * 0.7 / ch); L.x = -vw * (onePage.matches ? 0.28 : 0.244); L.y = vh * 0.01; }
   }
   layout(); addEventListener('resize', layout); document.fonts && document.fonts.ready.then(layout);
   if (window.ResizeObserver) new ResizeObserver(layout).observe(stage);
