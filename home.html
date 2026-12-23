@@ -323,7 +323,7 @@ const scrolly = document.querySelector('.scrolly'), stage = $('stage'), canvas =
 const calmScroll = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // morph: the pieces of drawing 10 flow, without stopping, into drawing 11 beside the story · fall: drawing 11 lets go
 // the pattern comes together by 0.52 and stays whole until the fall begins (the hold): that is where the page 'magnetises' the scroll
-const P = { hero: [0.015, 0.075], morph: [0.03, 0.52], text: [0.44, 0.74], fall: [0.70, 1], rest: 0.6 };
+const P = { hero: [0.015, 0.1], morph: [0.03, 0.52], text: [0.44, 0.74], fall: [0.70, 1], rest: 0.6 };
 if (matchMedia('(min-width: 821px)').matches) P.fall = [0.69, 1];   // wide screens: a longer scroll, so the pieces fall slowly and are still in view while Shop comes up
 {   // the story is four screens long: 200vh more scroll, all of it inside the text window (the pattern stays gathered meanwhile), the rest keeps its pace
   const wide = matchMedia('(min-width: 821px)').matches, sp0 = wide ? 580 : 370, E = 320, t0 = P.text[0] + 0.05, t1 = P.text[1] - 0.03;
@@ -402,6 +402,8 @@ function measureStory() {
 { let w0 = innerWidth; addEventListener('resize', () => { if (innerWidth !== w0) { w0 = innerWidth; storyM = null; } }); }   // phones: the browser bar coming and going is not a new layout
 document.fonts && document.fonts.ready.then(() => { storyM = null; });
 let below = 0;    // 1..0: upright screens: until the pieces have risen out of the way the story stands a little lower, so none of them flies across its headline
+let room = 120;   // how far the headline can rise before it would touch the pattern (set by the layout of the scene)
+let headline = -1;   // 1..0: how much of the headline is still there; beside the pattern it never goes faster than in a second
 let climb = -1, climbV = 0, textDt = 0;   // how far the story has risen from the bottom edge, 0..1. It follows the scroll, but never faster than its own calm pace
 let landed = 1;   // 0..1: after a quick swipe the pieces are still in the air where the story will stand, and it waits for them (side by side layout only)
 function textAt(p) {
@@ -415,11 +417,13 @@ function textAt(p) {
   const u = seg(p, e0, P.rest);
   if (climb < 0 || !textDt) climb = u;
   else {
-    const up = 1 / 2, aim = Math.max(-1 / 0.7, Math.min(up, (u - climb) * 6)), g = (aim < climbV ? 6 : 2.6) * textDt;
+    const up = 1 / 2.5, aim = Math.max(-1 / 0.7, Math.min(up, (u - climb) * 6)), g = (aim < climbV ? 6 : 2.6) * textDt;
     climbV += Math.max(-g, Math.min(g, aim - climbV)); climb = clamp01(climb + climbV * textDt); if (Math.abs(u - climb) < 0.001 && Math.abs(climbV) < 0.02) { climb = u; climbV = 0; }
   }
-  const h = m.centred ? 1 - seg(p, P.hero[0], P.hero[1]) : 1 - smooth(clamp01(climb / 0.13));   // upright screens: one movement, the headline leaves upwards as the story comes up after it
-  put(hero, 'opacity', h.toFixed(3)); put(hero, 'transform', `translate3d(0,${((1 - h) * (m.centred ? -24 : -56)).toFixed(1)}px,0)`); put(cue, 'opacity', h.toFixed(3));
+  const goes = 1 - seg(p, P.hero[0], P.hero[1]); headline = headline < 0 || !textDt ? goes : headline + Math.max(-textDt / 1.1, Math.min(textDt / 0.8, goes - headline));
+  const h = m.centred ? smooth(headline) : 1 - smooth(clamp01((climb - 0.02) / 0.22));
+  const lift = m.centred ? (1 - h) * 32 : room * Math.tanh(m.B * (1 - (1 - climb) ** 2.8) / room);   // upright screens: the headline and the story move up as one sheet, the headline goes out just under the pattern
+  put(hero, 'opacity', h.toFixed(3)); put(hero, 'transform', `translate3d(0,${(-lift).toFixed(1)}px,0)`); put(cue, 'opacity', h.toFixed(3));
   const at = q => P.morph[0] + (P.morph[1] - P.morph[0]) * q, fin = m.centred ? seg(p, at(0.45), at(0.8)) : clamp01((climb - 0.03) / 0.12), o = smooth(Math.min(fin, fout)) * (m.centred ? clamp01(landed * 1.5) : 1);
   put(el, 'opacity', o.toFixed(3)); put(el, 'visibility', o > 0.01 ? 'visible' : 'hidden'); put(el, 'pointerEvents', o > 0.5 ? 'auto' : 'none');
   let y;
@@ -786,6 +790,7 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
         heroScale = Math.min(heroScale, Math.max(0.6 * heroScale, (low - high) / ((box.hi - box.lo) * px)));
         heroY += (bottom() - low) / px;
       }
+      room = Math.max(24, hero.offsetTop - bottom() - 14);
     }
     const cw = B.W + B.w, ch = B.H + B.w;
     if (narrow) { L.s = Math.min(vw * 0.8 / cw, vh * 0.34 / ch); L.x = 0; L.y = vh * 0.28; }
@@ -796,7 +801,7 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
   addEventListener('orientationchange', () => setTimeout(layout, 300));
 
   const vA = new T.Vector3(), vB = new T.Vector3(), vC = new T.Vector3(), qA = new T.Quaternion();
-  let pv = 0, pvel = 0, last = performance.now(), flight = -1, flightV = 0, airT = 0;
+  let pv = 0, pvel = 0, last = performance.now(), flight = -1, flightV = 0, airT = 0, sway = -1, swayFrom = 0;
   // a point on a bowed path: vA is the start on entry and the point at t on return
   function arc(to, bow, t) {
     vC.copy(vA).lerp(to, 0.5).addScaledVector(bow, bowK);
@@ -817,12 +822,12 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
   // crosses over at that depth, turning, and only then comes down into its place. Farther or nearer, it keeps to the same line of sight, so to the eye its way stays straight.
   const deepen = z => { vA.multiplyScalar(1 - z / 30); vA.y -= z * 0.2; vA.z = z; };
   function poseLine(pt, g) {
-    const src = pt.src, u = clamp01((g - pt.go) / pt.takes), t = smooth(Math.pow(clamp01((u - 0.12) / 0.76), pt.pace)), loft = Math.sin(Math.PI * t);
+    const src = pt.src, u = clamp01((g - pt.go) / pt.takes), t = smooth(Math.pow(clamp01((u - 0.1) / 0.84), pt.pace)), loft = Math.sin(Math.PI * t);
     vA.copy(src.home).multiplyScalar(heroScale); vA.y += heroY; goal.set(L.x + pt.home.x * L.s, L.y + pt.home.y * L.s, 0);
     vB.set(goal.y - vA.y, vA.x - goal.x, 0); vA.lerp(goal, t).addScaledVector(vB, pt.side * loft);
-    deepen(pt.lift * heroScale * smooth(clamp01(u / 0.2)) * (1 - smooth(clamp01((u - 0.8) / 0.2))));
+    deepen(pt.lift * heroScale * smooth(clamp01(u / 0.2)) * (1 - smooth(clamp01((u - 0.62) / 0.38))));
     qA.copy(src.qHome).slerp(pt.qEnd, soft(t)).premultiply(qSw.identity().slerp(src.lean, loft * tumble * pt.calm));
-    if (pt.spinAxis) qA.multiply(qSw.setFromAxisAngle(pt.spinAxis, pt.spin * smooth(clamp01((t - 0.06) / 0.86))));
+    if (pt.spinAxis) qA.multiply(qSw.setFromAxisAngle(pt.spinAxis, pt.spin * smooth(clamp01((t - 0.04) / 0.96))));
     const sc = heroScale + (L.s - heroScale) * t, stretch = pt.kind === 'bar' ? (src.len * heroScale * (1 - t) + pt.len * L.s * t) / (pt.len * sc) : 1;
     return { sc, stretch, t, u };
   }
@@ -864,18 +869,19 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
     const work = () => {
       if (my !== plan) return; const t0 = performance.now(), wall = Date.now();
       while (k < jobs.length && Date.now() - wall < 12) {
-        const pt = jobs[k++], line = !!pt.src, order = pt === ringB ? [2, 1.3, 2.7] : depths.map(z => [z, Math.abs(z + 2) * 0.12 + dice.rnd()]).sort((a, b) => a[1] - b[1]).map(q => q[0]);
+        const pt = jobs[k++], line = !!pt.src, order = pt === ringB ? [2, 1.3, 2.7, 3.4] : depths.map(z => [z, Math.abs(z + 2) * 0.12 + dice.rnd()]).sort((a, b) => a[1] - b[1]).map(q => q[0]);
         let best = null, least = 1e9;
-        for (const calm of [1, 0.35, 0]) {
-          if (line) pt.calm = calm; else pt.turn.copy(pt.turn0).multiplyScalar(calm || 0.12);
+        const first = line ? [pt.go, pt.takes] : pt.tempo.slice(0, 2);
+        const set = o => { if (line) { [pt.go, pt.takes] = o.when; pt.lift = o.z; pt.calm = o.calm; } else { [pt.tempo[0], pt.tempo[1]] = o.when; pt.fly[2] = o.z; pt.turn.copy(pt.turn0).multiplyScalar(o.calm); } };
+        for (let go = 0; go < 9 && least; go++) {   // no free depth: another moment to set off, another pace, a calmer turn
+          const takes = line ? dice.rr(0.5, 0.71) : dice.rr(0.45, 0.95), when = !go ? first : [line ? dice.rr(0, 0.97 - takes) : dice.rr(0, 0.16), takes], calm = go < 4 ? 1 : 0.3;
           for (const z of order) {
-            if (line) pt.lift = z; else pt.fly[2] = z;
+            const o = { when, z, calm }; set(o);
             const way = trace(pt, line); let n = 0; for (const v of placed) { n += meets(way, v, least - n); if (n >= least) break; }
-            if (n < least) { least = n; best = { calm, z, way }; } if (!n) break;
+            if (n < least) { least = n; best = o; best.way = way; } if (!n) break;
           }
-          if (!least) break;
         }
-        if (line) { pt.calm = best.calm; pt.lift = best.z; } else { pt.turn.copy(pt.turn0).multiplyScalar(best.calm || 0.12); pt.fly[2] = best.z; }
+        set(best);
         placed.push(best.way); left += least;
       }
       if (k < jobs.length) setTimeout(work, 0); else { ready = true; done(left); }
@@ -898,21 +904,24 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
       pvel = (pvel - om * tp) * e; pv = target + (ch + tp) * e; if (Math.abs(target - pv) < 1e-5 && Math.abs(pvel) < 1e-4) { pv = target; pvel = 0; } }
     const p = pv, time = now / 1000;
     textDt = dt; textAt(p);
-    const want = ready || flight > 0 ? seg(p, ...P.morph) : flight < 0 ? seg(p, ...P.morph) : 0;   // the first flight waits the moment it takes to plan it
+    const asked = seg(p, ...P.morph), want = ready || flight ? (asked > 0.99 ? 1 : asked < 0.004 ? 0 : asked) : 0;   // the first flight waits the moment it takes to plan it
     if (flight < 0) flight = airT = want;                      // opened half way down the page: no replay
     {   // however fast the scroll, the flight takes its time; it gathers speed and slows down softly, also when the finger stops half way
-      const top = 1 / 2.7, aim = Math.max(-top, Math.min(top, (want - flight) * 5));
+      const top = 1 / 3.3, aim = want >= 1 ? top : want <= 0 ? -top : Math.max(-top, Math.min(top, (want - flight) * 5));
       flightV += Math.max(-1.6 * dt, Math.min(1.6 * dt, aim - flightV)); flight = clamp01(flight + flightV * dt);
-      if (Math.abs(want - flight) < 0.0015 && Math.abs(flightV) < 0.02) { flight = want; flightV = 0; }
+      if (((want >= 1 || want <= 0) && flight === want) || (Math.abs(want - flight) < 0.0015 && Math.abs(flightV) < 0.02)) { flight = want; flightV = 0; }
       airT = flight;
     }
     landed = smooth(clamp01((flight - 0.42) / 0.55)); below = 1 - smooth(clamp01((flight - 0.3) / 0.45));
     shine.uFlight.value = smooth(Math.min(1, 3 * Math.sin(Math.PI * flight)));
     const morph = flight, s3 = seg(p, ...P.fall), hs = heroScale;
     // while the pattern is whole it turns gently, 5 degrees to either side, as one rigid sheet; the turn draws a line of light across it
-    const whole = 1 - smooth(clamp01(morph / 0.12)), swing = Math.sin(time * 0.7);
+    const whole = 1 - smooth(clamp01(morph / 0.12)), swing = morph > 0.5 ? Math.sin((time - swayFrom) * 0.7) : Math.sin(time * 0.7);
     // settled beside the story, the gathered pattern swings like a boomerang (a sine: slows to a stop at each end, quick through the middle) and the same line of light crosses it
-    const rest = smooth(clamp01((morph - 0.82) / 0.18)) * (1 - smooth(clamp01(s3 / 0.25))), bHalf = (B.W + B.w) * L.s / 2;
+    if (sway < 0) sway = morph >= 1 ? 1 : 0;
+    if (morph >= 1 && sway === 0) swayFrom = time;                 // from the middle of the swing, where it was assembled
+    sway = clamp01(sway + (morph >= 1 ? dt / 2.6 : -dt / 0.5));
+    const rest = smooth(sway) * (1 - smooth(clamp01(s3 / 0.25))), bHalf = (B.W + B.w) * L.s / 2;
     const aHalf = A.W * hs / 2;
     const half = aHalf * whole + bHalf * (1 - whole), midY = heroY * whole + L.y * (1 - whole), midX = L.x * (1 - whole);
     shine.uHalf.value = half; shine.uMidY.value = midY;
