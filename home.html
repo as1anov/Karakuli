@@ -19,6 +19,13 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script>
+  // the first screen appears whole: menu, headline and pattern together, as soon as the pattern is drawn (and in any case after 4 seconds)
+  { const c = document.documentElement.classList; c.add('boot'); window.unveil = () => c.remove('boot'); setTimeout(unveil, 4000); }
+</script>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/+esm" crossorigin>
+<link rel="preload" href="assets/pattern.svg" as="fetch" crossorigin>
+<link rel="preload" href="assets/pattern-11.svg" as="fetch" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@100..800&display=swap" rel="stylesheet">
@@ -51,11 +58,13 @@ button { font: inherit; color: inherit; }
 .nav a.link:hover { background-size: 100% 1px; }
 
 /* hide-on-scroll */
-.nav { transition: transform .6s cubic-bezier(.22,.61,.36,1); will-change: transform; }
+.nav { transition: transform .6s cubic-bezier(.22,.61,.36,1), opacity .9s ease; will-change: transform; }
 .nav-hidden .nav { transform: translateY(-100%); }
 @media (prefers-reduced-motion: reduce) { .nav, .view { transition: none; } }
 
 /* ---------- the pattern story: a pinned stage ---------- */
+.stage { transition: opacity .9s ease; }
+.boot .stage, .boot .nav { opacity: 0; }
 .scrolly { position: relative; height: 670vh; background: var(--ink); color: var(--paper); }
 .stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
 #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; transform: translateZ(0); }
@@ -145,6 +154,7 @@ button { font: inherit; color: inherit; }
   .nav a.link { font-size: 12px; letter-spacing: 0.02em; }
 }
 @media (max-width: 430px) {   /* five links (Play is in for now): a little tighter so the name keeps its room */
+@media (max-width: 380px) { .nav ul { gap: 7px !important; } .nav a.link { font-size: 10px !important; } }   /* the smallest phones: the name and the menu do not touch */
   .nav ul { gap: 10px; }
   .nav a.link { font-size: 11px; letter-spacing: 0.01em; }
   .brand { font-size: 14px; letter-spacing: 0.04em; }
@@ -313,8 +323,8 @@ const scrolly = document.querySelector('.scrolly'), stage = $('stage'), canvas =
 const calmScroll = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // morph: the pieces of drawing 10 flow, without stopping, into drawing 11 beside the story · fall: drawing 11 lets go
 // the pattern comes together by 0.52 and stays whole until the fall begins (the hold): that is where the page 'magnetises' the scroll
-const P = { hero: [0.02, 0.11], morph: [0.03, 0.52], text: [0.44, 0.74], fall: [0.70, 0.94], rest: 0.6 };
-if (matchMedia('(min-width: 821px)').matches) P.fall = [0.68, 0.95];   // wide screens: a longer scroll, so the pieces fall slowly and are still in view while Shop comes up
+const P = { hero: [0.015, 0.075], morph: [0.03, 0.52], text: [0.44, 0.74], fall: [0.70, 1], rest: 0.6 };
+if (matchMedia('(min-width: 821px)').matches) P.fall = [0.69, 1];   // wide screens: a longer scroll, so the pieces fall slowly and are still in view while Shop comes up
 {   // the story is four screens long: 200vh more scroll, all of it inside the text window (the pattern stays gathered meanwhile), the rest keeps its pace
   const wide = matchMedia('(min-width: 821px)').matches, sp0 = wide ? 580 : 370, E = 320, t0 = P.text[0] + 0.05, t1 = P.text[1] - 0.03;
   const m = q => (q * sp0 + (q >= t1 ? E : q > t0 ? (q - t0) / (t1 - t0) * E : 0)) / (sp0 + E);
@@ -343,6 +353,42 @@ if (location.hash === '#about') {
   if (document.readyState !== 'complete') addEventListener('load', () => { go(); setTimeout(go, 120); }, { once: true });
 }
 
+// Touch: between the first screen and the story one swipe is one step. However hard the flick, the page glides to the place where the story stands and stops there;
+// the next swipe scrolls on as usual. (The browser's own fling cannot be stopped on the way, so over this stretch the finger is followed by hand.)
+{
+  const box = $('stage'), top0 = () => scrolly.offsetTop, jump = y => scrollTo({ top: y, behavior: 'instant' });
+  let g = null, run = 0, runTo = 0;
+  const stop = () => { cancelAnimationFrame(run); run = 0; };
+  const glide = to => {
+    stop(); const from = scrollY, t0 = performance.now(), ms = calmScroll ? 1 : Math.min(950, 420 + Math.abs(to - from) * 0.5); runTo = to;
+    const step = now => { const t = clamp01((now - t0) / ms); jump(from + (to - from) * (1 - (1 - t) ** 3)); run = t < 1 ? requestAnimationFrame(step) : 0; };
+    run = requestAnimationFrame(step);
+  };
+  box.addEventListener('touchstart', e => {
+    const again = run && runTo > top0();                       // a second swipe while the page is still gliding to the story: let it go on past it
+    if (run) stop();
+    const t = e.touches[0]; g = e.touches.length > 1 || again ? null : { x: t.clientX, y: t.clientY, from: scrollY, held: false, last: t.clientY, at: e.timeStamp, v: 0 };
+  }, { passive: true });
+  box.addEventListener('touchmove', e => {
+    if (!g) return; if (e.touches.length > 1) { g = null; return; }
+    const t = e.touches[0], up = g.y - t.clientY, rest = aboutTop();
+    if (!g.held) {
+      if (!e.cancelable || Math.abs(t.clientX - g.x) > Math.abs(up) || g.from >= rest - 2 || (up < 0 && g.from <= top0() + 1)) { g = null; return; }   // sideways, already at the story, or a pull at the very top: the browser's own business
+      if (!up) return; g.held = true;
+    }
+    e.preventDefault();
+    const dt = Math.max(1, e.timeStamp - g.at); g.v = 0.6 * (g.last - t.clientY) / dt + 0.4 * g.v; g.last = t.clientY; g.at = e.timeStamp;
+    jump(Math.max(top0(), Math.min(rest, g.from + up)));
+  }, { passive: false });
+  const lift = () => {
+    if (!g || !g.held) { g = null; return; }
+    const moved = g.last !== undefined ? g.y - g.last : 0, rest = aboutTop(), mid = scrollY > (top0() + rest) / 2;
+    const down = Math.abs(g.v) > 0.15 ? g.v > 0 : Math.abs(moved) > 40 ? moved > 0 : mid;
+    g = null; glide(down ? rest : top0());
+  };
+  box.addEventListener('touchend', lift, { passive: true }); box.addEventListener('touchcancel', lift, { passive: true });
+}
+
 // the text on the stage follows the scroll (it is there even when 3D fails)
 const hero = $('hero'), cue = $('cue'), prog = $('prog'), story = $('story'), stories = [story], storyBox = $('about');
 const styled = new Map();
@@ -355,26 +401,34 @@ function measureStory() {
 }
 { let w0 = innerWidth; addEventListener('resize', () => { if (innerWidth !== w0) { w0 = innerWidth; storyM = null; } }); }   // phones: the browser bar coming and going is not a new layout
 document.fonts && document.fonts.ready.then(() => { storyM = null; });
+let below = 0;    // 1..0: upright screens: until the pieces have risen out of the way the story stands a little lower, so none of them flies across its headline
+let climb = -1, climbV = 0, textDt = 0;   // how far the story has risen from the bottom edge, 0..1. It follows the scroll, but never faster than its own calm pace
 let landed = 1;   // 0..1: after a quick swipe the pieces are still in the air where the story will stand, and it waits for them (side by side layout only)
 function textAt(p) {
-  const h = 1 - seg(p, P.hero[0], P.hero[1]);
-  put(hero, 'opacity', h.toFixed(3)); put(hero, 'transform', `translate3d(0,${((1 - h) * -24).toFixed(1)}px,0)`); put(cue, 'opacity', h.toFixed(3));
   // the story is one text: it fades in, and when it is taller than its place it rolls up slowly with the scroll, then fades out
   const a = P.text[0], b = P.text[1], f = (b - a) * 0.1, el = story;
-  const m = storyM || measureStory(), kEnd = b - f - (b - a) * 0.22, e0 = P.rest - m.ent * 1.4;
+  const m = storyM || measureStory(), kEnd = b - f - (b - a) * 0.22, e0 = P.hero[0] * 0.5;   // the story sets off while the headline is still going out: the lower part of the screen is never left empty
   // One continuous motion, its speed never jumps (upright screens): the text climbs in from the bottom edge, slowing smoothly
   // until it reaches the top of its place where About lands, rolls on at that same speed, and eases to a stop with the link in view.
   const C = 0.75, sK = 2 / (1 + C), glide = k => k < C ? sK * k : sK * k - sK * (k - C) * (k - C) / (2 * (1 - C));
   const k = seg(p, P.rest, kEnd), fout = 1 - seg(p, b - f, b);
-  const fin = m.centred ? seg(p, a, P.rest) : seg(p, e0, e0 + m.ent * 0.35), o = smooth(Math.min(fin, fout)) * (m.centred ? landed : 1);
+  const u = seg(p, e0, P.rest);
+  if (climb < 0 || !textDt) climb = u;
+  else {
+    const up = 1 / 2, aim = Math.max(-1 / 0.7, Math.min(up, (u - climb) * 6)), g = (aim < climbV ? 6 : 2.6) * textDt;
+    climbV += Math.max(-g, Math.min(g, aim - climbV)); climb = clamp01(climb + climbV * textDt); if (Math.abs(u - climb) < 0.001 && Math.abs(climbV) < 0.02) { climb = u; climbV = 0; }
+  }
+  const h = m.centred ? 1 - seg(p, P.hero[0], P.hero[1]) : 1 - smooth(clamp01(climb / 0.13));   // upright screens: one movement, the headline leaves upwards as the story comes up after it
+  put(hero, 'opacity', h.toFixed(3)); put(hero, 'transform', `translate3d(0,${((1 - h) * (m.centred ? -24 : -56)).toFixed(1)}px,0)`); put(cue, 'opacity', h.toFixed(3));
+  const at = q => P.morph[0] + (P.morph[1] - P.morph[0]) * q, fin = m.centred ? seg(p, at(0.45), at(0.8)) : clamp01((climb - 0.03) / 0.12), o = smooth(Math.min(fin, fout)) * (m.centred ? clamp01(landed * 1.5) : 1);
   put(el, 'opacity', o.toFixed(3)); put(el, 'visibility', o > 0.01 ? 'visible' : 'hidden'); put(el, 'pointerEvents', o > 0.5 ? 'auto' : 'none');
   let y;
-  if (m.centred) y = m.d - 2 * m.d * glide(k);
-  else if (p >= P.rest) y = -m.d * glide(k);
-  else {   // the climb in: y(0) = B, y(1) = 0, and at 1 its speed is the roll's starting speed
-    const u = seg(p, e0, P.rest), L = P.rest - e0, vr = m.d * sK * L / Math.max(1e-6, kEnd - P.rest);
-    y = m.B - (2 * m.B - vr) * u + (m.B - vr) * u * u;
+  if (m.centred) y = m.d - 2 * m.d * glide(k) + (1 - landed) ** 2 * m.B * 0.5;   // beside the pattern: rises from below as the pattern lands
+  else {
+    const L = P.rest - e0, vr = m.d * sK * L / Math.max(1e-6, kEnd - P.rest);   // at the top of the climb its speed is the roll's starting speed
+    y = m.B * (1 - climb) ** 2.8 + (p >= P.rest ? -m.d * glide(k) : vr * (1 - u) * u * u);
   }
+  if (!m.centred) y += below * climb * m.B * 0.17;
   put(el, 'translate', `0 ${y.toFixed(1)}px`);
   put(prog, 'transform', `scaleX(${p.toFixed(4)})`);
 }
@@ -397,9 +451,10 @@ const [svg10, svg11] = await Promise.all(['assets/pattern.svg', 'assets/pattern-
 if (!T || !svg10 || !svg11) { document.body.classList.add('no-gl'); }
 else {
   try { startScene(); } catch (e) { console.error(e); document.body.classList.add('no-gl'); }
-  try { startFooter(); } catch (e) { console.error(e); }
+  setTimeout(() => { try { startFooter(); } catch (e) { console.error(e); } }, 400);   // the foot of the page can wait for the first screen
 }
 if (document.body.classList.contains('no-gl')) {
+  unveil();
   const tick = () => textAt(progress()); addEventListener('scroll', tick, { passive: true }); tick();
   // magnet: when the scroll comes to rest while the pattern is still gathering, it is drawn on to the whole pattern
   // (down: the gathered one beside the story; up: the first one), so a visitor always sees it complete
@@ -492,10 +547,12 @@ function makeSand(pieces, wide, count, U) {
       ${DUST_WHEN}
       // where the flying piece has this grain at the moment g: the same flight as in frame()
       vec3 carried(float g) {
-        float u = pow(clamp((g - aPace.x) / aPace.y, 0.0, 1.0), aPace.z), t = u * u * (3.0 - 2.0 * u);
+        float w = clamp((g - aPace.x) / aPace.y, 0.0, 1.0), u = pow(clamp((w - 0.08) / 0.92, 0.0, 1.0), aPace.z), t = u * u * (3.0 - 2.0 * u);
+        float up = clamp(w / 0.2, 0.0, 1.0), z = aFly.z * uScale * up * up * (3.0 - 2.0 * up);
         float sc = mix(uScale, uEnd, t), an = length(aLean) * t; vec3 ax = normalize(aLean), q = position - aMid;
         q = q * cos(an) + cross(ax, q) * sin(an) + ax * dot(ax, q) * (1.0 - cos(an));
-        return mix(aMid * uScale + vec3(0.0, uHeroY, 0.0), vec3(uTo + aMid.xy * uEnd, 0.0), t * aPace.w) + aFly * uScale * t + q * sc;
+        vec2 c = mix(aMid.xy * uScale + vec2(0.0, uHeroY), uTo + aMid.xy * uEnd, t * aPace.w) + aFly.xy * uScale * t;
+        return vec3(c * (1.0 - z / 30.0) - vec2(0.0, z * 0.2), z) + q * sc;
       }
       // the air: one slow swirling flow for all the grains, big rolls with small curls in them. It is the curl of a sum of waves, so it folds the dust into wisps and never piles it up
       vec2 roll(vec2 q, vec2 k, float ph) { return vec2(-k.y, k.x) * cos(dot(k, q) + ph); }
@@ -631,10 +688,12 @@ function buildPattern(text, mats, scene) {
 function startScene() {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const mobile = matchMedia('(pointer: coarse)').matches || innerWidth < 820;
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2));
+  // as sharp as the screen itself (a phone packs 3 dots into a pixel). If the device cannot keep up during a flight, one step less, and only once the pattern has landed
+  let sharp = Math.min(devicePixelRatio || 1, mobile ? 3 : 2), slow = 0, counted = 0;
+  renderer.setPixelRatio(sharp);
   renderer.setClearColor(0x111111, 1);
   renderer.outputColorSpace = T.SRGBColorSpace;
-  const scene = new T.Scene(), camera = new T.PerspectiveCamera(26, 1, 0.1, 400);
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(26, 1, 5, 220);   // a tight depth range: finer depth, clean joints
   lightUp(scene);
   const shine = { uHalf: { value: 10 }, uMidY: { value: 0 }, uGlint: { value: 0 }, uGlintX: { value: 0 }, uFlight: { value: 0 } };
   const mats = steelMats(shine);
@@ -676,6 +735,7 @@ function startScene() {
       p.fly = [Math.cos(w) * far, Math.sin(w) * far * 0.8, own.rr(-6, 3.5)];
       p.turn = (own.rnd() < 0.5 ? new T.Vector3(1, own.rr(-0.3, 0.3), 0).applyQuaternion(p.qHome) : new T.Vector3(own.rr(-1, 1), own.rr(-1, 1), own.rr(-0.6, 0.6))).normalize().multiplyScalar(own.rr(0.5, 4) * (own.rnd() < 0.5 ? -1 : 1));
       const long = Math.max(0.7, p.len), along = new T.Vector3(own.rnd() < 0.5 ? -1 : 1, 0, 0).applyQuaternion(p.qHome), t0 = 0.08 + 0.4 * Math.pow(own.rnd(), 1.3);
+      p.turn0 = p.turn.clone();
       p.eat = [t0, Math.min(0.61 - t0, (0.05 + 0.045 * long) * own.rr(0.7, 1.5)), along.x / long, along.y / long];
       p.wind = sort < 0.42 ? [0, 0, own.rr(0.7, 1.1), 0] : sort < 0.6 ? [0, 0, -own.rr(0.5, 0.9), 0] : [Math.cos(e), Math.sin(e) * 0.75, own.rr(-0.15, 0.25), own.rr(0.4, 0.95)];
       p.m.material = p.kind === 'ring' ? soft.ext : soft.box;
@@ -684,17 +744,19 @@ function startScene() {
       p.m.geometry.setAttribute('aAt', new T.BufferAttribute(at, 3)); const mid = new Float32Array(n * 3); for (let i = 0; i < n; i++) p.home.toArray(mid, i * 3); p.m.geometry.setAttribute('aMid', new T.BufferAttribute(mid, 3));
 const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i * 4); p.m.geometry.setAttribute('aEat', new T.BufferAttribute(ea, 4));
     }); }
-  const sand = makeSand(spare, A.W, mobile ? 55000 : 130000, dust); scene.add(sand);
+  let sand = null;   // made just after the first picture is on the screen: it is not needed for it, and takes a moment
+  const addSand = () => { sand = makeSand(spare, A.W, mobile ? 55000 : 130000, dust); sand.visible = false; scene.add(sand); try { renderer.compile(scene, camera); } catch (e) { } };
   // Every line that goes on flies in its own way: its own moment to start, its own pace (some dash off and brake, some hang back and catch up), a path that swings out to one side,
   // and a turn: most roll round their long axis, some wheel round flat, some only lean
   B.parts.forEach(p => {
     p.go = own.rr(0, 0.26); p.takes = own.rr(0.5, 0.71); p.pace = own.rnd() < 0.5 ? own.rr(0.58, 0.8) : own.rr(1.3, 1.9);
-    p.side = own.rr(0.8, 2.6) * (own.rnd() < 0.5 ? -1 : 1); p.lift = own.rr(-3, 3.6);
+    p.side = own.rr(0.06, 0.24); own.rnd(); p.lift = own.rr(-3, 3.6); p.calm = 1;    // the curve is a share of the way, and all curve the same way round: nobody swings out and comes back
     const sort = own.rnd(), way = own.rnd() < 0.5 ? -1 : 1;
     p.spinAxis = p.kind === 'ring' ? new T.Vector3(0.35, 1, 0).normalize() : sort < 0.6 ? new T.Vector3(1, 0, 0) : sort < 0.85 ? new T.Vector3(0, 0, 1) : null;
     p.spin = way * Math.PI * (p.kind === 'ring' ? 2 : sort < 0.6 ? (own.rnd() < 0.5 ? 1 : 2) : 1);    // whole or half turns: a bar looks the same after half a turn, so all land square
   });
   const ringB = B.parts.find(p => p.kind === 'ring') || B.parts[0];
+  Object.assign(ringB, { go: 0.05, takes: 0.8, pace: 1, side: 0.03, lift: 2 });   // the ring is the heart of the drawing: it sails straight to its place, evenly, turning over once
   const maxR = Math.max(...B.parts.map(p => p.home.distanceTo(ringB.home)));
   B.parts.forEach(pt => {
     pt.d2 = 0.17 * (pt.home.distanceTo(ringB.home) / maxR) + 0.06 * rnd();   // the cluster grows outward from its ring
@@ -706,6 +768,8 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
   // ---- layout: how big the pattern and the gathered cluster are on this screen
   let L = { s: 1, x: 0, y: 0 }, heroScale = 1, heroY = 0, bowK = 0.6, tumble = 0.7;   // how far paths bow out and how much pieces turn on the way: calmer on a phone
   let sw = 0, sh = 0;
+  let ink = null;   // how far the drawing really reaches up and down
+  const inkBox = () => ink || (ink = A.parts.reduce((b, p) => { const u = new T.Vector3(1, 0, 0).applyQuaternion(p.qHome), e = p.kind === 'bar' ? (Math.abs(u.y) * p.len + Math.abs(u.x) * A.w) / 2 : 0; return { lo: Math.min(b.lo, p.home.y - e), hi: Math.max(b.hi, p.home.y + e) }; }, { lo: 0, hi: 0 }));
   function layout() {
     const wpx = stage.clientWidth, hpx = stage.clientHeight; sw = wpx; sh = hpx;
     renderer.setSize(wpx, hpx, false); camera.aspect = wpx / hpx;
@@ -715,16 +779,24 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
     bowK = narrow ? 0.32 : 0.6; tumble = narrow ? 0.75 : 0.95;
     heroScale = 1.1 * Math.min(vw * (narrow ? (wpx >= 600 ? 0.86 : 0.94) : 0.8) / A.W, vh * (narrow ? 0.34 : 0.46) / A.H);   // the pattern sits in the upper part, the headline has the lower part
     heroY = vh * (narrow ? 0.1 : 0.13);
+    {   // air between the pattern and the headline, on any screen: if the pattern would come too close, it moves up, and where there is no room under the menu it gets a little smaller
+      const px = hpx / vh, free = Math.max(44, hpx * 0.075), low = hero.offsetTop - free, high = 68 + Math.max(20, hpx * 0.035), box = inkBox();
+      const bottom = () => hpx / 2 - (heroY + box.lo * heroScale) * px;
+      if (hero.offsetTop > 0 && bottom() > low) {
+        heroScale = Math.min(heroScale, Math.max(0.6 * heroScale, (low - high) / ((box.hi - box.lo) * px)));
+        heroY += (bottom() - low) / px;
+      }
+    }
     const cw = B.W + B.w, ch = B.H + B.w;
     if (narrow) { L.s = Math.min(vw * 0.8 / cw, vh * 0.34 / ch); L.x = 0; L.y = vh * 0.28; }
     else { L.s = Math.min(vw * 0.32 / cw, vh * 0.7 / ch); L.x = -vw * 0.244; L.y = vh * 0.01; }
   }
-  layout(); addEventListener('resize', layout);
+  layout(); addEventListener('resize', layout); document.fonts && document.fonts.ready.then(layout);
   if (window.ResizeObserver) new ResizeObserver(layout).observe(stage);
   addEventListener('orientationchange', () => setTimeout(layout, 300));
 
   const vA = new T.Vector3(), vB = new T.Vector3(), vC = new T.Vector3(), qA = new T.Quaternion();
-  let pv = 0, pvel = 0, last = performance.now(), flight = -1, airT = 0;
+  let pv = 0, pvel = 0, last = performance.now(), flight = -1, flightV = 0, airT = 0;
   // a point on a bowed path: vA is the start on entry and the point at t on return
   function arc(to, bow, t) {
     vC.copy(vA).lerp(to, 0.5).addScaledVector(bow, bowK);
@@ -741,19 +813,100 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
       ptr.nx = (e.clientX - r.left) / r.width * 2 - 1; ptr.ny = -((e.clientY - r.top) / r.height * 2 - 1); }, { passive: true });
     document.documentElement.addEventListener('mouseleave', () => { ptr.on = false; });
   }
+  // ---- the flight of a piece at the moment g (0..1): the place in vA, the turn in qA. A piece first rises out of the sheet (or sinks behind it) to a depth of its own,
+  // crosses over at that depth, turning, and only then comes down into its place. Farther or nearer, it keeps to the same line of sight, so to the eye its way stays straight.
+  const deepen = z => { vA.multiplyScalar(1 - z / 30); vA.y -= z * 0.2; vA.z = z; };
+  function poseLine(pt, g) {
+    const src = pt.src, u = clamp01((g - pt.go) / pt.takes), t = smooth(Math.pow(clamp01((u - 0.12) / 0.76), pt.pace)), loft = Math.sin(Math.PI * t);
+    vA.copy(src.home).multiplyScalar(heroScale); vA.y += heroY; goal.set(L.x + pt.home.x * L.s, L.y + pt.home.y * L.s, 0);
+    vB.set(goal.y - vA.y, vA.x - goal.x, 0); vA.lerp(goal, t).addScaledVector(vB, pt.side * loft);
+    deepen(pt.lift * heroScale * smooth(clamp01(u / 0.2)) * (1 - smooth(clamp01((u - 0.8) / 0.2))));
+    qA.copy(src.qHome).slerp(pt.qEnd, soft(t)).premultiply(qSw.identity().slerp(src.lean, loft * tumble * pt.calm));
+    if (pt.spinAxis) qA.multiply(qSw.setFromAxisAngle(pt.spinAxis, pt.spin * smooth(clamp01((t - 0.06) / 0.86))));
+    const sc = heroScale + (L.s - heroScale) * t, stretch = pt.kind === 'bar' ? (src.len * heroScale * (1 - t) + pt.len * L.s * t) / (pt.len * sc) : 1;
+    return { sc, stretch, t, u };
+  }
+  function poseSpare(pt, g) {   // the same flight as carried() in the sand's shader
+    const [wait, takes, pace, pull] = pt.tempo, u = clamp01((g - wait) / takes), t = smooth(Math.pow(clamp01((u - 0.08) / 0.92), pace)), [fx, fy, fz] = pt.fly;
+    vA.copy(pt.home).multiplyScalar(heroScale); vA.y += heroY; vA.lerp(goal.set(L.x + pt.home.x * L.s, L.y + pt.home.y * L.s, 0), t * pull);
+    vA.x += fx * heroScale * t; vA.y += fy * heroScale * t; deepen(fz * heroScale * smooth(clamp01(u / 0.2)));
+    qA.copy(pt.qHome).premultiply(qSw.setFromAxisAngle(vB.copy(pt.turn).normalize(), pt.turn.length() * t));
+    return { sc: heroScale + (L.s - heroScale) * t, stretch: 1, t, u };
+  }
+  // ---- nobody flies through anybody. Once for this screen, before the first flight, every piece is walked along its way against all those already placed, as boxes,
+  // and gets a depth at which it meets none of them (if there is none, a calmer turn is tried, then the depth with the fewest touches is taken).
+  const STEPS = 46, X = new T.Vector3(), Y = new T.Vector3(), Z = new T.Vector3();
+  function trace(pt, isLine) {
+    const way = [], half = pt.m.geometry.boundingBox || (pt.m.geometry.computeBoundingBox(), pt.m.geometry.boundingBox), h = half.max;
+    for (let i = 0; i <= STEPS; i++) {
+      const g = i / STEPS; if (!isLine && g > pt.eat[0] + pt.eat[1] * 0.8) { way.push(null); continue; }
+      const { sc, stretch, t, u } = isLine ? poseLine(pt, g) : poseSpare(pt, g);
+      X.set(1, 0, 0).applyQuaternion(qA); Y.set(0, 1, 0).applyQuaternion(qA); Z.set(0, 0, 1).applyQuaternion(qA);
+      const e = [h.x * sc * stretch * 0.95, h.y * sc * 0.95, h.z * sc * 0.95];
+      way.push({ c: [vA.x, vA.y, vA.z], a: [[X.x, X.y, X.z], [Y.x, Y.y, Y.z], [Z.x, Z.y, Z.z]], e, r: Math.hypot(e[0], e[1], e[2]), still: t < 0.015 ? 1 : isLine && t > 0.985 ? 2 : 0 });
+    }
+    return way;
+  }
+  const dot3 = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+  function touch(p, q) {   // two boxes, any way up: is there a direction in which a gap shows between them?
+    const d = [q.c[0] - p.c[0], q.c[1] - p.c[1], q.c[2] - p.c[2]], far = p.r + q.r; if (dot3(d, d) > far * far) return false;
+    const gap = n => { const l = dot3(n, n); if (l < 1e-6) return false; let s = 0; for (let i = 0; i < 3; i++) s += p.e[i] * Math.abs(dot3(p.a[i], n)) + q.e[i] * Math.abs(dot3(q.a[i], n)); return Math.abs(dot3(d, n)) > s; };
+    for (let i = 0; i < 3; i++) if (gap(p.a[i]) || gap(q.a[i])) return false;
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const a = p.a[i], b = q.a[j]; if (gap([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]])) return false; }
+    return true;
+  }
+  const meets = (w, v, most = 1e9) => { let n = 0; for (let i = 0; i <= STEPS; i++) { const p = w[i], q = v[i]; if (!p || !q || (p.still && p.still === q.still)) continue; if (touch(p, q) && ++n >= most) break; } return n; };   // side by side in the sheet they touch by design
+  let ready = false, plan = 0;
+  function choreograph(done) {
+    const my = ++plan, dice = seeded(47), placed = [], jobs = [ringB, ...B.parts.filter(p => p !== ringB).sort((a, b) => b.len - a.len), ...spare.slice().sort((a, b) => b.len - a.len)];
+    const depths = []; for (let z = -17; z <= 8; z += 0.72) depths.push(z);
+    let k = 0, left = 0;
+    const work = () => {
+      if (my !== plan) return; const t0 = performance.now(), wall = Date.now();
+      while (k < jobs.length && Date.now() - wall < 12) {
+        const pt = jobs[k++], line = !!pt.src, order = pt === ringB ? [2, 1.3, 2.7] : depths.map(z => [z, Math.abs(z + 2) * 0.12 + dice.rnd()]).sort((a, b) => a[1] - b[1]).map(q => q[0]);
+        let best = null, least = 1e9;
+        for (const calm of [1, 0.35, 0]) {
+          if (line) pt.calm = calm; else pt.turn.copy(pt.turn0).multiplyScalar(calm || 0.12);
+          for (const z of order) {
+            if (line) pt.lift = z; else pt.fly[2] = z;
+            const way = trace(pt, line); let n = 0; for (const v of placed) { n += meets(way, v, least - n); if (n >= least) break; }
+            if (n < least) { least = n; best = { calm, z, way }; } if (!n) break;
+          }
+          if (!least) break;
+        }
+        if (line) { pt.calm = best.calm; pt.lift = best.z; } else { pt.turn.copy(pt.turn0).multiplyScalar(best.calm || 0.12); pt.fly[2] = best.z; }
+        placed.push(best.way); left += least;
+      }
+      if (k < jobs.length) setTimeout(work, 0); else { ready = true; done(left); }
+    };
+    work();
+  }
+  let laidFor = '';
+  const prepare = () => {   // again when the screen has really changed (turned round), and only while nothing is in the air
+    const key = [L.s / heroScale, L.x / heroScale, (L.y - heroY) / heroScale].map(v => v.toFixed(1)).join(); if (key === laidFor || (ready && flight > 0 && flight < 1)) return; laidFor = key;
+    choreograph(() => { if (sand) { scene.remove(sand); sand.geometry.dispose(); sand.material.dispose(); } addSand(); });
+  };
   function frame(now) {
     // in-app browsers (Instagram, Facebook) size the page late and fire no resize: if the stage is not the size the picture was laid out for, lay it out again
     if (stage.clientWidth !== sw || stage.clientHeight !== sh) layout();
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const gapMs = now - last, dt = Math.min(0.05, gapMs / 1000); last = now;
+    if (flight > 0 && flight < 1 && gapMs < 200) { counted++; if (gapMs > 27) slow++; }
+    else if (counted > 40) { if (slow / counted > 0.4 && sharp > 1.5) { sharp = Math.max(1.5, sharp - 0.75); renderer.setPixelRatio(sharp); layout(); } counted = slow = 0; }
     const target = progress();
     { const om = 2 / 0.16, x = om * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), ch = pv - target, tp = (pvel + om * ch) * dt;   // smooth damping: speed eases in and out
       pvel = (pvel - om * tp) * e; pv = target + (ch + tp) * e; if (Math.abs(target - pv) < 1e-5 && Math.abs(pvel) < 1e-4) { pv = target; pvel = 0; } }
     const p = pv, time = now / 1000;
-    textAt(p);
-    const want = seg(p, ...P.morph), follow = (v, to, secs) => v + Math.max(-dt / secs, Math.min(dt / secs, to - v));
+    textDt = dt; textAt(p);
+    const want = ready || flight > 0 ? seg(p, ...P.morph) : flight < 0 ? seg(p, ...P.morph) : 0;   // the first flight waits the moment it takes to plan it
     if (flight < 0) flight = airT = want;                      // opened half way down the page: no replay
-    flight = follow(flight, want, 3.2); airT = flight;   // however fast the scroll, the flight and its dust take their time and look the same as with a slow one
-    landed = Math.abs(want - flight) < 0.002 ? 1 : smooth(clamp01((flight - 0.74) / 0.25));
+    {   // however fast the scroll, the flight takes its time; it gathers speed and slows down softly, also when the finger stops half way
+      const top = 1 / 2.7, aim = Math.max(-top, Math.min(top, (want - flight) * 5));
+      flightV += Math.max(-1.6 * dt, Math.min(1.6 * dt, aim - flightV)); flight = clamp01(flight + flightV * dt);
+      if (Math.abs(want - flight) < 0.0015 && Math.abs(flightV) < 0.02) { flight = want; flightV = 0; }
+      airT = flight;
+    }
+    landed = smooth(clamp01((flight - 0.42) / 0.55)); below = 1 - smooth(clamp01((flight - 0.3) / 0.45));
     shine.uFlight.value = smooth(Math.min(1, 3 * Math.sin(Math.PI * flight)));
     const morph = flight, s3 = seg(p, ...P.fall), hs = heroScale;
     // while the pattern is whole it turns gently, 5 degrees to either side, as one rigid sheet; the turn draws a line of light across it
@@ -778,15 +931,7 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
     }
     // each piece of drawing 11 leaves its place in drawing 10, tumbles gently along its arc and settles into the new one
     B.parts.forEach(pt => {
-      const m = pt.m, src = pt.src;
-      const t = smooth(Math.pow(clamp01((morph - pt.go) / pt.takes), pt.pace)), loft = Math.sin(Math.PI * t);   // follows the scroll, also with reduced motion
-      vA.copy(src.home).multiplyScalar(hs); vA.y += heroY;
-      goal.set(L.x + pt.home.x * L.s, L.y + pt.home.y * L.s, 0);
-      vB.set(goal.y - vA.y, vA.x - goal.x, 0).normalize();                            // to the side of its way
-      arc(goal, src.bow, t); vA.addScaledVector(vB, pt.side * hs * loft); vA.z += pt.lift * loft; drift(pt, time, loft);
-      qA.copy(src.qHome).slerp(pt.qEnd, soft(t)).premultiply(qSw.identity().slerp(src.lean, loft * tumble));
-      if (pt.spinAxis) qA.multiply(qSw.setFromAxisAngle(pt.spinAxis, pt.spin * smooth(clamp01((t - 0.06) / 0.86))));
-      const sc = hs + (L.s - hs) * t, stretch = pt.kind === 'bar' ? (src.len * hs * (1 - t) + pt.len * L.s * t) / (pt.len * sc) : 1;
+      const m = pt.m, { sc, stretch } = poseLine(pt, morph);                       // follows the scroll, also with reduced motion
       if (s3 > 0) {
         const k3 = clamp01((s3 - pt.d3 * 0.6) / 0.55), kf = k3 * k3;            // they let go and fall
         vA.lerp(vB.set(L.x + pt.home.x * L.s * 1.4 + pt.fall.x, pt.fall.y, pt.fall.z), kf);
@@ -802,15 +947,11 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
     dust.uGone.value = morph; dust.uAir.value = airT * 1.35; dust.uTime.value = time; dust.uScale.value = hs; dust.uEnd.value = L.s; dust.uHeroY.value = heroY; dust.uTo.value.set(L.x, L.y);
     { const t = ease(morph); dust.uMid.value.set(L.x * t, heroY + (L.y - heroY) * t).divideScalar(hs); }
     dust.uPx.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
-    sand.visible = morph > 0.07 && airT < 1;
+    if (sand) sand.visible = morph > 0.07 && airT < 1;
     A.parts.forEach(pt => {
       const m = pt.m;
       m.visible = !pt.used && morph < 0.7; if (!m.visible) return;                  // the used ones: their twins in drawing 11 draw them from the start
-      const [wait, takes, pace, pull] = pt.tempo, t = smooth(Math.pow(clamp01((morph - wait) / takes), pace));   // the same flight as carried() in the sand's shader
-      vA.copy(pt.home).multiplyScalar(hs); vA.y += heroY;
-      m.position.copy(vA).lerp(goal.set(L.x + pt.home.x * L.s, L.y + pt.home.y * L.s, 0), t * pull).addScaledVector(vB.fromArray(pt.fly), hs * t);
-      m.quaternion.copy(pt.qHome).premultiply(qSw.setFromAxisAngle(vB.copy(pt.turn).normalize(), pt.turn.length() * t));
-      m.scale.setScalar(hs + (L.s - hs) * t);
+      const { sc } = poseSpare(pt, morph); m.position.copy(vA); m.quaternion.copy(qA); m.scale.setScalar(sc);
     });
     // a slow turn of the whole stage keeps the parts reading as solid steel
     scene.rotation.y = swing * T.MathUtils.degToRad(5) * whole + Math.sin(time * 0.15) * 0.05 * (1 - whole) + 0.1 * (1 - whole) + smooth(morph) * (1 - s3) * -0.12;
@@ -818,7 +959,9 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
     scene.rotation.y += rep.x * rep.k * 0.08; scene.rotation.x -= rep.y * rep.k * 0.065;         // the side nearest the pointer leans away from it
     scene.position.set(-rep.x * rep.k * 0.2, -rep.y * rep.k * 0.14, -rep.k * 0.28);              // and the sheet slips aside and sinks back
     renderer.render(scene, camera);
+    if (!shown) { shown = true; requestAnimationFrame(() => { unveil(); setTimeout(prepare, 30); setInterval(prepare, 1500); }); }
   }
+  let shown = false;
   // build every shader before the first frame, so the first scroll does not stall while the GPU compiles
   try { renderer.compile(scene, camera); } catch (e) { }
   // draw only while the stage can be seen and the tab is open; one loop at a time, and no jump in time when it wakes
