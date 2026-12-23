@@ -171,6 +171,24 @@ button { font: inherit; color: inherit; }
   .chapter h2 { font-size: 36px; }
   .chapter p { font-size: 17px; }
 }
+/* iPad and web: the whole story stands on one screen, nothing of it below the edge. Its type size (--fs) is the largest that fits, found in measureStory() */
+@media (min-width: 600px) and (min-height: 600px) {
+  .chapters { -webkit-mask-image: none; mask-image: none; }
+  .chapter { max-width: none; font-size: var(--fs, 14px); }
+  .chapter h2 { font-size: clamp(26px, 2.1em, 44px); margin: 0 0 .4em; }
+  .chapter p { font-size: 1em; line-height: 1.38; margin: 0 0 .5em; }
+  .chapter .drawings-btn { min-height: 0; margin: -10px 0; padding: 10px 0; border: 0; border-radius: 0; font-size: 1em; line-height: 1.42; text-decoration: underline; text-decoration-color: var(--saffron); text-underline-offset: .3em; }
+  .chapter .drawings-btn:hover { background: none; }
+}
+@media (min-width: 821px) and (min-height: 600px) and (orientation: landscape) {
+  .chapters { width: 58%; }
+  .chapter { top: calc(50% + 16px); }
+}
+@media (min-width: 600px) and (min-height: 600px) and (orientation: portrait) {
+  .chapters { height: 57%; }
+  .chapter { top: 0; column-count: 2; column-gap: 32px; }
+  .chapter h2 { column-span: all; }
+}
 /* iPad and web: the three product cards sit in one row */
 @media (min-width: 821px) { .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } .card h3 { font-size: clamp(15px, 1.9vw, 20px); white-space: nowrap; }
   /* the shop is taller, so less black shows while it rises over the pattern; the cards sit in the middle of it */
@@ -191,8 +209,10 @@ button { font: inherit; color: inherit; }
   .contact .ways { margin: 0; }
   .contact .foot { margin-top: clamp(24px, 4vh, 40px); padding-top: 16px; }
   .scrolly { height: 880vh; }
+  @media (min-height: 600px) { .scrolly { height: 655vh; } }   /* the story does not roll here, so its part of the scroll is short */
   .shop { padding-top: clamp(96px, 14vh, 140px); }
 }
+@media (min-width: 600px) and (max-width: 820px) and (min-height: 600px) { .scrolly { height: 497vh; } }
 @media (prefers-reduced-motion: reduce) {
   .cue i { animation: none; }
   .card, .card img { transition: none; animation: none; }
@@ -325,8 +345,9 @@ const calmScroll = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // the pattern comes together by 0.52 and stays whole until the fall begins (the hold): that is where the page 'magnetises' the scroll
 const P = { hero: [0.015, 0.1], morph: [0.012, 0.52], text: [0.44, 0.74], fall: [0.70, 1], rest: 0.6 };
 if (matchMedia('(min-width: 821px)').matches) P.fall = [0.69, 1];   // wide screens: a longer scroll, so the pieces fall slowly and are still in view while Shop comes up
-{   // the story is four screens long: 200vh more scroll, all of it inside the text window (the pattern stays gathered meanwhile), the rest keeps its pace
-  const wide = matchMedia('(min-width: 821px)').matches, sp0 = wide ? 580 : 370, E = 320, X = wide ? 0 : 51,   // X: on phones the transformation gets this much more scroll of its own
+const onePage = matchMedia('(min-width: 600px) and (min-height: 600px)');   // iPad and web: the whole story stands on one screen (the same rule as the stylesheet)
+{   // on phones the story is four screens long: 200vh more scroll, all of it inside the text window (the pattern stays gathered meanwhile), the rest keeps its pace
+  const wide = matchMedia('(min-width: 821px)').matches, sp0 = wide ? 580 : 370, E = onePage.matches ? 60 : 320, X = wide ? 0 : 51,   // X: on phones the transformation gets this much more scroll of its own
     t0 = P.text[0] + 0.05, t1 = P.text[1] - 0.03;
   const m = q => (q * sp0 + Math.min(1, q / t0) * X + (q >= t1 ? E : q > t0 ? (q - t0) / (t1 - t0) * E : 0)) / (sp0 + E + X);
   ['hero', 'morph', 'text', 'fall'].forEach(k => P[k] = P[k].map(m)); P.rest = m(t0);
@@ -394,11 +415,18 @@ const styled = new Map();
 const put = (el, k, v) => { const key = el.id + k; if (styled.get(key) !== v) { styled.set(key, v); el.style[k] = v; } };   // touch the page only when a value really changes
 let storyM = null;   // the text's height against its place, measured once (and again on resize)
 function measureStory() {
-  const H = story.offsetHeight, B = storyBox.clientHeight, centred = getComputedStyle(story).transform !== 'none';
+  const B = storyBox.clientHeight, centred = getComputedStyle(story).transform !== 'none';
+  let whole = false;
+  if (onePage.matches) {   // the largest type with which all of it is on the screen: under the menu, above the progress line
+    const free = centred ? B - 2 * 50 : B - 36, fits = v => { story.style.setProperty('--fs', v + 'px'); return story.offsetHeight <= free; };
+    let v = 18; while (v > 11 && !fits(v)) v -= 0.25;
+    whole = fits(v);
+  }
+  const H = story.offsetHeight;
   const span = Math.max(1, scrolly.offsetHeight - $('stage').offsetHeight);
-  return (storyM = { centred, B, ent: B / span, d: Math.max(0, centred ? H / 2 - 0.42 * B : (parseFloat(getComputedStyle(story).top) || 0) + H - 0.78 * B) });   // the text ends where it ended before, however low it starts
+  return (storyM = { centred, B, ent: B / span, d: whole ? 0 : Math.max(0, centred ? H / 2 - 0.42 * B : (parseFloat(getComputedStyle(story).top) || 0) + H - 0.78 * B) });   // the text ends where it ended before, however low it starts
 }
-{ let w0 = innerWidth; addEventListener('resize', () => { if (innerWidth !== w0) { w0 = innerWidth; storyM = null; } }); }   // phones: the browser bar coming and going is not a new layout
+{ let w0 = innerWidth, h0 = $('stage').clientHeight; addEventListener('resize', () => { const h = $('stage').clientHeight; if (innerWidth !== w0 || (onePage.matches && h !== h0)) { w0 = innerWidth; h0 = h; storyM = null; } }); }   // phones: the browser bar coming and going is not a new layout
 document.fonts && document.fonts.ready.then(() => { storyM = null; });
 let below = 0;    // 1..0: upright screens: until the pieces have risen out of the way the story stands a little lower, so none of them flies across its headline
 let room = 120;   // how far the headline can rise before it would touch the pattern (set by the layout of the scene)
@@ -794,7 +822,7 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
     }
     const cw = B.W + B.w, ch = B.H + B.w;
     if (narrow) { L.s = Math.min(vw * 0.8 / cw, vh * 0.34 / ch); L.x = 0; L.y = vh * 0.28; }
-    else { L.s = Math.min(vw * 0.32 / cw, vh * 0.7 / ch); L.x = -vw * 0.244; L.y = vh * 0.01; }
+    else { L.s = Math.min(vw * (onePage.matches ? 0.29 : 0.32) / cw, vh * 0.7 / ch); L.x = -vw * (onePage.matches ? 0.27 : 0.244); L.y = vh * 0.01; }
   }
   layout(); addEventListener('resize', layout); document.fonts && document.fonts.ready.then(layout);
   if (window.ResizeObserver) new ResizeObserver(layout).observe(stage);
