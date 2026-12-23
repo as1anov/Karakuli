@@ -355,6 +355,7 @@ function measureStory() {
 }
 { let w0 = innerWidth; addEventListener('resize', () => { if (innerWidth !== w0) { w0 = innerWidth; storyM = null; } }); }   // phones: the browser bar coming and going is not a new layout
 document.fonts && document.fonts.ready.then(() => { storyM = null; });
+let landed = 1;   // 0..1: after a quick swipe the pieces are still in the air where the story will stand, and it waits for them (side by side layout only)
 function textAt(p) {
   const h = 1 - seg(p, P.hero[0], P.hero[1]);
   put(hero, 'opacity', h.toFixed(3)); put(hero, 'transform', `translate3d(0,${((1 - h) * -24).toFixed(1)}px,0)`); put(cue, 'opacity', h.toFixed(3));
@@ -365,7 +366,7 @@ function textAt(p) {
   // until it reaches the top of its place where About lands, rolls on at that same speed, and eases to a stop with the link in view.
   const C = 0.75, sK = 2 / (1 + C), glide = k => k < C ? sK * k : sK * k - sK * (k - C) * (k - C) / (2 * (1 - C));
   const k = seg(p, P.rest, kEnd), fout = 1 - seg(p, b - f, b);
-  const fin = m.centred ? seg(p, a, P.rest) : seg(p, e0, e0 + m.ent * 0.35), o = smooth(Math.min(fin, fout));
+  const fin = m.centred ? seg(p, a, P.rest) : seg(p, e0, e0 + m.ent * 0.35), o = smooth(Math.min(fin, fout)) * (m.centred ? landed : 1);
   put(el, 'opacity', o.toFixed(3)); put(el, 'visibility', o > 0.01 ? 'visible' : 'hidden'); put(el, 'pointerEvents', o > 0.5 ? 'auto' : 'none');
   let y;
   if (m.centred) y = m.d - 2 * m.d * glide(k);
@@ -379,6 +380,15 @@ function textAt(p) {
 }
 
 const S = 1 / 100, D = 0.36;   // 100 px of the drawing = 1 unit; parts are 36 px thick
+// WHEN gives the moment (on the scale of the first transition, 0..1) at which the grain of steel at a point goes.
+// The solid and the sand ask the same question, so a grain of sand appears exactly where, and when, a grain of the solid is gone.
+const DUST_WHEN = `
+  float grain(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+  float when(vec3 at, vec3 mid, vec4 eat) {   // eat: when the piece begins to go, how long it takes, and from which end (over its length)
+    float g = grain(floor(at * 26.0) + 50.5);
+    float rag = sin(at.x * 5.1 + at.y * 3.7) + sin(at.y * 6.3 - at.x * 2.9) + 0.7 * sin(at.x * 13.0 - at.y * 9.0) + 0.7 * sin(at.y * 15.0 + at.x * 11.0);   // the ragged edge of the bite
+    return eat.x + eat.y * clamp(0.5 - dot(at.xy - mid.xy, eat.zw), 0.0, 1.0) + 0.007 * (rag + 3.4) + 0.03 * g * g;
+  }`;
 const seeded = s => { let seed = s; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; return { rnd, rr: (a, b) => a + (b - a) * rnd() }; };
 let T;
 try { T = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/+esm'); } catch (e) { document.body.classList.add('no-gl'); }
@@ -412,12 +422,20 @@ if (document.body.classList.contains('no-gl')) {
 }
 
 // ------------------------------------------------------------------ steel, light, and a drawing cut into parts
+// in flight the faces turn through the light: its strongest reflections are pressed down softly, so a face glints and does not burn out to white
+const NO_BURN = `vec3 softer = outgoingLight * 1.12 / sqrt(1.0 + outgoingLight * outgoingLight / 0.3);
+  outgoingLight = mix(outgoingLight, softer, uFlight);
+  #include <opaque_fragment>`;
 function steelMats(shine) {
   const face = new T.MeshStandardMaterial({ color: 0xe9e7e1, roughness: 0.42, metalness: 0.38 });
   const side = face.clone(); side.color.set(0xaeaca5);   // the cut edges are a tone darker than the face
   // front faces win the depth test where another part's side wall ends flush with them, so no specks show along the joints
   Object.assign(face, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
-  if (shine) glinting(face, shine);
+  if (shine) {
+    glinting(face, shine);
+    side.onBeforeCompile = sh => { sh.uniforms.uFlight = shine.uFlight; sh.fragmentShader = 'uniform float uFlight;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', NO_BURN); };
+    side.customProgramCacheKey = () => 'side';
+  }
   return { box: [side, side, side, side, face, face], ext: [face, side] };   // BoxGeometry: +z, -z are groups 4, 5; ExtrudeGeometry: caps, sides
 }
 // A straight bar of reflected light on the front faces: it crosses the pattern, slightly slanted, as the pattern turns.
@@ -427,15 +445,107 @@ function glinting(mat, U) {
     sh.vertexShader = 'uniform float uHalf, uMidY;\nvarying vec2 vSheet;\nvarying float vFront;\n' + sh.vertexShader
       .replace('#include <project_vertex>', `#include <project_vertex>
         vec4 sheetW = modelMatrix * vec4(transformed, 1.0);
-        vSheet = vec2(sheetW.x, sheetW.y - uMidY) / uHalf; vFront = step(0.5, normal.z);`);
-    sh.fragmentShader = 'uniform float uGlint, uGlintX;\nvarying vec2 vSheet;\nvarying float vFront;\n' + sh.fragmentShader
+        vSheet = vec2(sheetW.x, sheetW.y - uMidY) / uHalf; vFront = step(0.5, abs(normal.z));   // either broad face: a bar may land with its back up
+       `);
+    sh.fragmentShader = 'uniform float uGlint, uGlintX, uFlight;\nvarying vec2 vSheet;\nvarying float vFront;\n' + sh.fragmentShader
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float gd = vSheet.x - 0.45 * vSheet.y - uGlintX;
         float thin = gd / 0.07, wide = gd / 0.26;                                     // squared by hand: pow() of a negative number is undefined, and Apple GPUs show it
         float band = exp(-thin * thin) + 0.45 * exp(-wide * wide);                    // a bright line inside a soft halo
-        totalEmissiveRadiance += vec3(0.97, 0.98, 1.0) * uGlint * vFront * band;`);
+        totalEmissiveRadiance += vec3(0.97, 0.98, 1.0) * uGlint * vFront * band;`)
+      .replace('#include <opaque_fragment>', NO_BURN);
   };
   mat.customProgramCacheKey = () => 'glint';
+}
+// ---- the spare pieces turn to sand and the wind takes it.
+function dusting(mat, U) {
+  const before = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+  mat.onBeforeCompile = (sh, gl) => {
+    if (before) before.call(mat, sh, gl);
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = 'attribute vec3 aAt, aMid;\nattribute vec4 aEat;\nvarying vec3 vAt, vMid;\nvarying vec4 vEat;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vAt = aAt; vMid = aMid; vEat = aEat;');
+    sh.fragmentShader = 'uniform highp float uGone;\nvarying highp vec3 vAt, vMid;\nvarying highp vec4 vEat;\n' + DUST_WHEN + '\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (when(vAt, vMid, vEat) < uGone) discard;');
+  };
+  mat.customProgramCacheKey = () => 'dust' + (key.length > 20 ? '' : key);
+  return mat;
+}
+// the sand: thrown over the visible faces of the pieces, in the drawing's own coordinates
+function makeSand(pieces, wide, count, U) {
+  const { rnd, rr } = seeded(23), area = p => p.kind === 'bar' ? p.len : p.kind === 'ring' ? 3 : 0.8, total = pieces.reduce((n, p) => n + area(p), 0);
+  const at = [], seed = [], mid = [], lean = [], eat = [], wind = [], fly = [], pace = [], v = new T.Vector3();
+  pieces.forEach(p => {
+    const box = p.m.geometry.boundingBox || (p.m.geometry.computeBoundingBox(), p.m.geometry.boundingBox), R = box.max.x, n = Math.round(count * area(p) / total);
+    for (let i = 0; i < n; i++) {
+      if (p.kind === 'ring') { const a = rnd() * Math.PI * 2, q = R - rnd() * 0.58; v.set(Math.cos(a) * q, Math.sin(a) * q, D / 2); }
+      else v.set(rr(-1, 1) * box.max.x, rr(-1, 1) * box.max.y, D / 2);
+      if (rnd() < 0.18) v.z = rr(-D / 2, D / 2);
+      v.applyQuaternion(p.qHome).add(p.home); at.push(v.x, v.y, v.z); eat.push(...p.eat); wind.push(...p.wind); fly.push(...p.fly); pace.push(...p.tempo); mid.push(p.home.x, p.home.y, p.home.z); lean.push(p.turn.x, p.turn.y, p.turn.z); seed.push(rnd(), rnd(), rnd(), rnd());
+    }
+  });
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(at, 3)); Object.entries({ aEat: eat, aWind: wind, aPace: pace }).forEach(([k, a]) => g.setAttribute(k, new T.Float32BufferAttribute(a, 4))); g.setAttribute('aFly', new T.Float32BufferAttribute(fly, 3)); g.setAttribute('aSeed', new T.Float32BufferAttribute(seed, 4));
+  g.setAttribute('aMid', new T.Float32BufferAttribute(mid, 3)); g.setAttribute('aLean', new T.Float32BufferAttribute(lean, 3));
+  const sand = new T.Points(g, new T.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false,
+    vertexShader: `uniform float uGone, uAir, uWide, uTime, uPx, uScale;
+      uniform float uEnd, uHeroY; uniform vec2 uTo, uMid; attribute vec3 aMid, aLean, aFly;
+      attribute vec4 aSeed, aEat, aWind, aPace; varying float vA, vTone, vSoft;
+      ${DUST_WHEN}
+      // where the flying piece has this grain at the moment g: the same flight as in frame()
+      vec3 carried(float g) {
+        float u = pow(clamp((g - aPace.x) / aPace.y, 0.0, 1.0), aPace.z), t = u * u * (3.0 - 2.0 * u);
+        float sc = mix(uScale, uEnd, t), an = length(aLean) * t; vec3 ax = normalize(aLean), q = position - aMid;
+        q = q * cos(an) + cross(ax, q) * sin(an) + ax * dot(ax, q) * (1.0 - cos(an));
+        return mix(aMid * uScale + vec3(0.0, uHeroY, 0.0), vec3(uTo + aMid.xy * uEnd, 0.0), t * aPace.w) + aFly * uScale * t + q * sc;
+      }
+      // the air: one slow swirling flow for all the grains, big rolls with small curls in them. It is the curl of a sum of waves, so it folds the dust into wisps and never piles it up
+      vec2 roll(vec2 q, vec2 k, float ph) { return vec2(-k.y, k.x) * cos(dot(k, q) + ph); }
+      vec2 air(vec2 q) {
+        float t = uTime * 0.22;
+        return roll(q, vec2(0.34, 0.21), t) * 1.5 + roll(q, vec2(-0.23, 0.47), 1.7 - t) * 1.2 + roll(q, vec2(0.83, -0.52), 4.1 + t * 1.6) * 0.62
+             + roll(q, vec2(0.58, 1.12), 2.3 - t * 1.8) * 0.46 + roll(q, vec2(-1.9, 1.3), 0.6 + t * 2.4) * 0.2 + roll(q, vec2(1.6, 2.4), 5.2 - t * 2.6) * 0.15;
+      }
+      void main() {
+        float born = when(position, aMid, aEat);
+        // three kinds: a few flakes (heavy, they turn and glint), the sand, and a haze of the finest dust
+        float flake = step(aSeed.w, 0.018), haze = step(0.988, aSeed.w), light = aSeed.y;
+        float a = (uAir - born * 1.35) / (0.24 + 0.21 * aSeed.x), k = clamp(a, 0.0, 1.0);          // the age of the grain, 0..1
+        vec3 p = mix(carried(born), carried(uGone), 0.55 + 0.45 * exp(-5.0 * k)) / uScale;           // it leaves with the speed of its piece, and the air slows it
+        // carried through the air step by step, in one great whirl round the middle of the flying pattern that flings the grains out to every side; the wind takes hold gradually, the lighter the grain the sooner
+        float hold = mix(2.2, 5.0, light) * (1.0 - 0.45 * flake), dt = k / 6.0;
+        vec2 q = p.xy;
+        for (int i = 0; i < 6; i++) {
+          float u = (float(i) + 0.5) * dt, grip = 1.0 - exp(-hold * u);
+          vec2 d = q - uMid; d.y *= 1.5; float far = length(d); vec2 out_ = d / max(far, 0.6), round_ = vec2(-out_.y, out_.x);
+          // every piece has a weather of its own (aWind): the great whirl one way or the other, or a gust that sweeps its sand off to one side, with a blizzard's flutter
+          vec2 gust = aWind.xy, flutter = vec2(-gust.y, gust.x) * sin(u * 9.0 + q.x * 0.5 + q.y * 0.4 + aSeed.x * 1.5) * 0.45;
+          q += dt * grip * uWide * ((round_ * aWind.z * (1.15 - 0.35 * u) + out_ * abs(aWind.z) * (-0.04 + 0.24 * light + 0.2 * u)) * min(1.0, far * 0.16 + 0.15)
+             + (gust + flutter * length(gust)) * aWind.w * (0.6 + 0.8 * light) + air(q) * (0.14 + 0.12 * light));
+        }
+        { // the whirl draws the dust together into two long arms
+          vec2 d = q - uMid; d.y *= 1.5; float far = length(d) + 0.001, turn = atan(d.y, d.x);
+          turn -= 0.42 * max(0.0, aWind.z) * smoothstep(0.05, 0.6, k) * sin(2.0 * turn + 2.4 * log(far + 0.5) - 1.0);
+          q = uMid + far * vec2(cos(turn), sin(turn) / 1.5);
+        }
+        q += (aSeed.xz - 0.5) * 0.9 * k * k;                                                         // and each strays a little by itself
+        p.xy = q; p.z += k * k * (aSeed.z - 0.4) * 7.0;
+        vec4 mv = modelViewMatrix * vec4(p * uScale, 1.0);
+        gl_Position = projectionMatrix * mv;
+        float size = mix(0.022 + 0.022 * aSeed.z * aSeed.z, 0.05 + 0.05 * aSeed.z, flake) * (1.0 - 0.55 * k);
+        size = mix(size, 0.3 + 0.7 * k, haze);
+        float px = uPx * uScale * size / -mv.z;
+        gl_PointSize = max(1.0, px);
+        float fade = 1.0 - smoothstep(0.42, 1.0, k);
+        vA = uGone <= born || a >= 1.0 ? 0.0 : fade * min(1.0, px * px + 0.5);
+        vA *= mix(1.0, 0.045 * smoothstep(0.0, 0.25, k), haze);
+        vSoft = haze;
+        vTone = mix(0.6 + 0.55 * aSeed.x, 0.4 + 0.65 * abs(sin(aSeed.z * 40.0 + k * (9.0 + 8.0 * light))), flake);   // a flake catches the light as it turns
+        if (vA <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      }`,
+    fragmentShader: `varying float vA, vTone, vSoft;
+      void main() { vec2 q = gl_PointCoord - 0.5; float d = dot(q, q) * 4.0; if (d > 1.0) discard; gl_FragColor = vec4(vec3(0.44, 0.43, 0.395) * vTone, vA * mix(1.0, (1.0 - d) * (1.0 - d), vSoft));
+      #include <colorspace_fragment>
+      }` }));
+  sand.frustumCulled = false; return sand;
 }
 function lightUp(scene) {
   scene.add(new T.HemisphereLight(0xf4f3ef, 0x111111, 0.55));
@@ -526,32 +636,70 @@ function startScene() {
   renderer.outputColorSpace = T.SRGBColorSpace;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(26, 1, 0.1, 400);
   lightUp(scene);
-  const shine = { uHalf: { value: 10 }, uMidY: { value: 0 }, uGlint: { value: 0 }, uGlintX: { value: 0 } };
+  const shine = { uHalf: { value: 10 }, uMidY: { value: 0 }, uGlint: { value: 0 }, uGlintX: { value: 0 }, uFlight: { value: 0 } };
   const mats = steelMats(shine);
   const A = buildPattern(svg10, mats, scene);    // the whole pattern of the first screen
   const B = buildPattern(svg11, mats, scene);    // the pattern its pieces build beside the story
 
   // ---- where every part goes. A seeded random keeps the choreography the same on every visit.
-  const { rnd, rr } = seeded(7);
+  const { rnd, rr } = seeded(7), own = seeded(31);
   const randQuat = amp => new T.Quaternion().setFromEuler(new T.Euler(rr(-amp, amp), rr(-amp, amp), rr(-amp, amp)));
   A.parts.forEach(pt => {
     pt.bow = new T.Vector3(rr(-1.8, 1.8), rr(-1.5, 1.5), rr(-2.5, 1.3));     // how far its path bows out on the way
-    pt.qScat = randQuat(0.8).multiply(pt.qHome);   // a gentle lean on the way, never a wild spin
-    pt.d1 = rnd() * 0.26; pt.ph = rnd() * Math.PI * 2;
+    // a gentle lean on the way: out of the plane, hardly within it, so a line keeps its direction; and never with its face to the key light, or it would flash white
+    let lx = rr(-0.8, 0.8), ly = rr(-0.8, 0.8); if (9 * ly + 11 * lx < 0) { lx = -lx; ly = -ly; }
+    if (ly > 0.26) ly = 0.26;                                                 // nor to the light from the other side
+    pt.lean = new T.Quaternion().setFromEuler(new T.Euler(lx, ly, rr(-0.12, 0.12)));
+    pt.d1 = rnd(); pt.ph = rnd() * Math.PI * 2;
   });
-  // every piece of drawing 11 is one of the loose pieces of drawing 10, of the same kind and of a like length: it takes that piece's place
-  // in the air (stretched to its length) and turns into its own as the magnet pulls it home
-  ['bar', 'ring', 'dia'].forEach(kind => {
-    const src = A.parts.filter(p => p.kind === kind).sort((a, b) => a.len - b.len), dst = B.parts.filter(p => p.kind === kind).sort((a, b) => a.len - b.len);
-    dst.forEach((p, j) => { const s = src[dst.length < 2 ? Math.floor(src.length / 2) : Math.round(j * (src.length - 1) / (dst.length - 1))]; p.src = s; s.used = true;
-      // a bar looks the same turned half a circle in its own plane: settle on whichever of the two is nearer to where the piece starts, so it never turns the long way round
-      p.qEnd = p.qHome; if (kind === 'bar') { const flip = p.qHome.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), Math.PI)); if (Math.abs(flip.dot(s.qHome)) > Math.abs(p.qHome.dot(s.qHome))) p.qEnd = flip; } });
+  // every piece of drawing 11 is one of the pieces of drawing 10: of the same kind and direction, of a like length and from a like place, so it hardly has to turn and few paths cross
+  const dirOf = p => { const a = 2 * Math.atan2(p.qHome.z, p.qHome.w); return ((a % Math.PI) + Math.PI) % Math.PI; };
+  const turnBetween = (p, q) => { const d = Math.abs(dirOf(p) - dirOf(q)); return p.kind === 'bar' ? Math.min(d, Math.PI - d) : 0; };
+  // a bar looks the same turned half a circle in its own plane: of the two, the one nearer to where the piece starts, so it never turns the long way round
+  const halfTurn = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), Math.PI);
+  const turned = (q, from) => { const f = q.clone().multiply(halfTurn); return Math.abs(f.dot(from)) > Math.abs(q.dot(from)); };
+  const nearest = (list, cost) => { let best = null, least = Infinity; list.forEach(q => { const c = cost(q); if (c < least) { least = c; best = q; } }); return best; };
+  [...B.parts].sort((a, b) => b.len - a.len).forEach(p => {
+    const same = A.parts.filter(q => q.kind === p.kind), free = same.filter(q => !q.used);
+    p.src = nearest(free.length ? free : same, q => turnBetween(p, q) * 0.8 + Math.abs(p.len - q.len) * 3 + own.rnd() * 2.4 + Math.hypot(p.home.x / B.W - q.home.x / A.W, p.home.y / B.H - q.home.y / A.H) * 9);
+    p.src.used = true;
+    p.qEnd = p.kind === 'bar' && turned(p.qHome, p.src.qHome) ? p.qHome.clone().multiply(halfTurn) : p.qHome;
+  });
+  // the spare pieces turn to sand: steel that crumbles, and the sand itself
+  const dust = { uGone: { value: 0 }, uAir: { value: 0 }, uWide: { value: A.W }, uTime: { value: 0 }, uPx: { value: 1 }, uScale: { value: 1 }, uEnd: { value: 1 }, uHeroY: { value: 0 }, uTo: { value: new T.Vector2() }, uMid: { value: new T.Vector2() } }, spare = A.parts.filter(p => !p.used);
+  { const soft = steelMats(shine); [soft.box[0], soft.box[4]].forEach(m => dusting(m, dust));
+    const v = new T.Vector3();
+    spare.forEach(p => {
+      // a temper of its own for each: when it sets off, how fast, where it drifts, how it turns, when and how long it crumbles and from which end, and what wind takes its sand
+      const w = own.rnd() * Math.PI * 2, far = own.rr(0.8, 5.5), sort = own.rnd(), e = own.rnd() * Math.PI * 2;
+      p.tempo = [own.rr(0, 0.16), own.rr(0.45, 0.95), own.rnd() < 0.5 ? own.rr(0.55, 0.8) : own.rr(1.2, 1.9), own.rr(0.25, 1)];
+      p.fly = [Math.cos(w) * far, Math.sin(w) * far * 0.8, own.rr(-6, 3.5)];
+      p.turn = (own.rnd() < 0.5 ? new T.Vector3(1, own.rr(-0.3, 0.3), 0).applyQuaternion(p.qHome) : new T.Vector3(own.rr(-1, 1), own.rr(-1, 1), own.rr(-0.6, 0.6))).normalize().multiplyScalar(own.rr(0.5, 4) * (own.rnd() < 0.5 ? -1 : 1));
+      const long = Math.max(0.7, p.len), along = new T.Vector3(own.rnd() < 0.5 ? -1 : 1, 0, 0).applyQuaternion(p.qHome), t0 = 0.08 + 0.4 * Math.pow(own.rnd(), 1.3);
+      p.eat = [t0, Math.min(0.61 - t0, (0.05 + 0.045 * long) * own.rr(0.7, 1.5)), along.x / long, along.y / long];
+      p.wind = sort < 0.42 ? [0, 0, own.rr(0.7, 1.1), 0] : sort < 0.6 ? [0, 0, -own.rr(0.5, 0.9), 0] : [Math.cos(e), Math.sin(e) * 0.75, own.rr(-0.15, 0.25), own.rr(0.4, 0.95)];
+      p.m.material = p.kind === 'ring' ? soft.ext : soft.box;
+      const pos = p.m.geometry.attributes.position, n = pos.count, at = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) v.fromBufferAttribute(pos, i).applyQuaternion(p.qHome).add(p.home).toArray(at, i * 3);
+      p.m.geometry.setAttribute('aAt', new T.BufferAttribute(at, 3)); const mid = new Float32Array(n * 3); for (let i = 0; i < n; i++) p.home.toArray(mid, i * 3); p.m.geometry.setAttribute('aMid', new T.BufferAttribute(mid, 3));
+const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i * 4); p.m.geometry.setAttribute('aEat', new T.BufferAttribute(ea, 4));
+    }); }
+  const sand = makeSand(spare, A.W, mobile ? 55000 : 130000, dust); scene.add(sand);
+  // Every line that goes on flies in its own way: its own moment to start, its own pace (some dash off and brake, some hang back and catch up), a path that swings out to one side,
+  // and a turn: most roll round their long axis, some wheel round flat, some only lean
+  B.parts.forEach(p => {
+    p.go = own.rr(0, 0.26); p.takes = own.rr(0.5, 0.71); p.pace = own.rnd() < 0.5 ? own.rr(0.58, 0.8) : own.rr(1.3, 1.9);
+    p.side = own.rr(0.8, 2.6) * (own.rnd() < 0.5 ? -1 : 1); p.lift = own.rr(-3, 3.6);
+    const sort = own.rnd(), way = own.rnd() < 0.5 ? -1 : 1;
+    p.spinAxis = p.kind === 'ring' ? new T.Vector3(0.35, 1, 0).normalize() : sort < 0.6 ? new T.Vector3(1, 0, 0) : sort < 0.85 ? new T.Vector3(0, 0, 1) : null;
+    p.spin = way * Math.PI * (p.kind === 'ring' ? 2 : sort < 0.6 ? (own.rnd() < 0.5 ? 1 : 2) : 1);    // whole or half turns: a bar looks the same after half a turn, so all land square
   });
   const ringB = B.parts.find(p => p.kind === 'ring') || B.parts[0];
   const maxR = Math.max(...B.parts.map(p => p.home.distanceTo(ringB.home)));
   B.parts.forEach(pt => {
     pt.d2 = 0.17 * (pt.home.distanceTo(ringB.home) / maxR) + 0.06 * rnd();   // the cluster grows outward from its ring
     pt.qFall = randQuat(3.2); pt.fall = new T.Vector3(rr(-9, 9), rr(-16, -11), rr(-6, 4));
+    pt.layer = pt === ringB ? 2.4 : rr(-1.8, 1.8);                                                // a depth of its own on the way, so pieces pass by one another and not through
     pt.d3 = rnd() * 0.5; pt.ph = rnd() * Math.PI * 2;
   });
 
@@ -564,7 +712,7 @@ function startScene() {
     const dist = 30; camera.position.set(0, 0, dist); camera.lookAt(0, 0, 0); camera.updateProjectionMatrix();
     const vh = 2 * dist * Math.tan(camera.fov * Math.PI / 360), vw = vh * camera.aspect;
     const narrow = wpx < 820 || hpx > wpx;      // the same rule as the stylesheet: stacked on any upright screen
-    bowK = narrow ? 0.32 : 0.6; tumble = narrow ? 0.4 : 0.7;
+    bowK = narrow ? 0.32 : 0.6; tumble = narrow ? 0.75 : 0.95;
     heroScale = 1.1 * Math.min(vw * (narrow ? (wpx >= 600 ? 0.86 : 0.94) : 0.8) / A.W, vh * (narrow ? 0.34 : 0.46) / A.H);   // the pattern sits in the upper part, the headline has the lower part
     heroY = vh * (narrow ? 0.1 : 0.13);
     const cw = B.W + B.w, ch = B.H + B.w;
@@ -576,7 +724,7 @@ function startScene() {
   addEventListener('orientationchange', () => setTimeout(layout, 300));
 
   const vA = new T.Vector3(), vB = new T.Vector3(), vC = new T.Vector3(), qA = new T.Quaternion();
-  let pv = 0, pvel = 0, last = performance.now();
+  let pv = 0, pvel = 0, last = performance.now(), flight = -1, airT = 0;
   // a point on a bowed path: vA is the start on entry and the point at t on return
   function arc(to, bow, t) {
     vC.copy(vA).lerp(to, 0.5).addScaledVector(bow, bowK);
@@ -602,7 +750,12 @@ function startScene() {
       pvel = (pvel - om * tp) * e; pv = target + (ch + tp) * e; if (Math.abs(target - pv) < 1e-5 && Math.abs(pvel) < 1e-4) { pv = target; pvel = 0; } }
     const p = pv, time = now / 1000;
     textAt(p);
-    const morph = seg(p, ...P.morph), s3 = seg(p, ...P.fall), hs = heroScale;
+    const want = seg(p, ...P.morph), follow = (v, to, secs) => v + Math.max(-dt / secs, Math.min(dt / secs, to - v));
+    if (flight < 0) flight = airT = want;                      // opened half way down the page: no replay
+    flight = follow(flight, want, 3.2); airT = flight;   // however fast the scroll, the flight and its dust take their time and look the same as with a slow one
+    landed = Math.abs(want - flight) < 0.002 ? 1 : smooth(clamp01((flight - 0.74) / 0.25));
+    shine.uFlight.value = smooth(Math.min(1, 3 * Math.sin(Math.PI * flight)));
+    const morph = flight, s3 = seg(p, ...P.fall), hs = heroScale;
     // while the pattern is whole it turns gently, 5 degrees to either side, as one rigid sheet; the turn draws a line of light across it
     const whole = 1 - smooth(clamp01(morph / 0.12)), swing = Math.sin(time * 0.7);
     // settled beside the story, the gathered pattern swings like a boomerang (a sine: slows to a stop at each end, quick through the middle) and the same line of light crosses it
@@ -623,26 +776,16 @@ function startScene() {
       }
       const a = 1 - Math.exp(-dt * (k > rep.k ? 3.8 : 2.2)); rep.k += (k - rep.k) * a; if (k > 0.001) { rep.x += (ux - rep.x) * a; rep.y += (uy - rep.y) * a; }
     }
-    // the pieces that do not go on to drawing 11 loosen, sail after the others and melt into the dark
-    A.parts.forEach(pt => {
-      const m = pt.m;
-      if (pt.used) { m.visible = false; return; }                                  // its twin in drawing 11 draws it from the start
-      const t = ease(clamp01((morph - pt.d1) / 0.74)), loft = Math.sin(Math.PI * Math.min(1, t * 1.15));
-      vA.copy(pt.home).multiplyScalar(hs); vA.y += heroY;
-      goal.set(L.x + pt.home.x * L.s * 0.7, L.y + pt.home.y * L.s * 0.7, -2);   // they follow the others into the new pattern and melt away there
-      arc(goal, pt.bow, t); drift(pt, time, loft);
-      qA.copy(pt.qHome).slerp(pt.qScat, soft(clamp01(t * 1.4)) * tumble);
-      const sc = (hs + (L.s - hs) * t) * (1 - soft(clamp01((t - 0.12) / 0.55)));
-      m.position.copy(vA); m.quaternion.copy(qA); m.scale.setScalar(Math.max(0.0001, sc)); m.visible = sc > 0.002;
-    });
     // each piece of drawing 11 leaves its place in drawing 10, tumbles gently along its arc and settles into the new one
     B.parts.forEach(pt => {
       const m = pt.m, src = pt.src;
-      const t = ease(clamp01((morph - pt.d2) / 0.77)), loft = Math.sin(Math.PI * t);   // follows the scroll, also with reduced motion
+      const t = smooth(Math.pow(clamp01((morph - pt.go) / pt.takes), pt.pace)), loft = Math.sin(Math.PI * t);   // follows the scroll, also with reduced motion
       vA.copy(src.home).multiplyScalar(hs); vA.y += heroY;
       goal.set(L.x + pt.home.x * L.s, L.y + pt.home.y * L.s, 0);
-      arc(goal, src.bow, t); drift(pt, time, loft);
-      qA.copy(src.qHome).slerp(pt.qEnd, soft(t)).slerp(src.qScat, loft * 0.5 * tumble);   // the turn itself starts and ends at rest
+      vB.set(goal.y - vA.y, vA.x - goal.x, 0).normalize();                            // to the side of its way
+      arc(goal, src.bow, t); vA.addScaledVector(vB, pt.side * hs * loft); vA.z += pt.lift * loft; drift(pt, time, loft);
+      qA.copy(src.qHome).slerp(pt.qEnd, soft(t)).premultiply(qSw.identity().slerp(src.lean, loft * tumble));
+      if (pt.spinAxis) qA.multiply(qSw.setFromAxisAngle(pt.spinAxis, pt.spin * smooth(clamp01((t - 0.06) / 0.86))));
       const sc = hs + (L.s - hs) * t, stretch = pt.kind === 'bar' ? (src.len * hs * (1 - t) + pt.len * L.s * t) / (pt.len * sc) : 1;
       if (s3 > 0) {
         const k3 = clamp01((s3 - pt.d3 * 0.6) / 0.55), kf = k3 * k3;            // they let go and fall
@@ -654,6 +797,20 @@ function startScene() {
         vB.set(L.x, L.y, 0); vA.sub(vB).applyQuaternion(qSw).add(vB); qA.premultiply(qSw);
       }
       m.position.copy(vA); m.quaternion.copy(qA); m.scale.set(sc * stretch, sc, sc); m.visible = true;
+    });
+    // the spare pieces set off with all the others, a little behind them, and crumble on the way; the sand they shed goes on the same way, and farther
+    dust.uGone.value = morph; dust.uAir.value = airT * 1.35; dust.uTime.value = time; dust.uScale.value = hs; dust.uEnd.value = L.s; dust.uHeroY.value = heroY; dust.uTo.value.set(L.x, L.y);
+    { const t = ease(morph); dust.uMid.value.set(L.x * t, heroY + (L.y - heroY) * t).divideScalar(hs); }
+    dust.uPx.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
+    sand.visible = morph > 0.07 && airT < 1;
+    A.parts.forEach(pt => {
+      const m = pt.m;
+      m.visible = !pt.used && morph < 0.7; if (!m.visible) return;                  // the used ones: their twins in drawing 11 draw them from the start
+      const [wait, takes, pace, pull] = pt.tempo, t = smooth(Math.pow(clamp01((morph - wait) / takes), pace));   // the same flight as carried() in the sand's shader
+      vA.copy(pt.home).multiplyScalar(hs); vA.y += heroY;
+      m.position.copy(vA).lerp(goal.set(L.x + pt.home.x * L.s, L.y + pt.home.y * L.s, 0), t * pull).addScaledVector(vB.fromArray(pt.fly), hs * t);
+      m.quaternion.copy(pt.qHome).premultiply(qSw.setFromAxisAngle(vB.copy(pt.turn).normalize(), pt.turn.length() * t));
+      m.scale.setScalar(hs + (L.s - hs) * t);
     });
     // a slow turn of the whole stage keeps the parts reading as solid steel
     scene.rotation.y = swing * T.MathUtils.degToRad(5) * whole + Math.sin(time * 0.15) * 0.05 * (1 - whole) + 0.1 * (1 - whole) + smooth(morph) * (1 - s3) * -0.12;
