@@ -402,6 +402,7 @@ function measureStory() {
 document.fonts && document.fonts.ready.then(() => { storyM = null; });
 let below = 0;    // 1..0: upright screens: until the pieces have risen out of the way the story stands a little lower, so none of them flies across its headline
 let room = 120;   // how far the headline can rise before it would touch the pattern (set by the layout of the scene)
+let clear = 1;    // 1..0: beside the pattern (wide screens) the flying pieces need the headline's place, so it makes way for them
 let headline = -1;   // 1..0: how much of the headline is still there; beside the pattern it never goes faster than in a second
 let climb = -1, climbV = 0, textDt = 0;   // how far the story has risen from the bottom edge, 0..1. It follows the scroll a little softened
 let landed = 1;   // 0..1: after a quick swipe the pieces are still in the air where the story will stand, and it waits for them (side by side layout only)
@@ -416,11 +417,11 @@ function textAt(p) {
   const u = seg(p, e0, P.rest);
   if (climb < 0 || !textDt) climb = u;
   else {
-    const aim = Math.max(-1, Math.min(1, (u - climb) * 8)), g = 9 * textDt;
+    const aim = Math.max(-1, Math.min(1, (u - climb) * 3.5)), g = 4 * textDt;
     climbV += Math.max(-g, Math.min(g, aim - climbV)); climb = clamp01(climb + climbV * textDt); if (Math.abs(u - climb) < 0.001 && Math.abs(climbV) < 0.02) { climb = u; climbV = 0; }
   }
   const goes = 1 - seg(p, P.hero[0], P.hero[1]); headline = headline < 0 || !textDt ? goes : headline + Math.max(-textDt / 0.7, Math.min(textDt / 0.7, goes - headline));
-  const h = smooth(headline);
+  const h = smooth(headline) * (m.centred ? clear : 1);
   const lift = (1 - h) * (m.centred ? 32 : Math.min(70, room));   // it never reaches the pattern
   put(hero, 'opacity', h.toFixed(3)); put(hero, 'transform', `translate3d(0,${(-lift).toFixed(1)}px,0)`); put(cue, 'opacity', h.toFixed(3));
   const at = q => P.morph[0] + (P.morph[1] - P.morph[0]) * q, fin = m.centred ? seg(p, at(0.45), at(0.8)) : clamp01(climb / 0.12), o = smooth(Math.min(fin, fout)) * (m.centred ? clamp01(landed * 1.5) : 1);
@@ -800,7 +801,8 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
   addEventListener('orientationchange', () => setTimeout(layout, 300));
 
   const vA = new T.Vector3(), vB = new T.Vector3(), vC = new T.Vector3(), qA = new T.Quaternion();
-  let pv = 0, pvel = 0, last = performance.now(), flight = -1, flightV = 0, airT = 0, sway = -1, swayFrom = 0;
+  const BURST = 0.4;   // the moment of the flight at which the whole drawing is in the air
+  let pv = 0, pvel = 0, last = performance.now(), flight = -1, flightV = 0, burst = false, airT = 0, sway = -1, swayFrom = 0;
   // a point on a bowed path: vA is the start on entry and the point at t on return
   function arc(to, bow, t) {
     vC.copy(vA).lerp(to, 0.5).addScaledVector(bow, bowK);
@@ -903,16 +905,18 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
       pvel = (pvel - om * tp) * e; pv = target + (ch + tp) * e; if (Math.abs(target - pv) < 1e-5 && Math.abs(pvel) < 1e-4) { pv = target; pvel = 0; } }
     const p = pv, time = now / 1000;
     textDt = dt; textAt(p);
-    const q = seg(p, ...P.morph), asked = 0.85 * (1 - (1 - q) ** 1.9) + 0.15 * q,   // the first swipe tears the drawing well apart; the coming together takes the rest of the way
-      want = ready || flight ? (asked > 0.99 ? 1 : asked < 0.004 ? 0 : asked) : 0;   // the first flight waits the moment it takes to plan it
+    // The drawing is either whole or fully shattered, never a little askew: the slightest scroll sets off the burst, and it plays itself out; from there the scroll gathers the pieces.
+    // Back at the very top it comes together again
+    const q = seg(p, ...P.morph), px = p * (scrolly.offsetHeight - sh); if (px > 14) burst = true; else if (px < 6) burst = false;
+    const asked = burst ? BURST + (1 - BURST) * q : 0, want = ready || flight ? (asked > 0.99 ? 1 : asked) : 0;   // the first flight waits the moment it takes to plan it
     if (flight < 0) flight = airT = want;                      // opened half way down the page: no replay
-    {   // the scroll plays the flight: it goes when the page goes and, a moment later, softly stops when it stops. Only a jump (the About link, a scroll bar) is slowed down
-      const top = 1 / 1.6, aim = Math.max(-top, Math.min(top, (want - flight) * 7));
-      flightV += Math.max(-9 * dt, Math.min(9 * dt, aim - flightV)); flight = clamp01(flight + flightV * dt);
+    {   // the scroll leads the flight, and the flight carries on for about a second after the swipe before it comes to rest. The last stretch, home, is never drawn out
+      const tear = burst && flight < BURST, top = tear ? 1 / 1.3 : 1 / 2.6, soon = (tear ? 5 : 2.4) * dt, gap = want - flight, near = want >= 1 || want <= 0 ? 0.2 : 0, aim = Math.sign(gap) * Math.min(top, Math.max(near, Math.abs(gap) * 3));
+      flightV += Math.max(-soon, Math.min(soon, aim - flightV)); flight = clamp01(flight + flightV * dt);
       if (((want >= 1 || want <= 0) && flight === want) || (Math.abs(want - flight) < 0.0015 && Math.abs(flightV) < 0.02)) { flight = want; flightV = 0; }
       airT = flight;
     }
-    landed = smooth(clamp01((flight - 0.42) / 0.55)); below = 1 - smooth(clamp01((flight - 0.3) / 0.45));
+    landed = smooth(clamp01((flight - 0.42) / 0.55)); below = 1 - smooth(clamp01((flight - 0.3) / 0.45)); clear = 1 - smooth(clamp01((flight - 0.06) / 0.3));
     shine.uFlight.value = smooth(Math.min(1, 3 * Math.sin(Math.PI * flight)));
     const morph = flight, s3 = seg(p, ...P.fall), hs = heroScale;
     // while the pattern is whole it turns gently, 5 degrees to either side, as one rigid sheet; the turn draws a line of light across it
