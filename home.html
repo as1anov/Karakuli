@@ -177,7 +177,7 @@ button { font: inherit; color: inherit; }
   .chapters { -webkit-mask-image: none; mask-image: none; }
   .chapter { max-width: none; font-size: var(--fs, 14px); }
   .chapter h2 { font-size: clamp(26px, 2.1em, 44px); margin: 0 0 .4em; }
-  .chapter p { font-size: 1em; line-height: 1.38; margin: 0 0 .5em; }
+  .chapter p { font-size: calc(1em - var(--cut, 0px)); line-height: 1.38; margin: 0 0 .5em; }
   .chapter .drawings-btn { min-height: 40px; margin-top: 4px; font-size: max(13px, 1em); }
 }
 @media (min-width: 821px) and (min-height: 600px) and (orientation: landscape) {
@@ -421,9 +421,10 @@ function measureStory() {
   const B = storyBox.clientHeight, centred = getComputedStyle(story).transform !== 'none';
   let whole = false;
   if (onePage.matches) {   // the largest type with which all of it is on the screen: under the menu, above the progress line
-    const free = centred ? B - 2 * 44 : B - 36, fits = v => { story.style.setProperty('--fs', v + 'px'); return story.offsetHeight <= free; };
+    const free = centred ? B - 2 * 44 : B - 36, fits = v => { story.style.setProperty('--cut', '0px'); story.style.setProperty('--fs', v + 'px'); return story.offsetHeight <= free; };
     let v = 18; while (v > 11 && !fits(v)) v -= 0.25;
     whole = fits(v);
+    story.style.setProperty('--cut', '1px');   // the body text is set 1px smaller than the largest that fits; the headline and the link keep their size
   }
   const H = story.offsetHeight;
   const span = Math.max(1, scrolly.offsetHeight - $('stage').offsetHeight);
