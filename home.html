@@ -65,7 +65,7 @@ button { font: inherit; color: inherit; }
 /* ---------- the pattern story: a pinned stage ---------- */
 .stage { transition: opacity .9s ease; }
 .boot .stage, .boot .nav { opacity: 0; }
-.scrolly { position: relative; height: 670vh; background: var(--ink); color: var(--paper); }
+.scrolly { position: relative; height: 790vh; background: var(--ink); color: var(--paper); }
 .stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
 #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; transform: translateZ(0); }
 .fallback { position: absolute; inset: 0; display: none; place-items: center; padding: 12vh var(--pad); }
@@ -326,9 +326,11 @@ const calmScroll = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const P = { hero: [0.015, 0.1], morph: [0.03, 0.52], text: [0.44, 0.74], fall: [0.70, 1], rest: 0.6 };
 if (matchMedia('(min-width: 821px)').matches) P.fall = [0.69, 1];   // wide screens: a longer scroll, so the pieces fall slowly and are still in view while Shop comes up
 {   // the story is four screens long: 200vh more scroll, all of it inside the text window (the pattern stays gathered meanwhile), the rest keeps its pace
-  const wide = matchMedia('(min-width: 821px)').matches, sp0 = wide ? 580 : 370, E = 320, t0 = P.text[0] + 0.05, t1 = P.text[1] - 0.03;
-  const m = q => (q * sp0 + (q >= t1 ? E : q > t0 ? (q - t0) / (t1 - t0) * E : 0)) / (sp0 + E);
+  const wide = matchMedia('(min-width: 821px)').matches, sp0 = wide ? 580 : 370, E = 320, X = wide ? 0 : 145,   // X: on phones the transformation gets this much more scroll of its own
+    t0 = P.text[0] + 0.05, t1 = P.text[1] - 0.03;
+  const m = q => (q * sp0 + Math.min(1, q / t0) * X + (q >= t1 ? E : q > t0 ? (q - t0) / (t1 - t0) * E : 0)) / (sp0 + E + X);
   ['hero', 'morph', 'text', 'fall'].forEach(k => P[k] = P[k].map(m)); P.rest = m(t0);
+  P.hero = [0.05, 0.36].map(q => P.morph[0] + (P.rest - P.morph[0]) * q);   // the headline stays while the first pieces come loose, and goes out slowly
   P.morph[1] = Math.min(P.morph[1], P.rest);   // the pattern is whole by the place About lands on, however one gets there
 }
 const clamp01 = v => Math.max(0, Math.min(1, v)), seg = (v, a, b) => clamp01((v - a) / (b - a));
@@ -353,19 +355,21 @@ if (location.hash === '#about') {
   if (document.readyState !== 'complete') addEventListener('load', () => { go(); setTimeout(go, 120); }, { once: true });
 }
 
-// Touch: between the first screen and the story one swipe is one step. However hard the flick, the page glides to the place where the story stands and stops there;
-// the next swipe scrolls on as usual. (The browser's own fling cannot be stopped on the way, so over this stretch the finger is followed by hand.)
+// Touch: the scroll itself plays the transformation. Over this stretch the finger is followed by hand: the page goes with it, coasts a little when it lifts, and stops.
+// However hard the flick, it does not run past the place where the story stands; the next swipe scrolls on as usual. (The browser's own fling cannot be held back.)
 {
-  const box = $('stage'), top0 = () => scrolly.offsetTop, jump = y => scrollTo({ top: y, behavior: 'instant' });
+  const box = $('stage'), top0 = () => scrolly.offsetTop, jump = y => scrollTo({ top: y, behavior: 'instant' }), TAU = 380;
   let g = null, run = 0, runTo = 0;
   const stop = () => { cancelAnimationFrame(run); run = 0; };
-  const glide = to => {
-    stop(); const from = scrollY, t0 = performance.now(), ms = calmScroll ? 1 : Math.min(950, 420 + Math.abs(to - from) * 0.5); runTo = to;
-    const step = now => { const t = clamp01((now - t0) / ms); jump(from + (to - from) * (1 - (1 - t) ** 3)); run = t < 1 ? requestAnimationFrame(step) : 0; };
+  const coast = v => {   // v: px per ms
+    stop(); v = Math.max(-1.9, Math.min(1.9, v)); if (Math.abs(v) < 0.05 || calmScroll) return;
+    const from = scrollY, to = Math.max(top0(), Math.min(aboutTop(), from + v * TAU)), far = to - from; if (Math.abs(far) < 1) return;
+    const tau = Math.max(90, far / v), t0 = performance.now(); runTo = to;                      // starts at the finger's speed and dies away, softly also at either end
+    const step = now => { const left = far * Math.exp(-(now - t0) / tau); jump(to - left); if (Math.abs(left) > 0.6) run = requestAnimationFrame(step); else { jump(to); run = 0; } };
     run = requestAnimationFrame(step);
   };
   box.addEventListener('touchstart', e => {
-    const again = run && runTo > top0();                       // a second swipe while the page is still gliding to the story: let it go on past it
+    const again = run && runTo >= aboutTop() - 2;              // another swipe while the page is already coming to rest at the story: let it go on past it
     if (run) stop();
     const t = e.touches[0]; g = e.touches.length > 1 || again ? null : { x: t.clientX, y: t.clientY, from: scrollY, held: false, last: t.clientY, at: e.timeStamp, v: 0 };
   }, { passive: true });
@@ -380,12 +384,7 @@ if (location.hash === '#about') {
     const dt = Math.max(1, e.timeStamp - g.at); g.v = 0.6 * (g.last - t.clientY) / dt + 0.4 * g.v; g.last = t.clientY; g.at = e.timeStamp;
     jump(Math.max(top0(), Math.min(rest, g.from + up)));
   }, { passive: false });
-  const lift = () => {
-    if (!g || !g.held) { g = null; return; }
-    const moved = g.last !== undefined ? g.y - g.last : 0, rest = aboutTop(), mid = scrollY > (top0() + rest) / 2;
-    const down = Math.abs(g.v) > 0.15 ? g.v > 0 : Math.abs(moved) > 40 ? moved > 0 : mid;
-    g = null; glide(down ? rest : top0());
-  };
+  const lift = e => { if (g && g.held) coast(e.timeStamp - g.at > 90 ? 0 : g.v); g = null; };   // the finger rested before it lifted: no coasting
   box.addEventListener('touchend', lift, { passive: true }); box.addEventListener('touchcancel', lift, { passive: true });
 }
 
@@ -404,12 +403,12 @@ document.fonts && document.fonts.ready.then(() => { storyM = null; });
 let below = 0;    // 1..0: upright screens: until the pieces have risen out of the way the story stands a little lower, so none of them flies across its headline
 let room = 120;   // how far the headline can rise before it would touch the pattern (set by the layout of the scene)
 let headline = -1;   // 1..0: how much of the headline is still there; beside the pattern it never goes faster than in a second
-let climb = -1, climbV = 0, textDt = 0;   // how far the story has risen from the bottom edge, 0..1. It follows the scroll, but never faster than its own calm pace
+let climb = -1, climbV = 0, textDt = 0;   // how far the story has risen from the bottom edge, 0..1. It follows the scroll a little softened
 let landed = 1;   // 0..1: after a quick swipe the pieces are still in the air where the story will stand, and it waits for them (side by side layout only)
 function textAt(p) {
   // the story is one text: it fades in, and when it is taller than its place it rolls up slowly with the scroll, then fades out
   const a = P.text[0], b = P.text[1], f = (b - a) * 0.1, el = story;
-  const m = storyM || measureStory(), kEnd = b - f - (b - a) * 0.22, e0 = P.hero[0] * 0.5;   // the story sets off while the headline is still going out: the lower part of the screen is never left empty
+  const m = storyM || measureStory(), kEnd = b - f - (b - a) * 0.22, e0 = P.morph[0] + (P.rest - P.morph[0]) * 0.34;   // the story sets off when the headline is all but gone and the new pattern begins to take shape
   // One continuous motion, its speed never jumps (upright screens): the text climbs in from the bottom edge, slowing smoothly
   // until it reaches the top of its place where About lands, rolls on at that same speed, and eases to a stop with the link in view.
   const C = 0.75, sK = 2 / (1 + C), glide = k => k < C ? sK * k : sK * k - sK * (k - C) * (k - C) / (2 * (1 - C));
@@ -417,20 +416,20 @@ function textAt(p) {
   const u = seg(p, e0, P.rest);
   if (climb < 0 || !textDt) climb = u;
   else {
-    const up = 1 / 2.5, aim = Math.max(-1 / 0.7, Math.min(up, (u - climb) * 6)), g = (aim < climbV ? 6 : 2.6) * textDt;
+    const aim = Math.max(-1, Math.min(1, (u - climb) * 8)), g = 9 * textDt;
     climbV += Math.max(-g, Math.min(g, aim - climbV)); climb = clamp01(climb + climbV * textDt); if (Math.abs(u - climb) < 0.001 && Math.abs(climbV) < 0.02) { climb = u; climbV = 0; }
   }
-  const goes = 1 - seg(p, P.hero[0], P.hero[1]); headline = headline < 0 || !textDt ? goes : headline + Math.max(-textDt / 1.1, Math.min(textDt / 0.8, goes - headline));
-  const h = m.centred ? smooth(headline) : 1 - smooth(clamp01((climb - 0.02) / 0.22));
-  const lift = m.centred ? (1 - h) * 32 : room * Math.tanh(m.B * (1 - (1 - climb) ** 2.8) / room);   // upright screens: the headline and the story move up as one sheet, the headline goes out just under the pattern
+  const goes = 1 - seg(p, P.hero[0], P.hero[1]); headline = headline < 0 || !textDt ? goes : headline + Math.max(-textDt / 0.7, Math.min(textDt / 0.7, goes - headline));
+  const h = smooth(headline);
+  const lift = (1 - h) * (m.centred ? 32 : Math.min(70, room));   // it never reaches the pattern
   put(hero, 'opacity', h.toFixed(3)); put(hero, 'transform', `translate3d(0,${(-lift).toFixed(1)}px,0)`); put(cue, 'opacity', h.toFixed(3));
-  const at = q => P.morph[0] + (P.morph[1] - P.morph[0]) * q, fin = m.centred ? seg(p, at(0.45), at(0.8)) : clamp01((climb - 0.03) / 0.12), o = smooth(Math.min(fin, fout)) * (m.centred ? clamp01(landed * 1.5) : 1);
+  const at = q => P.morph[0] + (P.morph[1] - P.morph[0]) * q, fin = m.centred ? seg(p, at(0.45), at(0.8)) : clamp01(climb / 0.12), o = smooth(Math.min(fin, fout)) * (m.centred ? clamp01(landed * 1.5) : 1);
   put(el, 'opacity', o.toFixed(3)); put(el, 'visibility', o > 0.01 ? 'visible' : 'hidden'); put(el, 'pointerEvents', o > 0.5 ? 'auto' : 'none');
   let y;
   if (m.centred) y = m.d - 2 * m.d * glide(k) + (1 - landed) ** 2 * m.B * 0.5;   // beside the pattern: rises from below as the pattern lands
   else {
     const L = P.rest - e0, vr = m.d * sK * L / Math.max(1e-6, kEnd - P.rest);   // at the top of the climb its speed is the roll's starting speed
-    y = m.B * (1 - climb) ** 2.8 + (p >= P.rest ? -m.d * glide(k) : vr * (1 - u) * u * u);
+    y = m.B * (1 - climb) ** 2 + (p >= P.rest ? -m.d * glide(k) : vr * (1 - u) * u * u);
   }
   if (!m.centred) y += below * climb * m.B * 0.17;
   put(el, 'translate', `0 ${y.toFixed(1)}px`);
@@ -906,9 +905,9 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
     textDt = dt; textAt(p);
     const asked = seg(p, ...P.morph), want = ready || flight ? (asked > 0.99 ? 1 : asked < 0.004 ? 0 : asked) : 0;   // the first flight waits the moment it takes to plan it
     if (flight < 0) flight = airT = want;                      // opened half way down the page: no replay
-    {   // however fast the scroll, the flight takes its time; it gathers speed and slows down softly, also when the finger stops half way
-      const top = 1 / 3.3, aim = want >= 1 ? top : want <= 0 ? -top : Math.max(-top, Math.min(top, (want - flight) * 5));
-      flightV += Math.max(-1.6 * dt, Math.min(1.6 * dt, aim - flightV)); flight = clamp01(flight + flightV * dt);
+    {   // the scroll plays the flight: it goes when the page goes and, a moment later, softly stops when it stops. Only a jump (the About link, a scroll bar) is slowed down
+      const top = 1 / 1.6, aim = Math.max(-top, Math.min(top, (want - flight) * 7));
+      flightV += Math.max(-9 * dt, Math.min(9 * dt, aim - flightV)); flight = clamp01(flight + flightV * dt);
       if (((want >= 1 || want <= 0) && flight === want) || (Math.abs(want - flight) < 0.0015 && Math.abs(flightV) < 0.02)) { flight = want; flightV = 0; }
       airT = flight;
     }
