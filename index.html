@@ -10815,12 +10815,18 @@ function makeMirrorReflection(geo) {
         vcam.up.set(0, 1, 0).applyQuaternion(camera.quaternion).reflect(n);
         vcam.lookAt(tgt); vcam.projectionMatrix.copy(camera.projectionMatrix); vcam.projectionMatrixInverse.copy(camera.projectionMatrixInverse); vcam.updateMatrixWorld();
         texM.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(vcam.projectionMatrix).multiply(vcam.matrixWorldInverse).multiply(mesh.matrixWorld);
-        const prevT = renderer.getRenderTarget(), prevC = renderer.clippingPlanes, prevS = renderer.shadowMap.autoUpdate, prevX = renderer.xr.enabled;
+        const prevT = renderer.getRenderTarget(), prevS = renderer.shadowMap.autoUpdate, prevX = renderer.xr.enabled;
         mesh.userData.busy = true; mesh.visible = false;
-        renderer.clippingPlanes = [plane.clone().translate(tmp.copy(n).multiplyScalar(-0.5))];   // only what is in front of the glass
+        // Only what is in front of the glass: the near plane of the mirrored camera itself is laid on the glass (an oblique near plane, 0.5 mm behind it).
+        // Not renderer.clippingPlanes: this picture is drawn in the middle of the main one, and three.js r160 goes on clipping the rest of the main
+        // picture with them, which cut off part of the soft colour change on the bends (a step along the shelf, moving with the view).
+        const vp = plane.clone().translate(tmp.copy(n).multiplyScalar(-0.5)).applyMatrix4(vcam.matrixWorldInverse), pe = vcam.projectionMatrix.elements;
+        const cl = new T.Vector4(vp.normal.x, vp.normal.y, vp.normal.z, vp.constant);
+        const q = new T.Vector4((Math.sign(cl.x) + pe[8]) / pe[0], (Math.sign(cl.y) + pe[9]) / pe[5], -1, (1 + pe[10]) / pe[14]);
+        cl.multiplyScalar(2 / cl.dot(q)); pe[2] = cl.x; pe[6] = cl.y; pe[10] = cl.z + 1; pe[14] = cl.w;
         renderer.shadowMap.autoUpdate = false; renderer.xr.enabled = false;
         try { renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, vcam); }
-        finally { renderer.setRenderTarget(prevT); renderer.clippingPlanes = prevC; renderer.shadowMap.autoUpdate = prevS; renderer.xr.enabled = prevX; mesh.visible = true; mesh.userData.busy = false; }
+        finally { renderer.setRenderTarget(prevT); renderer.shadowMap.autoUpdate = prevS; renderer.xr.enabled = prevX; mesh.visible = true; mesh.userData.busy = false; }
     };
     mesh.dispose = () => { rt.dispose(); mat.dispose(); };
     mesh.getRenderTarget = () => rt;
