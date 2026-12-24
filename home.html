@@ -830,7 +830,7 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
     if (narrow) { L.s = Math.min(vw * 0.8 / cw, vh * 0.34 / ch); L.x = 0; L.y = vh * 0.28; }
     if (narrow && wpx < 600) {   // phones: the gathered pattern stands halfway between the menu and the story's headline
       const top = $('nav').offsetHeight - 16, title = storyBox.offsetTop + story.offsetTop;   // under the menu's words ... the headline's top, where About lands
-      if (title > top) L.y = vh * (0.5 - ((top + title) / 2 - 0.028 * hpx) / hpx);   // (a little above the exact middle: it looks right there)
+      if (title > top) L.y = vh * (0.5 - ((top + title) / 2 - 0.028 * hpx - 5) / hpx);   // (a little above the exact middle: it looks right there)
     }
     else { L.s = Math.min(vw * (onePage.matches ? 0.29 : 0.32) / cw, vh * 0.7 / ch); L.x = -vw * (onePage.matches ? 0.28 : 0.244); L.y = vh * 0.01; }
   }
