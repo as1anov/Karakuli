@@ -579,7 +579,7 @@ function makeSand(pieces, wide, count, U) {
   g.setAttribute('position', new T.Float32BufferAttribute(at, 3)); Object.entries({ aEat: eat, aWind: wind, aPace: pace }).forEach(([k, a]) => g.setAttribute(k, new T.Float32BufferAttribute(a, 4))); g.setAttribute('aFly', new T.Float32BufferAttribute(fly, 3)); g.setAttribute('aSeed', new T.Float32BufferAttribute(seed, 4));
   g.setAttribute('aMid', new T.Float32BufferAttribute(mid, 3)); g.setAttribute('aLean', new T.Float32BufferAttribute(lean, 3));
   const sand = new T.Points(g, new T.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false,
-    vertexShader: `uniform float uGone, uAir, uWide, uTime, uPx, uScale;
+    vertexShader: `uniform float uGone, uAir, uWide, uTime, uPx, uScale, uGrain;
       uniform float uEnd, uHeroY; uniform vec2 uTo, uMid; attribute vec3 aMid, aLean, aFly;
       attribute vec4 aSeed, aEat, aWind, aPace; varying float vA, vTone, vSoft;
       ${DUST_WHEN}
@@ -627,88 +627,13 @@ function makeSand(pieces, wide, count, U) {
         gl_Position = projectionMatrix * mv;
         float size = mix(0.022 + 0.022 * aSeed.z * aSeed.z, 0.05 + 0.05 * aSeed.z, flake) * (1.0 - 0.55 * k);
         size = mix(size, 0.3 + 0.7 * k, haze);
-        float px = uPx * uScale * size / -mv.z;
+        float px = uPx * uScale * uGrain * size / -mv.z;
         gl_PointSize = max(1.0, px);
         float fade = 1.0 - smoothstep(0.42, 1.0, k);
         vA = uGone <= born || a >= 1.0 ? 0.0 : fade * min(1.0, px * px + 0.5);
         vA *= mix(1.0, 0.045 * smoothstep(0.0, 0.25, k), haze);
         vSoft = haze;
         vTone = mix(0.6 + 0.55 * aSeed.x, 0.4 + 0.65 * abs(sin(aSeed.z * 40.0 + k * (9.0 + 8.0 * light))), flake);   // a flake catches the light as it turns
-        if (vA <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-      }`,
-    fragmentShader: `varying float vA, vTone, vSoft;
-      void main() { vec2 q = gl_PointCoord - 0.5; float d = dot(q, q) * 4.0; if (d > 1.0) discard; gl_FragColor = vec4(vec3(0.44, 0.43, 0.395) * vTone, vA * mix(1.0, (1.0 - d) * (1.0 - d), vSoft));
-      #include <colorspace_fragment>
-      }` }));
-  sand.frustumCulled = false; return sand;
-}
-// ---- past the story the gathered pattern crumbles into the same sand, and whirls carry it off to every side
-const CRUMBLE_WHEN = DUST_WHEN + `
-  float goAt(vec3 at, vec2 half_) {   // the bite goes from the upper left downwards, with the same ragged edge
-    vec2 n = at.xy / half_;
-    float order = clamp(0.36 * (1.0 - n.y) + 0.14 * (n.x + 1.0), 0.0, 1.0), g = grain(floor(at * 26.0) + 50.5);
-    float rag = sin(at.x * 5.1 + at.y * 3.7) + sin(at.y * 6.3 - at.x * 2.9) + 0.7 * sin(at.x * 13.0 - at.y * 9.0) + 0.7 * sin(at.y * 15.0 + at.x * 11.0);
-    return 0.03 + 0.42 * order + 0.012 * (rag + 3.4) + 0.03 * g * g;
-  }`;
-// the steel of the gathered pattern: eaten away where the sand has already left
-function crumbling(mat, U) {
-  const before = mat.onBeforeCompile, key = mat.customProgramCacheKey();
-  mat.onBeforeCompile = (sh, gl) => {
-    if (before) before.call(mat, sh, gl);
-    Object.assign(sh.uniforms, U);
-    sh.vertexShader = 'attribute vec3 aHere;\nvarying vec3 vHere;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vHere = aHere;');
-    sh.fragmentShader = 'uniform highp float uGone;\nuniform highp vec2 uHalfB;\nvarying highp vec3 vHere;\n' + CRUMBLE_WHEN + '\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (goAt(vHere, uHalfB) < uGone) discard;');
-  };
-  mat.customProgramCacheKey = () => 'crumble' + key;
-}
-function makeCrumble(pieces, count, U) {
-  const { rnd, rr } = seeded(71), area = p => p.kind === 'bar' ? p.len : p.kind === 'ring' ? 3 : 0.8, total = pieces.reduce((n, p) => n + area(p), 0);
-  const at = [], seed = [], v = new T.Vector3();
-  pieces.forEach(p => {
-    const box = p.m.geometry.boundingBox || (p.m.geometry.computeBoundingBox(), p.m.geometry.boundingBox), R = box.max.x, n = Math.round(count * area(p) / total);
-    for (let i = 0; i < n; i++) {
-      if (p.kind === 'ring') { const a = rnd() * Math.PI * 2, q = R - rnd() * 0.58; v.set(Math.cos(a) * q, Math.sin(a) * q, D / 2); }
-      else v.set(rr(-1, 1) * box.max.x, rr(-1, 1) * box.max.y, D / 2);
-      if (rnd() < 0.18) v.z = rr(-D / 2, D / 2);
-      v.applyQuaternion(p.qEnd).add(p.home); at.push(v.x, v.y, v.z); seed.push(rnd(), rnd(), rnd(), rnd());
-    }
-  });
-  const g = new T.BufferGeometry();
-  g.setAttribute('position', new T.Float32BufferAttribute(at, 3)); g.setAttribute('aSeed', new T.Float32BufferAttribute(seed, 4));
-  const sand = new T.Points(g, new T.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false,
-    vertexShader: `uniform float uGone, uTime, uPx, uEnd, uSize; uniform vec2 uTo, uHalfB; attribute vec4 aSeed; varying float vA, vTone, vSoft;
-      ${CRUMBLE_WHEN}
-      vec2 roll(vec2 q, vec2 k, float ph) { return vec2(-k.y, k.x) * cos(dot(k, q) + ph); }
-      vec2 air(vec2 q) {
-        float t = uTime * 0.22;
-        return roll(q, vec2(0.34, 0.21), t) * 1.5 + roll(q, vec2(-0.23, 0.47), 1.7 - t) * 1.2 + roll(q, vec2(0.83, -0.52), 4.1 + t * 1.6) * 0.62
-             + roll(q, vec2(0.58, 1.12), 2.3 - t * 1.8) * 0.46 + roll(q, vec2(-1.9, 1.3), 0.6 + t * 2.4) * 0.2 + roll(q, vec2(1.6, 2.4), 5.2 - t * 2.6) * 0.15;
-      }
-      vec2 whirl(vec2 q, vec2 c, float s) { vec2 d = q - c; return s * vec2(-d.y, d.x) * exp(-dot(d, d) * 1.3); }
-      void main() {
-        float born = goAt(position, uHalfB);
-        float flake = step(aSeed.w, 0.018), haze = step(0.988, aSeed.w), light = aSeed.y;
-        float k = clamp((uGone - born) / (0.22 + 0.2 * aSeed.x), 0.0, 1.0);          // the age of the grain, 0..1
-        float R = uHalfB.x, dt = k / 8.0;
-        vec2 q = position.xy / R, aim = q + (aSeed.xz - 0.5) * 1.1; aim /= length(aim) + 0.001;   // its own way out
-        for (int i = 0; i < 8; i++) {
-          float u = (float(i) + 0.5) * dt, grip = 1.0 - exp(-mix(3.0, 7.0, light) * u);
-          vec2 go = whirl(q, vec2(-0.8, 0.75), 6.5) + whirl(q, vec2(0.95, 0.2), -6.5) + whirl(q, vec2(-0.55, -0.95), -5.5) + whirl(q, vec2(0.6, 1.5), 5.0) + whirl(q, vec2(0.5, -1.45), 5.0)
-                  + aim * (0.35 + 1.7 * light * light) + air(q * 5.0) * 0.3;
-          q += go * dt * grip;
-        }
-        q += (aSeed.zx - 0.5) * 0.25 * k * k;
-        vec3 p = vec3(uTo + q * R * uEnd, position.z * uEnd + k * k * (aSeed.z - 0.4) * 7.0);
-        vec4 mv = modelViewMatrix * vec4(p, 1.0);
-        gl_Position = projectionMatrix * mv;
-        float size = mix(0.022 + 0.022 * aSeed.z * aSeed.z, 0.05 + 0.05 * aSeed.z, flake) * (1.0 - 0.55 * k);
-        size = mix(size, 0.3 + 0.7 * k, haze);
-        float px = uPx * uSize * size / -mv.z;
-        gl_PointSize = max(1.0, px);
-        vA = uGone <= born || k >= 1.0 ? 0.0 : (1.0 - smoothstep(0.42, 1.0, k)) * min(1.0, px * px + 0.5);
-        vA *= mix(1.0, 0.045 * smoothstep(0.0, 0.25, k), haze);
-        vSoft = haze;
-        vTone = mix(0.6 + 0.55 * aSeed.x, 0.4 + 0.65 * abs(sin(aSeed.z * 40.0 + k * (9.0 + 8.0 * light))), flake);
         if (vA <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       }`,
     fragmentShader: `varying float vA, vTone, vSoft;
@@ -838,7 +763,7 @@ function startScene() {
     p.qEnd = p.kind === 'bar' && turned(p.qHome, p.src.qHome) ? p.qHome.clone().multiply(halfTurn) : p.qHome;
   });
   // the spare pieces turn to sand: steel that crumbles, and the sand itself
-  const dust = { uGone: { value: 0 }, uAir: { value: 0 }, uWide: { value: A.W }, uTime: { value: 0 }, uPx: { value: 1 }, uScale: { value: 1 }, uEnd: { value: 1 }, uHeroY: { value: 0 }, uTo: { value: new T.Vector2() }, uMid: { value: new T.Vector2() } }, spare = A.parts.filter(p => !p.used);
+  const dust = { uGone: { value: 0 }, uAir: { value: 0 }, uWide: { value: A.W }, uTime: { value: 0 }, uPx: { value: 1 }, uScale: { value: 1 }, uGrain: { value: 1 }, uEnd: { value: 1 }, uHeroY: { value: 0 }, uTo: { value: new T.Vector2() }, uMid: { value: new T.Vector2() } }, spare = A.parts.filter(p => !p.used);
   { const soft = steelMats(shine); [soft.box[0], soft.box[4]].forEach(m => dusting(m, dust));
     const v = new T.Vector3();
     spare.forEach(p => {
@@ -857,19 +782,26 @@ function startScene() {
       p.m.geometry.setAttribute('aAt', new T.BufferAttribute(at, 3)); const mid = new Float32Array(n * 3); for (let i = 0; i < n; i++) p.home.toArray(mid, i * 3); p.m.geometry.setAttribute('aMid', new T.BufferAttribute(mid, 3));
 const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i * 4); p.m.geometry.setAttribute('aEat', new T.BufferAttribute(ea, 4));
     }); }
-  // the gathered pattern has steel of its own, which crumbles past the story
-  const crumb = { uGone: { value: 0 }, uTime: dust.uTime, uPx: dust.uPx, uEnd: dust.uEnd, uSize: dust.uScale, uTo: dust.uTo, uHalfB: { value: new T.Vector2(B.W / 2, B.H / 2) } };
-  { const own_ = steelMats(shine); new Set([own_.box, own_.ext].flat()).forEach(m => crumbling(m, crumb));
-    const v = new T.Vector3();
+  // past the story the gathered pattern comes apart the same way: its pieces fly off to every side, turning, and crumble to sand on the way.
+  // All in the pattern's own coordinates (its middle is 0, 0), so the shaders of the first sand serve here too
+  const crumb = { uGone: { value: 0 }, uAir: { value: 0 }, uWide: { value: B.H * 1.5 }, uTime: dust.uTime, uPx: dust.uPx, uScale: dust.uEnd, uGrain: { value: 1 }, uEnd: dust.uEnd, uHeroY: { value: 0 }, uTo: { value: new T.Vector2() }, uMid: { value: new T.Vector2() } };
+  { const steel = steelMats(shine), v = new T.Vector3(), die = seeded(91); new Set([steel.box, steel.ext].flat()).forEach(m => dusting(m, crumb));
     B.parts.forEach(p => {
-      const pos = p.m.geometry.attributes.position, n = pos.count, at = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) v.fromBufferAttribute(pos, i).applyQuaternion(p.qEnd).add(p.home).toArray(at, i * 3);
-      p.m.geometry.setAttribute('aHere', new T.BufferAttribute(at, 3));
-      p.m.material = p.kind === 'ring' ? own_.ext : own_.box;
+      const w = Math.atan2(p.home.y, p.home.x) + die.rr(-0.6, 0.6), far = B.H * die.rr(0.35, 1), sort = die.rnd(), e = w + die.rr(-0.7, 0.7), wait = die.rr(0, 0.14);
+      p.tempo = [wait, die.rr(0.6, 0.86), die.rr(0.8, 1.3), 0];
+      p.fly = [Math.cos(w) * far, Math.sin(w) * far, die.rr(-0.4, 0.3) * B.H];
+      p.turn = new T.Vector3(die.rr(-1, 1), die.rr(-1, 1), die.rr(-0.8, 0.8)).normalize().multiplyScalar(die.rr(2.5, 6) * (die.rnd() < 0.5 ? -1 : 1));
+      const long = Math.max(0.7, p.len), along = new T.Vector3(die.rnd() < 0.5 ? -1 : 1, 0, 0).applyQuaternion(p.qHome), t0 = wait + 0.13 + 0.2 * die.rnd();
+      p.eat = [t0, Math.min(0.61 - t0, (0.1 + 0.045 * long) * die.rr(0.8, 1.4)), along.x / long, along.y / long];
+      p.wind = sort < 0.4 ? [0, 0, die.rr(0.6, 1), 0] : sort < 0.6 ? [0, 0, -die.rr(0.5, 0.9), 0] : [Math.cos(e), Math.sin(e) * 0.85, die.rr(-0.2, 0.25), die.rr(0.4, 0.9)];
+      const pos = p.m.geometry.attributes.position, n = pos.count, at = new Float32Array(n * 3), mid = new Float32Array(n * 3), ea = new Float32Array(n * 4);
+      for (let i = 0; i < n; i++) { v.fromBufferAttribute(pos, i).applyQuaternion(p.qEnd).add(p.home).toArray(at, i * 3); p.home.toArray(mid, i * 3); ea.set(p.eat, i * 4); }
+      p.m.geometry.setAttribute('aAt', new T.BufferAttribute(at, 3)); p.m.geometry.setAttribute('aMid', new T.BufferAttribute(mid, 3)); p.m.geometry.setAttribute('aEat', new T.BufferAttribute(ea, 4));
+      p.m.material = p.kind === 'ring' ? steel.ext : steel.box;
     }); }
   let grit = null;
   let sand = null;   // made just after the first picture is on the screen: it is not needed for it, and takes a moment
-  const addSand = () => { sand = makeSand(spare, A.W, mobile ? 55000 : 130000, dust); sand.visible = false; scene.add(sand); grit = makeCrumble(B.parts, mobile ? 40000 : 90000, crumb); grit.visible = false; scene.add(grit); try { renderer.compile(scene, camera); } catch (e) { } };
+  const addSand = () => { sand = makeSand(spare, A.W, mobile ? 55000 : 130000, dust); sand.visible = false; scene.add(sand); grit = makeSand(B.parts, B.W, mobile ? 45000 : 100000, crumb); grit.visible = false; scene.add(grit); try { renderer.compile(scene, camera); } catch (e) { } };
   // Every line that goes on flies in its own way: its own moment to start, its own pace (some dash off and brake, some hang back and catch up), a path that swings out to one side,
   // and a turn: most roll round their long axis, some wheel round flat, some only lean
   B.parts.forEach(p => {
@@ -915,12 +847,12 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
     }
     const cw = B.W + B.w, ch = B.H + B.w;
     if (narrow) { L.s = Math.min(vw * 0.8 / cw, vh * 0.34 / ch); L.x = 0; L.y = vh * 0.28; }
+    else { L.s = Math.min(vw * (onePage.matches ? 0.29 : 0.32) / cw, vh * 0.7 / ch); L.x = -vw * (onePage.matches ? 0.28 : 0.244); L.y = vh * 0.01; }
     if (narrow && wpx < 600) {   // phones: the gathered pattern stands halfway between the menu and the story's headline
       const top = $('nav').offsetHeight - 16, title = storyBox.offsetTop + story.offsetTop;   // under the menu's words ... the headline's top, where About lands
       if (title > top) L.y = vh * (0.5 - ((top + title) / 2 - 0.028 * hpx - 7) / hpx);   // (a little above the exact middle: it looks right there)
       L.x = -8 * vh / hpx;   // and 8px left of the middle
     }
-    else { L.s = Math.min(vw * (onePage.matches ? 0.29 : 0.32) / cw, vh * 0.7 / ch); L.x = -vw * (onePage.matches ? 0.28 : 0.244); L.y = vh * 0.01; }
   }
   layout(); addEventListener('resize', layout); document.fonts && document.fonts.ready.then(layout);
   if (window.ResizeObserver) new ResizeObserver(layout).observe(stage);
@@ -964,6 +896,12 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
     vA.x += fx * heroScale * t; vA.y += fy * heroScale * t; deepen(fz * heroScale * smooth(clamp01(u / 0.2)));
     qA.copy(pt.qHome).premultiply(qSw.setFromAxisAngle(vB.copy(pt.turn).normalize(), pt.turn.length() * t));
     return { sc: heroScale + (L.s - heroScale) * t, stretch: 1, t, u };
+  }
+  function comeApart(pt, g) {   // the same flight as carried() in the sand's shader, off from the place in the gathered pattern
+    const [wait, takes, pace] = pt.tempo, u = clamp01((g - wait) / takes), t = smooth(Math.pow(clamp01((u - 0.08) / 0.92), pace)), z = pt.fly[2] * L.s * smooth(clamp01(u / 0.2)), k = 1 - z / 30;
+    const hx = pt.home.x * L.s, hy = pt.home.y * L.s;
+    vA.x += (hx + pt.fly[0] * L.s * t) * k - hx; vA.y += (hy + pt.fly[1] * L.s * t) * k - z * 0.2 - hy; vA.z += z;
+    qA.premultiply(qSw.setFromAxisAngle(vB.copy(pt.turn).normalize(), pt.turn.length() * t));
   }
   // ---- nobody flies through anybody. Once for this screen, before the first flight, every piece is walked along its way against all those already placed, as boxes,
   // and gets a depth at which it meets none of them (if there is none, a calmer turn is tried, then the depth with the fewest touches is taken).
@@ -1073,18 +1011,21 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
     // each piece of drawing 11 leaves its place in drawing 10, tumbles gently along its arc and settles into the new one
     B.parts.forEach(pt => {
       const m = pt.m, { sc, stretch } = poseLine(pt, morph);                       // follows the scroll, also with reduced motion
+      if (s3 > 0) comeApart(pt, s3);
       if (rest > 0) {   // the swing: the whole cluster turns about its own vertical axis
         qSw.setFromAxisAngle(yAxis, swing * T.MathUtils.degToRad(10) * rest);
         vB.set(L.x, L.y, 0); vA.sub(vB).applyQuaternion(qSw).add(vB); qA.premultiply(qSw);
       }
-      m.position.copy(vA); m.quaternion.copy(qA); m.scale.set(sc * stretch, sc, sc); m.visible = s3 < 0.62;
+      m.position.copy(vA); m.quaternion.copy(qA); m.scale.set(sc * stretch, sc, sc); m.visible = s3 < 0.72;
     });
     // the spare pieces set off with all the others, a little behind them, and crumble on the way; the sand they shed goes on the same way, and farther
     dust.uGone.value = morph; dust.uAir.value = airT * 1.35; dust.uTime.value = time; dust.uScale.value = hs; dust.uEnd.value = L.s; dust.uHeroY.value = heroY; dust.uTo.value.set(L.x, L.y);
     { const t = ease(morph); dust.uMid.value.set(L.x * t, heroY + (L.y - heroY) * t).divideScalar(hs); }
     dust.uPx.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
     if (sand) sand.visible = morph > 0.07 && airT < 1;
-    crumb.uGone.value = s3; if (grit) grit.visible = s3 > 0.02 && s3 < 1;
+    if (s3 > 0) shine.uFlight.value = Math.max(shine.uFlight.value, smooth(Math.min(1, s3 * 8)));   // no face burns out white as it turns
+    crumb.uGone.value = s3; crumb.uAir.value = s3 * 1.35; crumb.uGrain.value = Math.min(1, hs / L.s * 1.15);
+    if (grit) { grit.visible = s3 > 0.02 && s3 < 1; grit.position.set(L.x, L.y, 0); }
     A.parts.forEach(pt => {
       const m = pt.m;
       m.visible = !pt.used && morph < 0.7; if (!m.visible) return;                  // the used ones: their twins in drawing 11 draw them from the start
