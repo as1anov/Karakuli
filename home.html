@@ -824,6 +824,7 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
         heroScale = Math.min(heroScale, Math.max(0.6 * heroScale, (low - high) / ((box.hi - box.lo) * px)));
         heroY += (bottom() - low) / px;
       }
+      if (wpx < 600 || matchMedia('(pointer: coarse)').matches) heroY += 5 / px;   // phones and iPads: 5px higher
       room = Math.max(24, hero.offsetTop - bottom() - 14);
     }
     const cw = B.W + B.w, ch = B.H + B.w;
