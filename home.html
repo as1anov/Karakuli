@@ -827,7 +827,7 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
   let grit = null;
   const shopEl = $('shop');
   let sand = null;   // made just after the first picture is on the screen: it is not needed for it, and takes a moment
-  const addSand = () => { sand = makeSand(spare, A.W, mobile ? 55000 : 130000, dust); sand.visible = false; scene.add(sand); grit = makeSand(B.parts, B.W, mobile ? (tablet ? 100000 : 60000) : 150000, crumb, true); grit.visible = false; scene.add(grit); try { renderer.compile(scene, camera); } catch (e) { } };
+  const addSand = () => { sand = makeSand(spare, A.W, mobile ? 55000 : 130000, dust); sand.visible = false; scene.add(sand); grit = makeSand(B.parts, B.W, mobile ? (tablet ? 70000 : 42000) : 105000, crumb, true); grit.visible = false; scene.add(grit); try { renderer.compile(scene, camera); } catch (e) { } };
   // Every line that goes on flies in its own way: its own moment to start, its own pace (some dash off and brake, some hang back and catch up), a path that swings out to one side,
   // and a turn: most roll round their long axis, some wheel round flat, some only lean
   B.parts.forEach(p => {
