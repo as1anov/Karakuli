@@ -11126,6 +11126,10 @@ function applyMaterial() {
     if (m.grain && !R.grain) { R.grain = makeGrainTexture(R.lite); try { const mx = R.renderer.capabilities.getMaxAnisotropy(); if (mx) R.grain.anisotropy = Math.min(16, mx); } catch (e) {} }
     const tx = m.brushed ? R.brush : (m.grain ? R.grain : null);
     mat.roughnessMap = m.grain ? R.grain.second : tx; mat.bumpMap = tx; mat.bumpScale = m.grain ? 3.2 : 0.35;
+    // black textured coat (RAL 9005) only: black has no shades of its own, so with the weak reflection above the whole piece was one flat silhouette. The room's soft light on its
+    // grain is what shows a bend and the texture; the paint's colour stays, and so does every other colour and finish
+    { const h = String(S.color || m.color).replace('#', ''), l = h.length === 6 ? [0, 2, 4].reduce((a, i, k) => a + [0.299, 0.587, 0.114][k] * parseInt(h.substr(i, 2), 16), 0) : 255;
+      if (m.grain && l < 30) { mat.envMapIntensity = 0.75; mat.roughness = 0.6; mat.bumpScale = 5.5; } }
     mat.needsUpdate = true;
     if (R.pieces) R.pieces.forEach(p => { if (p) p.receiveShadow = !m.gloss; });
     if (R.strips) R.strips.forEach(l => (l || []).forEach(st => { st.mesh.receiveShadow = st.mesh2.receiveShadow = !m.gloss; }));   // a glossy sheet must not shadow itself: the shadow-map depth steps showed as triangles on its flat faces
