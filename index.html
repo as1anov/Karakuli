@@ -9546,7 +9546,7 @@ function paintWood() {
 function woodSwatchesHTML() {
     if (modelInfo().key !== 'mirror') return '';
     const cur = S.wood || 'oak';
-    return Object.entries(WOODS).map(([k, w]) => `<button class="v3-chip v3-mc${k === cur ? ' on' : ''}" data-wood="${k}" title="Backing: ${w.name}"><i class="v3-mdot" style="background:linear-gradient(160deg, rgb(${w.l}) 0 45%, rgb(${w.d}) 46% 52%, rgb(${w.l}) 53%)"></i><span>${w.name}</span></button>`).join('');
+    return Object.entries(WOODS).map(([k, w]) => `<button class="v3-chip v3-mc${k === cur ? ' on' : ''}" data-wood="${k}" title="Backing: ${w.name}"><i class="v3-mdot" style="background:${matTile(k)}"></i><span>${w.name}</span></button>`).join('');
 }
 
 function flipMask(m) {
@@ -11918,20 +11918,19 @@ function ensureCss() {
     #v3-fx { top: calc(var(--rtop) + var(--tb) + var(--tpad) * 2 + 10px); bottom: auto; max-height: calc(100% - var(--rtop) - var(--tb) - 140px); }
     #v3d-title, #v3d-title { top: calc(var(--rtop) + var(--tb) + 30px); }
     #v3-name { pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-    /* Material section of the mirror: two labelled rows, metal and wood */
-    #v3d-panel #v3-mats.two { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: 8px; }
-    #v3d-panel #v3-mats.two .v3-mrow { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: inherit; min-width: 0; }
-    #v3d-panel #v3-mats.two .v3-mrow > .v3-chip { width: auto; flex: 0 0 auto; }
-    #v3d-panel .v3-sec:has(#v3-mats.two), #v3d-panel .v3-sec:has(#v3-mats.two) .v3-body { height: auto !important; max-height: none !important; }
-    #v3d-panel #v3-mats.two .v3-chip { height: 48px; } #v3d-panel #v3-mats.two .v3-mdot { width: 40px; height: 40px; }
-    /* only the swatches (the name shows at the top when one is picked); the window is exactly as wide as the toolbar under it */
+    /* Material section of the mirror: one row, the metals, a divider, the woods; the seven tiles share the width of the toolbar under it, so no gaps are left */
+    #v3d-panel #v3-mats.two { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 0; }
+    #v3d-panel #v3-mats.two .v3-chip { flex: none; width: auto; min-width: 0; height: auto; padding: 0 !important; }
     #v3d-panel #v3-mats.two .v3-chip > span { display: none !important; }
-    #v3d-panel #v3-mats.two .v3-mrow { display: grid !important; grid-template-columns: repeat(4, 1fr); justify-items: center; }
-    #v3d-panel #v3-mats.two .v3-mrow > .v3-chip { padding: 0 !important; }
+    #v3d-panel #v3-mats.two .v3-mdot { width: min(48px, calc((var(--railw) - 90px) / 7)); height: auto; aspect-ratio: 1; }
+    .v3-mdiv { flex: none; width: 1px; height: 38px; background: var(--border-color); }
+    /* the pictures of the materials, and a ring round the chosen one (each group has one) */
+    #v3d-panel #v3-mats .v3-chip.v3-mc, #v3d-panel #v3-mats .v3-chip.v3-mc.on { border: 0; background: none; box-shadow: none; overflow: visible; }
+    #v3d-panel #v3-mats .v3-mdot { border-radius: 12px !important; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18) !important; }
+    #v3d-panel #v3-mats .v3-chip.on .v3-mdot { box-shadow: 0 0 0 2px var(--bg-color), 0 0 0 4px var(--text-color), inset 0 0 0 1px rgba(0,0,0,.18) !important; }
     #v3d-panel.v3-glass[data-act="mat"]:has(#v3-mats.two) .v3-sec[data-sec="mat"] .v3-body { width: 100% !important; max-width: none !important; box-sizing: border-box; margin: 0 !important; }
     #v3d-panel.v3-glass[data-act="mat"]:has(#v3-mats.two) #v3-mats.two { width: 100% !important; max-width: none !important; }
     #v3d-panel.v3-glass[data-act="mat"]:has(#v3-mats.two) { width: var(--railw) !important; max-width: var(--railw) !important; min-width: 0 !important; left: var(--railx) !important; right: auto !important; transform: none !important; }
-    #v3d-panel #v3-mats.two .v3-mlab { flex: 0 0 46px; font-style: normal; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: color-mix(in srgb, var(--text-color) 50%, transparent); }
     @media (min-width: 744px) { #v3-trow { min-height: calc(var(--tb) + var(--tpad) * 2 + 2px); } #v3d-title, #v3d-title { top: var(--rtop); left: 20px; right: auto; max-width: max(96px, calc(50% - 280px)); } #v3d-title #v3-info { margin-top: -20px; } }
     @keyframes v3bar { from { opacity: 0; transform: translateY(14px) scale(0.96); } to { opacity: 1; transform: none; } }
     @keyframes v3item { from { opacity: 0; transform: translateY(8px) scale(0.55); } to { opacity: 1; transform: none; } }
@@ -12250,9 +12249,9 @@ function syncUI() {
     $('v3-cols').onclick = async e => { const b = e.target.closest('[data-c]'); if (!b) return; if (await pickColour(b.dataset.c || null)) ralToast(); };
     ensureSel();
     {
-        const metal = allowedMats().map(k => `<button class="v3-chip v3-mc${k === S.mat ? ' on' : ''}" data-m="${k}"><i class="v3-mdot" style="background:${matDot(k)}"></i><span>${MATS[k].short || MATS[k].name}</span></button>`).join(''), wood = woodSwatchesHTML();
+        const metal = allowedMats().map(k => `<button class="v3-chip v3-mc${k === S.mat ? ' on' : ''}" data-m="${k}"><i class="v3-mdot" style="background:${matTile(k)}"></i><span>${MATS[k].short || MATS[k].name}</span></button>`).join(''), wood = woodSwatchesHTML();
         $('v3-mats').classList.toggle('two', !!wood); railVars(); requestAnimationFrame(railVars);
-        $('v3-mats').innerHTML = wood ? `<div class="v3-mrow">${metal}</div><div class="v3-mrow">${wood}</div>` : metal;
+        $('v3-mats').innerHTML = wood ? metal + '<i class="v3-mdiv"></i>' + wood : metal;
     }
     $('v3-ts').innerHTML = allowedThick().map(t => `<button class="v3-chip v3-tk${t === S.t ? ' on' : ''}" data-t="${t}"><span>${t}<small class="mm">mm</small></span><i style="--bar:${Math.max(2, Math.round(t * 2))}px"></i></button>`).join('');
     $('v3-sum-mat').textContent = MATS[S.mat].name; $('v3-sum-thick').textContent = S.t + ' mm';
@@ -12269,26 +12268,39 @@ function syncUI() {
         : '<svg viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>';
 }
 
-// the swatch of a finish: steel, flat paint, grainy, glossy: each reads differently at a glance (and takes the chosen colour)
-function matDot(k) {
-    const base = S.color || MATS[k].color;
-    if (k === 'steel') return 'linear-gradient(135deg, #cfd1d4, #9b9ea3)';
-    if (MATS[k].grain) return `radial-gradient(rgba(255,255,255,.4) 0.7px, transparent 1px) 0 0/3.4px 3.4px, radial-gradient(rgba(0,0,0,.4) 0.7px, transparent 1px) 1.7px 1.7px/3.4px 3.4px, ${base}`;
-    if (MATS[k].gloss) return `radial-gradient(ellipse 36% 22% at 32% 24%, rgba(255,255,255,.95), rgba(255,255,255,0)), linear-gradient(160deg, rgba(255,255,255,.28), rgba(0,0,0,.4)), ${base}`;
-    return `radial-gradient(circle at 35% 30%, rgba(255,255,255,.14), rgba(255,255,255,0) 60%), ${base}`;
+// Little pictures of the materials, made once in the browser: brushed steel, the grain of a textured coat, a smooth gloss coat with one clean light on it, and wood with its grain running up in arches
+const TILES = {};
+function matTile(k) {   // a paint takes the chosen colour
+    const paint = k === 'textured' || k === 'gloss', hue = paint ? String(S.color || MATS[k].color).toLowerCase() : '', id = k + hue;
+    if (TILES[id]) return TILES[id];
+    const N = 144, c = document.createElement('canvas'); c.width = c.height = N;
+    const x2 = c.getContext('2d'), im = x2.createImageData(N, N);
+    const h = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); }, sm = t => t * t * (3 - 2 * t);
+    const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = sm(x - i), v = sm(y - j); return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v; };
+    const grain = (u, v) => vn(u * 40, v * 40) * 0.6 + vn(u * 70 + 9, v * 70) * 0.4, w = WOODS[k], ink = /^#[0-9a-f]{6}$/.test(hue) ? [1, 3, 5].map(i => parseInt(hue.substr(i, 2), 16)) : [22, 22, 22], deep = 0.3 * ink[0] + 0.59 * ink[1] + 0.11 * ink[2] < 60;
+    const f = w ? (x, y) => {
+        const dark = w.l[0] < 70, L = dark ? w.l.map(v => v + 34) : w.l, u = (x - 0.46) * 1.15;
+        const arch = Math.sqrt(u * u * 5.2 + 0.05) - y * 0.62 + (vn(x * 3 + 4, y * 2) - 0.5) * 0.14, t = Math.pow(0.5 + 0.5 * Math.sin(arch * 34), 2.2), fib = vn(x * 70, y * 3.2) * 0.3, m = Math.min(1, t * (dark ? 0.7 : 0.62) + fib * 0.5);
+        return L.map((v, i) => v + (w.d[i] - v) * m);
+    } : k === 'steel' ? (x, y, j) => { const l = 176 + ((vn(x * 3, j * 0.9) - 0.5) * 34 + (h(7, j) - 0.5) * 16) * 0.75 + Math.exp(-((x + y * 0.35 - 0.55) ** 2) / 0.03) * 46; return [l, l + 2, l + 5]; }
+      : k === 'gloss' ? (x, y) => { const e = Math.max(0, Math.min(1, (0.86 - x - y) / 0.02)); return ink.map(v => (v + (deep ? 8 : -v * 0.07)) * (1 - e) + (v + (255 - v) * (deep ? 0.3 : 0.45)) * e); }
+      : (x, y) => { const l = (grain(x - 0.012, y - 0.012) - grain(x + 0.012, y + 0.012)) * (deep ? 105 : 75) + (deep ? 22 : 0) + (1 - x - y) * (deep ? 16 : 10); return ink.map(v => v + l); };
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const q = f(i / N, j / N, j), o = 4 * (j * N + i); im.data[o] = q[0]; im.data[o + 1] = q[1]; im.data[o + 2] = q[2]; im.data[o + 3] = 255; }
+    x2.putImageData(im, 0, 0);
+    return (TILES[id] = `url(${c.toDataURL()}) center / cover`);
 }
 let ralTimer = 0;
 function finishToast() {   // choosing a finish writes its name at the top, like the RAL pick
     let el = document.getElementById('v3-ral');
     if (!el) { el = document.createElement('div'); el.id = 'v3-ral'; document.getElementById('v3d').appendChild(el); }
-    el.innerHTML = `<i style="background:${matDot(S.mat)}"></i>${MATS[S.mat].name}`; el.classList.add('show');
+    el.innerHTML = `<i style="background:${matTile(S.mat)}"></i>${MATS[S.mat].name}`; el.classList.add('show');
     clearTimeout(ralTimer); ralTimer = setTimeout(() => el.classList.remove('show'), 2200);
 }
 function woodToast() {   // the wood's name at the top, like a finish
     const w = WOODS[S.wood || 'oak']; if (!w) return;
     let el = document.getElementById('v3-ral');
     if (!el) { el = document.createElement('div'); el.id = 'v3-ral'; document.getElementById('v3d').appendChild(el); }
-    el.innerHTML = `<i style="background:linear-gradient(160deg, rgb(${w.l}) 0 45%, rgb(${w.d}) 46% 52%, rgb(${w.l}) 53%)"></i>${w.name}`; el.classList.add('show');
+    el.innerHTML = `<i style="background:${matTile(S.wood || 'oak')}"></i>${w.name}`; el.classList.add('show');
     clearTimeout(ralTimer); ralTimer = setTimeout(() => el.classList.remove('show'), 2200);
 }
 // the toolbar's size and place, for the Material window of the mirror (same width as the toolbar)
