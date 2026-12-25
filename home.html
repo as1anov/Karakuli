@@ -312,7 +312,7 @@ import { PRODUCTS, img, contactLinks } from '/shop.js';
 // ------------------------------------------------------------------ shop cards: each opens its own product page
 const $ = id => document.getElementById(id);
 // the shop rises over the stage by its own height, or by a whole screen if it is taller: when it is lower than the screen no strip of the stage is left showing under the page
-{ const shopEl = $('shop'), setOv = () => document.documentElement.style.setProperty('--ov', Math.min(shopEl.offsetHeight, innerHeight) + 'px');
+{ const shopEl = $('shop'), setOv = () => document.documentElement.style.setProperty('--ov', Math.min(shopEl.offsetHeight, $('stage').offsetHeight) + 'px');   // against the pinned stage, which keeps its height: measured against the window, the shop jumped by the height of Safari's bar in the middle of a scroll
   new ResizeObserver(setOv).observe(shopEl); addEventListener('resize', setOv); setOv(); }
 $('cards').innerHTML = PRODUCTS.map(p => `
   <a class="card" href="/shop/${p.key}" aria-label="${p.name}: see it in 3D, choose options and pre-order">
@@ -347,18 +347,21 @@ const calmScroll = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // morph: the pieces of drawing 10 flow, without stopping, into drawing 11 beside the story · fall: drawing 11 lets go
 // the pattern comes together by 0.52 and stays whole until the fall begins (the hold): that is where the page 'magnetises' the scroll
 const P = { hero: [0.015, 0.1], morph: [0.012, 0.52], text: [0.44, 0.74], fall: [0.70, 1], rest: 0.6 };
-if (matchMedia('(min-width: 821px)').matches) P.fall = [0.69, 1];   // wide screens: a longer scroll, so the pieces fall slowly and are still in view while Shop comes up
+// (P.fall, in setPhases) wide screens: a longer scroll, so the pieces fall slowly and are still in view while Shop comes up
 const onePage = matchMedia('(min-width: 600px) and (min-height: 600px)');   // iPad and web: the whole story stands on one screen (the same rule as the stylesheet)
-const tablet = onePage.matches && matchMedia('(pointer: coarse)').matches;   // iPad: a short way from the first screen to the story, about one good swipe
-{   // on phones the story is four screens long: 200vh more scroll, all of it inside the text window (the pattern stays gathered meanwhile), the rest keeps its pace
+let tablet = false; const isTablet = () => onePage.matches && matchMedia('(pointer: coarse)').matches;   // iPad: a short way from the first screen to the story, about one good swipe
+function setPhases() {   // on phones the story is four screens long: 200vh more scroll, all of it inside the text window (the pattern stays gathered meanwhile), the rest keeps its pace
+  Object.assign(P, { hero: [0.015, 0.1], morph: [0.012, 0.52], text: [0.44, 0.74], fall: [matchMedia('(min-width: 821px)').matches ? 0.69 : 0.70, 1], rest: 0.6 }); tablet = isTablet();
   const wide = matchMedia('(min-width: 821px)').matches, sp0 = wide ? 580 : 370, E = onePage.matches ? 60 : 320, X = wide ? 0 : 51,   // X: on phones the transformation gets this much more scroll of its own
     t0 = P.text[0] + 0.05, t1 = P.text[1] - 0.03;
   const m = q => (q * sp0 + Math.min(1, q / t0) * X + (q >= t1 ? E : q > t0 ? (q - t0) / (t1 - t0) * E : 0)) / (sp0 + E + X);
   ['hero', 'morph', 'text', 'fall'].forEach(k => P[k] = P[k].map(m)); P.rest = m(t0);
   if (tablet) Object.assign(P, { morph: [0.01, 0.245], rest: 0.245, text: [0.19, 0.475], fall: [0.36, 1] });   // iPad (178vh of scroll in all): whole after 44vh, comes apart from 64vh, the shop rises from 80-100vh
+  else if (onePage.matches && wide) P.text[1] = 0.845;   // web: the story fades just as the pattern begins to come apart (it went 300px earlier, and nothing happened meanwhile)
   P.hero = [0.05, 0.33].map(q => P.morph[0] + (P.rest - P.morph[0]) * q);   // the headline stays while the first pieces come loose, and goes out slowly
   P.morph[1] = Math.min(P.morph[1], P.rest);   // the pattern is whole by the place About lands on, however one gets there
 }
+setPhases();
 const clamp01 = v => Math.max(0, Math.min(1, v)), seg = (v, a, b) => clamp01((v - a) / (b - a));
 const smooth = t => t * t * (3 - 2 * t);
 const ease = t => { const c = t * t * (3 - 2 * t); return c * 0.85 + t * 0.15; };   // a gentler middle than soft(), and a soft start: no jerk when a piece sets off
@@ -366,12 +369,25 @@ const soft = t => t * t * t * (t * (t * 6 - 15) + 10);   // starts and ends with
 // measured against the pinned stage, not the window: on iPad and iPhone the window grows and shrinks as Safari's bars move
 const progress = () => { const r = scrolly.getBoundingClientRect(), span = scrolly.offsetHeight - $('stage').offsetHeight; return clamp01(-r.top / Math.max(1, span)); };
 
+// the screen turned (or a window much resized): the scroll lengths and phases are other ones, so they are worked out again and the page stays at the same moment of the story
+{ let w = innerWidth, at = progress(); addEventListener('scroll', () => { if (innerWidth === w) at = progress(); }, { passive: true });
+  addEventListener('resize', () => { if (innerWidth === w) return; w = innerWidth; const was = P.rest, p = at; setPhases();
+    if (p <= 0.001 || p >= 0.999) return;
+    const q = p <= was ? p / was * P.rest : P.rest + (p - was) / (1 - was) * (1 - P.rest), go = () => scrollTo({ top: scrolly.offsetTop + (scrolly.offsetHeight - $('stage').offsetHeight) * q, behavior: 'instant' });
+    go(); requestAnimationFrame(go); }); }
+
 // About: jump to the story
 const aboutTop = () => scrolly.offsetTop + (scrolly.offsetHeight - $('stage').offsetHeight) * P.rest;
 document.querySelector('[data-jump="about"]').addEventListener('click', e => {
   e.preventDefault();
   scrollTo({ top: aboutTop(), behavior: calmScroll ? 'auto' : 'smooth' });
 });
+// Shop and Contact glide there as About does (they used to jump)
+document.querySelectorAll('.nav a[href="#shop"], .nav a[href="#contact"]').forEach(a => a.addEventListener('click', e => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault(); const h = a.getAttribute('href'); if (location.hash !== h) history.pushState(null, '', h);
+  document.querySelector(h).scrollIntoView({ behavior: calmScroll ? 'auto' : 'smooth', block: 'start' });
+}));
 // coming from another page (/#about, e.g. the shop's menu): the browser's own jump lands on the top of the pinned block, not on the story;
 // go to the same place as the About link here, once now and again when the page has finished loading (fonts and pictures change the heights)
 if (location.hash === '#about') {
@@ -387,13 +403,19 @@ if (location.hash === '#about') {
   const box = $('stage'), top0 = () => scrolly.offsetTop, jump = y => scrollTo({ top: y, behavior: 'instant' }), TAU = () => 380 * Math.max(1, aboutTop() * (tablet ? 5.6 : 1) / 1440) ** 1.25;   // where the way is longer (a tablet) it coasts farther: about two and a half swipes everywhere
   let g = null, run = 0, runTo = 0;
   const stop = () => { cancelAnimationFrame(run); run = 0; };
-  const coast = v => {   // v: px per ms
-    stop(); v = Math.max(-1.9, Math.min(1.9, v)); if (Math.abs(v) < 0.05 || calmScroll) return;
-    const from = scrollY, to = Math.max(top0(), Math.min(aboutTop(), from + v * TAU())), far = to - from; if (Math.abs(far) < 1) return;
+  const coast = (v, up) => {   // v: px per ms; up: the way the page was being pushed
+    stop(); v = Math.max(-1.9, Math.min(1.9, v)); const left = up ? aboutTop() - scrollY : scrollY - top0(); if (Math.abs(v) < 0.05 && left > 1 && left < 0.16 * (aboutTop() - top0())) v = (up ? 1 : -1) * Math.max(0.12, left / 160);   // let go a few pixels short: it settles in place
+    if (Math.abs(v) < 0.05) return;   // also with reduced motion: it is the finger's own push, and without it the page stopped dead
+    const from = scrollY, rest = aboutTop(), near = 0.16 * (rest - top0()); let to = Math.max(top0(), Math.min(rest, from + v * TAU()));
+    if (v > 0 && rest - to < near) to = rest; else if (v < 0 && to - top0() < near) to = top0();   // a swipe that all but gets there gets there: the next one is not spent on the last few pixels
+    const far = to - from; if (Math.abs(far) < 1) return;
     const tau = Math.max(90, far / v), t0 = performance.now(); runTo = to;                      // starts at the finger's speed and dies away, softly also at either end
     const step = now => { const left = far * Math.exp(-(now - t0) / tau); jump(to - left); if (Math.abs(left) > 0.6) run = requestAnimationFrame(step); else { jump(to); run = 0; } };
     run = requestAnimationFrame(step);
   };
+  // a tap on the menu, a wheel or a key takes over at once: the coasting page used to drag it back
+  addEventListener('touchstart', e => { if (run && !box.contains(e.target)) stop(); }, { passive: true, capture: true });
+  ['wheel', 'keydown', 'click'].forEach(k => addEventListener(k, () => { if (run) stop(); }, { passive: true, capture: true }));
   box.addEventListener('touchstart', e => {
     const again = run && runTo >= aboutTop() - 2;              // another swipe while the page is already coming to rest at the story: let it go on past it
     if (run) stop();
@@ -410,7 +432,7 @@ if (location.hash === '#about') {
     const dt = Math.max(1, e.timeStamp - g.at); g.v = 0.6 * (g.last - t.clientY) / dt + 0.4 * g.v; g.last = t.clientY; g.at = e.timeStamp;
     jump(Math.max(top0(), Math.min(rest, g.from + up)));
   }, { passive: false });
-  const lift = e => { if (g && g.held) coast(e.timeStamp - g.at > 90 ? 0 : g.v); g = null; };   // the finger rested before it lifted: no coasting
+  const lift = e => { if (g && g.held) coast(e.timeStamp - g.at > 90 ? 0 : g.v, scrollY > g.from); g = null; };   // the finger rested before it lifted: no coasting
   box.addEventListener('touchend', lift, { passive: true }); box.addEventListener('touchcancel', lift, { passive: true });
 }
 
@@ -430,7 +452,7 @@ function measureStory() {
   }
   const H = story.offsetHeight;
   const span = Math.max(1, scrolly.offsetHeight - $('stage').offsetHeight);
-  return (storyM = { centred, B, ent: B / span, d: whole ? 0 : Math.max(0, centred ? H / 2 - 0.42 * B : (parseFloat(getComputedStyle(story).top) || 0) + H - 0.78 * B) });   // the text ends where it ended before, however low it starts
+  return (storyM = { centred, B, ent: B / span, d0: whole ? 0 : Math.max(0, H / 2 - B / 2 + Math.max(0.08 * B, $('nav').offsetHeight + 12)), d: whole ? 0 : Math.max(0, centred ? H / 2 - 0.42 * B : (parseFloat(getComputedStyle(story).top) || 0) + H - 0.78 * B) });   // the text ends where it ended before, however low it starts
 }
 { let w0 = innerWidth, h0 = $('stage').clientHeight; addEventListener('resize', () => { const h = $('stage').clientHeight; if (innerWidth !== w0 || (onePage.matches && h !== h0)) { w0 = innerWidth; h0 = h; storyM = null; } }); }   // phones: the browser bar coming and going is not a new layout
 document.fonts && document.fonts.ready.then(() => { storyM = null; });
@@ -461,7 +483,7 @@ function textAt(p) {
   const at = q => P.morph[0] + (P.morph[1] - P.morph[0]) * q, fin = m.centred ? seg(p, at(0.45), at(0.8)) : clamp01(climb / 0.12), o = smooth(Math.min(fin, fout)) * (m.centred ? clamp01(landed * 1.5) : 1);
   put(el, 'opacity', o.toFixed(3)); put(el, 'visibility', o > 0.01 ? 'visible' : 'hidden'); put(el, 'pointerEvents', o > 0.5 ? 'auto' : 'none');
   let y;
-  if (m.centred) y = m.d - 2 * m.d * glide(k) + (1 - landed) ** 2 * m.B * 0.5;   // beside the pattern: rises from below as the pattern lands
+  if (m.centred) y = m.d0 - (m.d0 + m.d) * glide(k) + (1 - landed) ** 2 * m.B * 0.5;   // beside the pattern: rises from below as the pattern lands
   else {
     const L = P.rest - e0, vr = m.d * sK * L / Math.max(1e-6, kEnd - P.rest);   // at the top of the climb its speed is the roll's starting speed
     y = m.B * (1 - climb) ** 2 + (p >= P.rest ? -m.d * glide(k) : vr * (1 - u) * u * u);
@@ -568,22 +590,29 @@ function dusting(mat, U) {
   return mat;
 }
 // the sand: thrown over the visible faces of the pieces, in the drawing's own coordinates
-function makeSand(pieces, wide, count, U, storm = false) {
+async function makeSand(pieces, wide, count, U, storm = false) {   // in slices of a few milliseconds, so that a swipe meanwhile does not stutter
+  let since = performance.now();
   const { rnd, rr } = seeded(23), area = p => p.kind === 'bar' ? p.len : p.kind === 'ring' ? 3 : 0.8, total = pieces.reduce((n, p) => n + area(p), 0);
-  const at = [], seed = [], mid = [], lean = [], eat = [], wind = [], fly = [], pace = [], lane = [], v = new T.Vector3();
-  pieces.forEach(p => {
-    const box = p.m.geometry.boundingBox || (p.m.geometry.computeBoundingBox(), p.m.geometry.boundingBox), R = box.max.x, n = Math.round(count * area(p) / total);
-    for (let i = 0; i < n; i++) {
+  const many = pieces.map(p => Math.round(count * area(p) / total)), N = many.reduce((a, b) => a + b, 0), v = new T.Vector3(), F = k => new Float32Array(N * k);
+  const at = F(3), seed = F(4), mid = F(3), lean = F(3), eat = F(4), wind = F(4), fly = F(3), pace = F(4), lane = F(storm ? 4 : 0); let o = 0;
+  for (const [j, p] of pieces.entries()) {
+    const box = p.m.geometry.boundingBox || (p.m.geometry.computeBoundingBox(), p.m.geometry.boundingBox), R = box.max.x;
+    const home = p.home.toArray(), turn = p.turn.toArray();
+    for (let i = 0; i < many[j]; i++, o++) {
+      if (i % 500 === 0 && performance.now() - since > 8) { await new Promise(r => setTimeout(r)); since = performance.now(); }
       if (p.kind === 'ring') { const a = rnd() * Math.PI * 2, q = R - rnd() * 0.58; v.set(Math.cos(a) * q, Math.sin(a) * q, D / 2); }
       else v.set(rr(-1, 1) * box.max.x, rr(-1, 1) * box.max.y, D / 2);
       if (rnd() < 0.18) v.z = rr(-D / 2, D / 2);
-      v.applyQuaternion(p.qHome).add(p.home); at.push(v.x, v.y, v.z); eat.push(...p.eat); wind.push(...p.wind); fly.push(...p.fly); pace.push(...p.tempo); if (storm) lane.push(...p.lane); mid.push(p.home.x, p.home.y, p.home.z); lean.push(p.turn.x, p.turn.y, p.turn.z); seed.push(rnd(), rnd(), rnd(), rnd());
+      v.applyQuaternion(p.qHome).add(p.home).toArray(at, o * 3);
+      const a = o * 3, b = o * 4;
+      for (let k = 0; k < 3; k++) { mid[a + k] = home[k]; lean[a + k] = turn[k]; fly[a + k] = p.fly[k]; }
+      for (let k = 0; k < 4; k++) { eat[b + k] = p.eat[k]; wind[b + k] = p.wind[k]; pace[b + k] = p.tempo[k]; if (storm) lane[b + k] = p.lane[k]; seed[b + k] = rnd(); }
     }
-  });
+  }
   const g = new T.BufferGeometry();
-  g.setAttribute('position', new T.Float32BufferAttribute(at, 3)); Object.entries({ aEat: eat, aWind: wind, aPace: pace }).forEach(([k, a]) => g.setAttribute(k, new T.Float32BufferAttribute(a, 4))); g.setAttribute('aFly', new T.Float32BufferAttribute(fly, 3)); g.setAttribute('aSeed', new T.Float32BufferAttribute(seed, 4));
-  if (storm) g.setAttribute('aLane', new T.Float32BufferAttribute(lane, 4));
-  g.setAttribute('aMid', new T.Float32BufferAttribute(mid, 3)); g.setAttribute('aLean', new T.Float32BufferAttribute(lean, 3));
+  g.setAttribute('position', new T.BufferAttribute(at, 3)); Object.entries({ aEat: eat, aWind: wind, aPace: pace }).forEach(([k, a]) => g.setAttribute(k, new T.BufferAttribute(a, 4))); g.setAttribute('aFly', new T.BufferAttribute(fly, 3)); g.setAttribute('aSeed', new T.BufferAttribute(seed, 4));
+  if (storm) g.setAttribute('aLane', new T.BufferAttribute(lane, 4));
+  g.setAttribute('aMid', new T.BufferAttribute(mid, 3)); g.setAttribute('aLean', new T.BufferAttribute(lean, 3));
   const sand = new T.Points(g, new T.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false,
     vertexShader: `uniform float uGone, uAir, uWide, uTime, uPx, uScale, uGrain;
       uniform float uEnd, uHeroY; uniform vec2 uTo, uMid; attribute vec3 aMid, aLean, aFly;
@@ -844,7 +873,13 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
   let grit = null;
   const shopEl = $('shop');
   let sand = null;   // made just after the first picture is on the screen: it is not needed for it, and takes a moment
-  const addSand = () => { sand = makeSand(spare, A.W, mobile ? 55000 : 130000, dust); sand.visible = false; scene.add(sand); grit = makeSand(B.parts, B.W, mobile ? (tablet ? 70000 : 42000) : 105000, crumb, true); grit.visible = false; scene.add(grit); try { renderer.compile(scene, camera); } catch (e) { } };
+  let prime = 0;   // for a frame or two the new sand is drawn with not a grain showing, so its data is on the graphics chip before it is needed
+  const addSand = async () => {
+    const my = plan, one = await makeSand(spare, A.W, mobile ? 55000 : 130000, dust), two = await makeSand(B.parts, B.W, mobile ? (tablet ? 70000 : 42000) : 105000, crumb, true);
+    if (my !== plan) { [one, two].forEach(o => { o.geometry.dispose(); o.material.dispose(); }); return; }
+    sand = one; grit = two; sand.visible = grit.visible = false; scene.add(sand, grit); prime = 2;
+    try { renderer.compile(scene, camera); } catch (e) { }
+  };
   // Every line that goes on flies in its own way: its own moment to start, its own pace (some dash off and brake, some hang back and catch up), a path that swings out to one side,
   // and a turn: most roll round their long axis, some wheel round flat, some only lean
   B.parts.forEach(p => {
@@ -903,6 +938,7 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
 
   const vA = new T.Vector3(), vB = new T.Vector3(), vC = new T.Vector3(), qA = new T.Quaternion();
   const BURST = 0.4;   // the moment of the flight at which the whole drawing is in the air
+  let apart = -1;   // how far the gathered pattern has come apart, 0..1
   let pv = 0, pvel = 0, last = performance.now(), flight = -1, flightV = 0, burst = false, airT = 0, sway = -1, swayFrom = 0;
   // a point on a bowed path: vA is the start on entry and the point at t on return
   function arc(to, bow, t) {
@@ -999,15 +1035,18 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
   let laidFor = '';
   const prepare = () => {   // again when the screen has really changed (turned round), and only while nothing is in the air
     const key = [L.s / heroScale, L.x / heroScale, (L.y - heroY) / heroScale].map(v => v.toFixed(1)).join(); if (key === laidFor || (ready && flight > 0 && flight < 1)) return; laidFor = key;
-    choreograph(() => { [sand, grit].forEach(o => { if (o) { scene.remove(o); o.geometry.dispose(); o.material.dispose(); } }); addSand(); });
+    choreograph(() => { [sand, grit].forEach(o => { if (o) { scene.remove(o); o.geometry.dispose(); o.material.dispose(); } }); sand = grit = null; addSand(); });
   };
   function frame(now) {
     // in-app browsers (Instagram, Facebook) size the page late and fire no resize: if the stage is not the size the picture was laid out for, lay it out again
     if (stage.clientWidth !== sw || stage.clientHeight !== sh) layout();
     const gapMs = now - last, dt = Math.min(0.05, gapMs / 1000); last = now;
-    if (flight > 0 && flight < 1 && gapMs < 200) { counted++; if (gapMs > 27) slow++; }
+    if (((flight > 0 && flight < 1) || (apart > 0 && apart < 1)) && gapMs < 200) { counted++; if (gapMs > 27) slow++; }
     else if (counted > 40) { if (slow / counted > 0.4 && sharp > 1.5) { sharp = Math.max(1.5, sharp - 0.75); renderer.setPixelRatio(sharp); layout(); } counted = slow = 0; }
     const target = progress();
+    const shopY = shopEl.offsetTop - scrolly.offsetTop, edge = st => Math.min(1, (shopY - st * sh) / Math.max(1, scrolly.offsetHeight - sh)), gone = [edge(sw < 820 || sh > sw ? 0.97 : 1.1), edge(0.05)], parts = q => seg(q, gone[0], Math.max(gone[0] + 0.08, gone[1]));
+    // the shop covers the whole stage: nothing to draw, the device is all for the scroll. When it is uncovered, all is where it belongs
+    if (shown && ready && target > 0.5 && shopEl.getBoundingClientRect().top < -1) { pv = target; pvel = 0; flight = airT = 1; flightV = 0; apart = parts(target); textDt = 0; textAt(pv); return; }
     { const om = 2 / 0.16, x = om * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), ch = pv - target, tp = (pvel + om * ch) * dt;   // smooth damping: speed eases in and out
       pvel = (pvel - om * tp) * e; pv = target + (ch + tp) * e; if (Math.abs(target - pv) < 1e-5 && Math.abs(pvel) < 1e-4) { pv = target; pvel = 0; } }
     const p = pv, time = now / 1000;
@@ -1015,10 +1054,10 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
     // The drawing is either whole or fully shattered, never a little askew: the slightest scroll sets off the burst, and it plays itself out; from there the scroll gathers the pieces.
     // Back at the very top it comes together again
     const q = seg(p, ...P.morph), px = p * (scrolly.offsetHeight - sh); if (px > 14) burst = true; else if (px < 6) burst = false;
-    const asked = burst ? BURST + (1 - BURST) * q : 0, want = ready || flight ? (asked > 0.99 ? 1 : asked) : 0;   // the first flight waits the moment it takes to plan it
+    const asked = burst ? BURST + (1 - BURST) * q : 0, want = ready || flight ? (asked > 0.99 || apart > 0.02 ? 1 : asked) : 0;   // the first flight waits the moment it takes to plan it
     if (flight < 0) flight = airT = want;                      // opened half way down the page: no replay
     {   // the scroll leads the flight, and the flight carries on for about a second after the swipe before it comes to rest. The last stretch, home, is never drawn out
-      const tear = burst && flight < BURST, top = tear ? 1 / 1.3 : tablet ? 1 / 2 : 1 / 2.6, soon = (tear ? 5 : 2.4) * dt, gap = want - flight, near = want >= 1 || want <= 0 ? 0.2 : 0, aim = Math.sign(gap) * Math.min(top, Math.max(near, Math.abs(gap) * 3));
+      const tear = burst && flight < BURST, late = parts(target) > 0, top = late ? 1.3 : tear ? 1 / 1.3 : tablet ? 1 / 2 : 1 / 2.6, soon = (late ? 8 : tear ? 5 : 2.4) * dt, gap = want - flight, near = want >= 1 || want <= 0 ? 0.2 : 0, aim = Math.sign(gap) * Math.min(top, Math.max(near, Math.abs(gap) * 3));
       flightV += Math.max(-soon, Math.min(soon, aim - flightV)); flight = clamp01(flight + flightV * dt);
       if (((want >= 1 || want <= 0) && flight === want) || (Math.abs(want - flight) < 0.0015 && Math.abs(flightV) < 0.02)) { flight = want; flightV = 0; }
       airT = flight;
@@ -1027,8 +1066,10 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
     shine.uFlight.value = smooth(Math.min(1, 3 * Math.sin(Math.PI * flight)));
     // the scroll drives it by the shop's edge: on upright screens the pattern begins to come apart as the edge shows at the bottom, and the last sand goes as it reaches the top;
     // beside the story it begins a little before the edge shows
-    const shopY = shopEl.offsetTop - scrolly.offsetTop, edge = st => Math.min(1, (shopY - st * sh) / Math.max(1, scrolly.offsetHeight - sh)), gone = [edge(sw < 820 || sh > sw ? 0.97 : 1.1), edge(0.05)];
-    const morph = flight, s3 = seg(p, gone[0], Math.max(gone[0] + 0.08, gone[1])), hs = heroScale;
+    // It follows the scroll, but never comes apart before it is whole, nor in a snap: in a very quick scroll it takes a good half second
+    const s3w = parts(p);
+    if (apart < 0) apart = s3w; else if (apart > 0 || flight > 0.985) { const r = dt / (s3w > apart ? 0.65 : 0.35); apart = clamp01(apart + Math.max(-r, Math.min(r, s3w - apart))); }
+    const morph = flight, s3 = apart, hs = heroScale;
     // while the pattern is whole it turns gently, 5 degrees to either side, as one rigid sheet; the turn draws a line of light across it
     const whole = 1 - smooth(clamp01(morph / 0.12)), swing = morph > 0.5 ? Math.sin((time - swayFrom) * 0.7) : Math.sin(time * 0.7);
     // settled beside the story, the gathered pattern swings like a boomerang (a sine: slows to a stop at each end, quick through the middle) and the same line of light crosses it
@@ -1066,7 +1107,7 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
     dust.uGone.value = morph; dust.uAir.value = airT * 1.35; dust.uTime.value = time; dust.uScale.value = hs; dust.uEnd.value = L.s; dust.uHeroY.value = heroY; dust.uTo.value.set(L.x, L.y);
     { const t = ease(morph); dust.uMid.value.set(L.x * t, heroY + (L.y - heroY) * t).divideScalar(hs); }
     dust.uPx.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
-    if (sand) sand.visible = morph > 0.07 && airT < 1;
+    if (sand) sand.visible = prime > 0 || (morph > 0.07 && airT < 1);
     if (s3 > 0) shine.uFlight.value = Math.max(shine.uFlight.value, smooth(Math.min(1, s3 * 8)));   // no face burns out white as it turns
     crumb.uGone.value = s3; crumb.uAir.value = s3 * 1.35; crumb.uGrain.value = Math.min(1, hs / L.s * 1.15);
     const tall = L.x < -1 ? 2 * 30 * Math.tan(camera.fov * Math.PI / 360) / L.s : 0;
@@ -1074,7 +1115,7 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
       crumb.uTall.value = tall; crumb.aspect_ = camera.aspect; const half = tall * camera.aspect / 2, off = L.x / L.s;
       crumb.uWay.value.forEach((w, i) => { const x = STREAMS[i * 2]; w.set(x * (x < 0 ? half + off : half - off), STREAMS[i * 2 + 1] * tall - L.y / L.s); });
     }
-    if (grit) { grit.visible = s3 > 0.02 && s3 < 1; grit.position.set(L.x, L.y, 0); }
+    if (grit) { grit.visible = prime > 0 || (s3 > 0.02 && s3 < 1); grit.position.set(L.x, L.y, 0); }
     A.parts.forEach(pt => {
       const m = pt.m;
       m.visible = !pt.used && morph < 0.7; if (!m.visible) return;                  // the used ones: their twins in drawing 11 draw them from the start
@@ -1085,7 +1126,7 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
     scene.rotation.x = Math.cos(time * 0.12) * 0.03 * (1 - whole) - 0.22 + 0.1 * whole;   // whole, it faces the viewer more squarely
     scene.rotation.y += rep.x * rep.k * 0.08; scene.rotation.x -= rep.y * rep.k * 0.065;         // the side nearest the pointer leans away from it
     scene.position.set(-rep.x * rep.k * 0.2, -rep.y * rep.k * 0.14, -rep.k * 0.28);              // and the sheet slips aside and sinks back
-    renderer.render(scene, camera);
+    renderer.render(scene, camera); if (prime > 0) prime--;
     if (!shown) { shown = true; requestAnimationFrame(() => { unveil(); setTimeout(prepare, 30); setInterval(prepare, 1500); }); }
   }
   let shown = false;
