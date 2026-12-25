@@ -356,7 +356,7 @@ function setPhases() {   // on phones the story is four screens long: 200vh more
     t0 = P.text[0] + 0.05, t1 = P.text[1] - 0.03;
   const m = q => (q * sp0 + Math.min(1, q / t0) * X + (q >= t1 ? E : q > t0 ? (q - t0) / (t1 - t0) * E : 0)) / (sp0 + E + X);
   ['hero', 'morph', 'text', 'fall'].forEach(k => P[k] = P[k].map(m)); P.rest = m(t0);
-  if (tablet) Object.assign(P, { morph: [0.01, 0.245], rest: 0.245, text: [0.19, 0.475], fall: [0.36, 1] });   // iPad (178vh of scroll in all): whole after 44vh, comes apart from 64vh, the shop rises from 80-100vh
+  if (tablet) Object.assign(P, { morph: [0.01, 0.245], rest: 0.245, text: [0.19, 0.56], fall: [0.36, 1] });   // iPad (178vh of scroll in all): whole after 44vh, comes apart from 64vh, the shop rises from 80-100vh
   else if (onePage.matches && wide) P.text[1] = 0.845;   // web: the story fades just as the pattern begins to come apart (it went 300px earlier, and nothing happened meanwhile)
   P.hero = [0.05, 0.33].map(q => P.morph[0] + (P.rest - P.morph[0]) * q);   // the headline stays while the first pieces come loose, and goes out slowly
   P.morph[1] = Math.min(P.morph[1], P.rest);   // the pattern is whole by the place About lands on, however one gets there
@@ -452,7 +452,8 @@ function measureStory() {
   }
   const H = story.offsetHeight;
   const span = Math.max(1, scrolly.offsetHeight - $('stage').offsetHeight);
-  return (storyM = { centred, B, ent: B / span, d0: whole ? 0 : Math.max(0, H / 2 - B / 2 + Math.max(0.08 * B, $('nav').offsetHeight + 12)), d: whole ? 0 : Math.max(0, centred ? H / 2 - 0.42 * B : (parseFloat(getComputedStyle(story).top) || 0) + H - 0.78 * B) });   // the text ends where it ended before, however low it starts
+  const top_ = parseFloat(getComputedStyle(story).top) || 0, mid = B / 2 + H / 2 + 14;   // how far the text is from being wholly below its place, and wholly above it
+  return (storyM = { centred, B, H, top: top_, mid, len: Math.min(0.9 * $('stage').offsetHeight / span, 0.45),  ent: B / span, d0: whole ? 0 : Math.max(0, H / 2 - B / 2 + Math.max(0.08 * B, $('nav').offsetHeight + 12)), d: whole ? 0 : Math.max(0, centred ? H / 2 - 0.42 * B : (parseFloat(getComputedStyle(story).top) || 0) + H - 0.78 * B) });   // the text ends where it ended before, however low it starts
 }
 { let w0 = innerWidth, h0 = $('stage').clientHeight; addEventListener('resize', () => { const h = $('stage').clientHeight; if (innerWidth !== w0 || (onePage.matches && h !== h0)) { w0 = innerWidth; h0 = h; storyM = null; } }); }   // phones: the browser bar coming and going is not a new layout
 document.fonts && document.fonts.ready.then(() => { storyM = null; });
@@ -469,8 +470,10 @@ function textAt(p) {
   // One continuous motion, its speed never jumps (upright screens): the text climbs in from the bottom edge, slowing smoothly
   // until it reaches the top of its place where About lands, rolls on at that same speed, and eases to a stop with the link in view.
   const C = 0.75, sK = 2 / (1 + C), glide = k => k < C ? sK * k : sK * k - sK * (k - C) * (k - C) / (2 * (1 - C));
-  const k = seg(p, P.rest, kEnd), fout = 1 - seg(p, b - f, b);
-  const u = seg(p, e0, P.rest);
+  // It leaves the way it came: it came up from beyond the lower edge, slowing down into its place; it goes on up, gathering speed the same way, beyond the upper edge
+  const out = seg(p, onePage.matches ? Math.max(P.rest + 0.04, b - m.len) : b - 2 * f, b), fout = clamp01((1 - out) / 0.12);
+  const k = seg(p, P.rest, kEnd);
+  const u = !m.centred && headline > 0.2 ? Math.min(Math.max(0, climb), seg(p, e0, P.rest)) : seg(p, e0, P.rest);   // upright screens: not before the headline has all but gone, or the two are read one through the other
   if (climb < 0 || !textDt) climb = u;
   else {
     const aim = Math.max(-1, Math.min(1, (u - climb) * 3.5)), g = 4 * textDt;
@@ -480,15 +483,18 @@ function textAt(p) {
   const h = smooth(headline) * (m.centred ? clear : 1);
   const lift = (1 - h) * (m.centred ? 32 : Math.min(70, room));   // it never reaches the pattern
   put(hero, 'opacity', h.toFixed(3)); put(hero, 'transform', `translate3d(0,${(-lift).toFixed(1)}px,0)`); put(cue, 'opacity', h.toFixed(3));
-  const at = q => P.morph[0] + (P.morph[1] - P.morph[0]) * q, fin = m.centred ? seg(p, at(0.45), at(0.8)) : clamp01(climb / 0.12), o = smooth(Math.min(fin, fout)) * (m.centred ? clamp01(landed * 1.5) : 1);
+  const fin = clamp01((m.centred ? landed : climb) / 0.12), o = smooth(Math.min(fin, fout));
   put(el, 'opacity', o.toFixed(3)); put(el, 'visibility', o > 0.01 ? 'visible' : 'hidden'); put(el, 'pointerEvents', o > 0.5 ? 'auto' : 'none');
   let y;
-  if (m.centred) y = m.d0 - (m.d0 + m.d) * glide(k) + (1 - landed) ** 2 * m.B * 0.5;   // beside the pattern: rises from below as the pattern lands
+  if (m.centred) y = m.d0 - (m.d0 + m.d) * glide(k) + (1 - landed) ** 2 * (m.mid - m.d0) - out * out * (m.mid - m.d);   // beside the pattern: rises from below as the pattern lands
   else {
     const L = P.rest - e0, vr = m.d * sK * L / Math.max(1e-6, kEnd - P.rest);   // at the top of the climb its speed is the roll's starting speed
     y = m.B * (1 - climb) ** 2 + (p >= P.rest ? -m.d * glide(k) : vr * (1 - u) * u * u);
   }
-  if (!m.centred) y += below * climb * m.B * 0.17;
+  if (!m.centred) {
+    y += below * climb * m.B * 0.17 - out * out * (m.H + m.top - m.d);
+    if (onePage.matches) { const g = out > 0 ? `linear-gradient(transparent, #000 ${(70 * Math.min(1, out * 4)).toFixed(0)}px)` : 'none'; put(storyBox, 'webkitMaskImage', g); put(storyBox, 'maskImage', g); }   // under the pattern it goes out through a soft edge, as it does on a phone
+  }
   put(el, 'translate', `0 ${y.toFixed(1)}px`);
   put(prog, 'transform', `scaleX(${p.toFixed(4)})`);
 }
