@@ -10789,7 +10789,7 @@ function makeMirrorReflection(geo) {
         vertexShader: 'uniform mat4 texM; varying vec4 vUv; void main() { vUv = texM * vec4(position, 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: `uniform sampler2D tMap; uniform vec2 texel; uniform vec3 tint; varying vec4 vUv;
             void main() { vec2 uv = vUv.xy / vUv.w; vec3 c = vec3(0.0); float w = 0.0;
-                for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { float k = exp(-float(i * i + j * j) / 4.0); c += texture2D(tMap, uv + vec2(float(i), float(j)) * texel * 0.5).rgb * k; w += k; }
+                for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { float k = exp(-float(i * i + j * j) / 4.0); c += texture2D(tMap, uv + vec2(float(i), float(j)) * texel * 0.9).rgb * k; w += k; }
                 gl_FragColor = vec4(c / w * tint, 1.0);
                 #include <tonemapping_fragment>
                 #include <colorspace_fragment>
@@ -10801,7 +10801,7 @@ function makeMirrorReflection(geo) {
     const draw = (renderer, scene, camera) => {
         if (mesh.userData.busy) return;
         renderer.getDrawingBufferSize(dsz);
-        const k = Math.min(0.75, 2048 / Math.max(dsz.x, dsz.y)), w = Math.max(64, Math.round(dsz.x * k)), h = Math.max(64, Math.round(dsz.y * k));
+        const k = Math.min(0.5, 1400 / Math.max(dsz.x, dsz.y)), w = Math.max(64, Math.round(dsz.x * k)), h = Math.max(64, Math.round(dsz.y * k));
         if (rt.width !== w || rt.height !== h) { rt.setSize(w, h); mat.uniforms.texel.value.set(1 / w, 1 / h); }
         mesh.updateMatrixWorld();
         p.setFromMatrixPosition(mesh.matrixWorld); mesh.getWorldDirection(n);
@@ -10825,8 +10825,11 @@ function makeMirrorReflection(geo) {
         const q = new T.Vector4((Math.sign(cl.x) + pe[8]) / pe[0], (Math.sign(cl.y) + pe[9]) / pe[5], -1, (1 + pe[10]) / pe[14]);
         cl.multiplyScalar(2 / cl.dot(q)); pe[2] = cl.x; pe[6] = cl.y; pe[10] = cl.z + 1; pe[14] = cl.w;
         renderer.shadowMap.autoUpdate = false; renderer.xr.enabled = false;
+        // the grain of the powder coat is left out of this small picture: its relief is worked out per pixel, so with fewer pixels it came out coarser and lighter than on the shelf itself
+        const flat = new Map();
+        scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) if (m.userData.grain && m.bumpScale) { flat.set(m, m.bumpScale); m.bumpScale = 0; } });
         try { renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, vcam); }
-        finally { renderer.setRenderTarget(prevT); renderer.shadowMap.autoUpdate = prevS; renderer.xr.enabled = prevX; mesh.visible = true; mesh.userData.busy = false; }
+        finally { flat.forEach((b, m) => { m.bumpScale = b; }); renderer.setRenderTarget(prevT); renderer.shadowMap.autoUpdate = prevS; renderer.xr.enabled = prevX; mesh.visible = true; mesh.userData.busy = false; }
     };
     mesh.dispose = () => { rt.dispose(); mat.dispose(); };
     mesh.getRenderTarget = () => rt;
@@ -11125,7 +11128,7 @@ function applyMaterial() {
     mat.envMapIntensity = m.brushed ? 1 : m.gloss ? 0.7 : 0.35;
     if (m.grain && !R.grain) { R.grain = makeGrainTexture(R.lite); try { const mx = R.renderer.capabilities.getMaxAnisotropy(); if (mx) R.grain.anisotropy = Math.min(16, mx); } catch (e) {} }
     const tx = m.brushed ? R.brush : (m.grain ? R.grain : null);
-    mat.roughnessMap = m.grain ? R.grain.second : tx; mat.bumpMap = tx; mat.bumpScale = m.grain ? 3.2 : 0.35;
+    mat.roughnessMap = m.grain ? R.grain.second : tx; mat.bumpMap = tx; mat.bumpScale = m.grain ? 3.2 : 0.35; mat.userData.grain = !!m.grain;
     // black textured coat (RAL 9005) only: black has no shades of its own, so with the weak reflection above the whole piece was one flat silhouette. The room's soft light on its
     // grain is what shows a bend and the texture; the paint's colour stays, and so does every other colour and finish
     { const h = String(S.color || m.color).replace('#', ''), l = h.length === 6 ? [0, 2, 4].reduce((a, i, k) => a + [0.299, 0.587, 0.114][k] * parseInt(h.substr(i, 2), 16), 0) : 255;
