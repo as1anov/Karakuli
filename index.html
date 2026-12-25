@@ -10795,7 +10795,7 @@ function makeMirrorReflection(geo) {
                 #include <colorspace_fragment>
             }`
     });
-    mat.polygonOffset = true; mat.polygonOffsetFactor = -4; mat.polygonOffsetUnits = -4;
+    // no polygon offset here: pulled forward, the reflection came through the thin metal of the shelf's bend when the camera was far (a line along the bend). The glass behind it is pushed back instead
     const mesh = new T.Mesh(geo, mat);
     mesh.onBeforeRender = (renderer, scene, camera) => { try { draw(renderer, scene, camera); } catch (e) { mesh.visible = true; mesh.userData.busy = false; if (!mesh.userData.warned) { mesh.userData.warned = true; console.warn('3D: mirror reflection', e); } } };
     const draw = (renderer, scene, camera) => {
@@ -10972,6 +10972,7 @@ async function buildModel() {
         { const pa = gl.attributes.position; for (let v = 0; v < pa.count; v++) if (pa.getZ(v) < 0) pa.setZ(v, 0); pa.needsUpdate = true; }
         gl.translate(0, 0, MIRROR.backing + 1); const glc = creaseNormals(gl.index ? gl.toNonIndexed() : gl, 20);
         const glassMat = objMaterial('#e9eef0', { roughness: 0.02, metalness: 1 });
+        glassMat.polygonOffset = true; glassMat.polygonOffsetFactor = 1; glassMat.polygonOffsetUnits = 4;   // gives way to the reflection 0.4 mm in front of it, so the two never flicker
         const gm = new T.Mesh(glc, glassMat); gm.receiveShadow = true; mg.add(gm);
         // the face of the glass is a real mirror: the shelf, the things on it and the wall are reflected (a planar reflection, drawn with each frame).
         // Without it the glass only showed the blurred room light, so the shelf in front of it had no reflection.
