@@ -79,7 +79,7 @@ button { font: inherit; color: inherit; }
 .cue i { width: 1px; height: 40px; background: linear-gradient(var(--saffron), transparent); animation: cue 2.2s var(--ease-out) infinite; transform-origin: top; }
 @keyframes cue { 0% { transform: scaleY(0); } 55% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(1); opacity: 0; } }
 
-.chapters { position: absolute; top: 0; right: 0; width: 50%; height: 100%; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(transparent, #000 7%, #000 93%, transparent); }
+.chapters { position: absolute; top: 0; right: 0; width: 50%; height: 100%; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, rgba(0,0,0,.14) calc(var(--mt, 40px) * .3), rgba(0,0,0,.55) calc(var(--mt, 40px) * .65), #000 var(--mt, 40px), #000 calc(100% - var(--mb, 40px)), rgba(0,0,0,.55) calc(100% - var(--mb, 40px) * .65), rgba(0,0,0,.14) calc(100% - var(--mb, 40px) * .3), transparent); mask-image: linear-gradient(transparent, rgba(0,0,0,.14) calc(var(--mt, 40px) * .3), rgba(0,0,0,.55) calc(var(--mt, 40px) * .65), #000 var(--mt, 40px), #000 calc(100% - var(--mb, 40px)), rgba(0,0,0,.55) calc(100% - var(--mb, 40px) * .65), rgba(0,0,0,.14) calc(100% - var(--mb, 40px) * .3), transparent); }   /* the story comes up and goes out through soft edges; how deep they are (--mt, --mb) is set in textAt(): never over the text where it stands */
 .chapter { position: absolute; left: 0; right: var(--pad); top: 50%; transform: translateY(-50%); max-width: 520px; opacity: 0; will-change: opacity, transform; }
 .chapter h2 { margin: 0 0 18px; font-weight: 500; font-size: clamp(28px, 3.4vw, 48px); line-height: 1.08; letter-spacing: 0.005em; }
 .chapter p { margin: 0 0 12px; color: var(--ink-2); font-size: clamp(15px, 1.15vw, 17px); }
@@ -176,7 +176,6 @@ button { font: inherit; color: inherit; }
 }
 /* iPad and web: the whole story stands on one screen, nothing of it below the edge. Its type size (--fs) is the largest that fits, found in measureStory() */
 @media (min-width: 600px) and (min-height: 600px) {
-  .chapters { -webkit-mask-image: none; mask-image: none; }
   .chapter { max-width: none; font-size: var(--fs, 14px); }
   .chapter h2 { font-size: clamp(26px, 2.1em, 44px); margin: 0 0 .4em; }
   .chapter p { font-size: calc(1em - var(--cut, 0px)); line-height: 1.38; margin: 0 0 .5em; }
@@ -440,6 +439,7 @@ if (location.hash === '#about') {
 const hero = $('hero'), cue = $('cue'), prog = $('prog'), story = $('story'), stories = [story], storyBox = $('about');
 const styled = new Map();
 const put = (el, k, v) => { const key = el.id + k; if (styled.get(key) !== v) { styled.set(key, v); el.style[k] = v; } };   // touch the page only when a value really changes
+const edge4 = (k, v) => { const t = Math.max(0, Math.round(v / 4) * 4) + 'px'; if (styled.get(k) !== t) { styled.set(k, t); storyBox.style.setProperty(k, t); } };
 let storyM = null;   // the text's height against its place, measured once (and again on resize)
 function measureStory() {
   const B = storyBox.clientHeight, centred = getComputedStyle(story).transform !== 'none';
@@ -495,9 +495,12 @@ function textAt(p) {
   }
   if (!m.centred) {
     y += below * climb * m.B * 0.17 - out * out * (m.H + m.top - m.d);
-    if (onePage.matches) { const g = out > 0 ? `linear-gradient(transparent, #000 ${(70 * Math.min(1, out * 4)).toFixed(0)}px)` : 'none'; put(storyBox, 'webkitMaskImage', g); put(storyBox, 'maskImage', g); }   // under the pattern it goes out through a soft edge, as it does on a phone
   }
   put(el, 'translate', `0 ${y.toFixed(1)}px`);
+  // the soft edges, in steps of 4px so the mask is not redrawn with every frame
+  const one = onePage.matches, air = (m.B - m.H) / 2, deep = 0.26 * m.B, grow = Math.min(1, one ? out * 4 : k * 8);
+  const mt = m.centred ? (one ? Math.min(deep, air + 6) : 0.18 * m.B) : one ? deep * grow : m.B * (0.07 + 0.13 * grow), mb = m.centred ? (one ? Math.min(deep, air - 22) : 0.2 * m.B) : one ? Math.min(deep, m.B - m.H - m.top - 8) : 0.2 * m.B;
+  edge4('--mt', mt); edge4('--mb', mb);
   put(prog, 'transform', `scaleX(${p.toFixed(4)})`);
 }
 
