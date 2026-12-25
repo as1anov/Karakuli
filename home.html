@@ -462,6 +462,7 @@ let room = 120;   // how far the headline can rise before it would touch the pat
 let clear = 1;    // 1..0: beside the pattern (wide screens) the flying pieces need the headline's place, so it makes way for them
 let headline = -1;   // 1..0: how much of the headline is still there; beside the pattern it never goes faster than in a second
 let climb = -1, climbV = 0, textDt = 0;   // how far the story has risen from the bottom edge, 0..1. It follows the scroll a little softened
+let parting = 1;  // the moment (in the scroll) at which the story is on its way out, its last lines in the upper half of the screen: there the pattern begins to come apart (side by side layout)
 let landed = 1;   // 0..1: after a quick swipe the pieces are still in the air where the story will stand, and it waits for them (side by side layout only)
 function textAt(p) {
   // the story is one text: it fades in, and when it is taller than its place it rolls up slowly with the scroll, then fades out
@@ -471,7 +472,8 @@ function textAt(p) {
   // until it reaches the top of its place where About lands, rolls on at that same speed, and eases to a stop with the link in view.
   const C = 0.75, sK = 2 / (1 + C), glide = k => k < C ? sK * k : sK * k - sK * (k - C) * (k - C) / (2 * (1 - C));
   // It leaves the way it came: it came up from beyond the lower edge, slowing down into its place; it goes on up, gathering speed the same way, beyond the upper edge
-  const out = seg(p, onePage.matches ? Math.max(P.rest + 0.04, b - m.len) : b - 2 * f, b), fout = clamp01((1 - out) / 0.12);
+  const from = onePage.matches ? Math.max(P.rest + 0.04, b - m.len) : b - 2 * f, out = seg(p, from, b); parting = from + (b - from) * 0.66;
+  const fout = clamp01((1 - out) / 0.12);
   const k = seg(p, P.rest, kEnd);
   const u = !m.centred && headline > 0.2 ? Math.min(Math.max(0, climb), seg(p, e0, P.rest)) : seg(p, e0, P.rest);   // upright screens: not before the headline has all but gone, or the two are read one through the other
   if (climb < 0 || !textDt) climb = u;
@@ -1050,7 +1052,7 @@ const ea = new Float32Array(n * 4); for (let i = 0; i < n; i++) ea.set(p.eat, i 
     if (((flight > 0 && flight < 1) || (apart > 0 && apart < 1)) && gapMs < 200) { counted++; if (gapMs > 27) slow++; }
     else if (counted > 40) { if (slow / counted > 0.4 && sharp > 1.5) { sharp = Math.max(1.5, sharp - 0.75); renderer.setPixelRatio(sharp); layout(); } counted = slow = 0; }
     const target = progress();
-    const shopY = shopEl.offsetTop - scrolly.offsetTop, edge = st => Math.min(1, (shopY - st * sh) / Math.max(1, scrolly.offsetHeight - sh)), gone = [edge(sw < 820 || sh > sw ? 0.97 : 1.1), edge(0.05)], parts = q => seg(q, gone[0], Math.max(gone[0] + 0.08, gone[1]));
+    const shopY = shopEl.offsetTop - scrolly.offsetTop, edge = st => Math.min(1, (shopY - st * sh) / Math.max(1, scrolly.offsetHeight - sh)), gone = [sw < 820 || sh > sw ? edge(0.97) : Math.min(edge(1.1), parting), edge(sw < 820 || sh > sw ? 0.05 : 0.42)], parts = q => seg(q, gone[0], Math.max(gone[0] + 0.08, gone[1]));
     // the shop covers the whole stage: nothing to draw, the device is all for the scroll. When it is uncovered, all is where it belongs
     if (shown && ready && target > 0.5 && shopEl.getBoundingClientRect().top < -1) { pv = target; pvel = 0; flight = airT = 1; flightV = 0; apart = parts(target); textDt = 0; textAt(pv); return; }
     { const om = 2 / 0.16, x = om * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), ch = pv - target, tp = (pvel + om * ch) * dt;   // smooth damping: speed eases in and out
